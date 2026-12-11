@@ -1,0 +1,65 @@
+id = "panel_buttons"
+category = "accessory"
+family = "safety_and_controls"
+name = "Panel buttons"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose a row of operator switch positions."
+support = "partial"
+support_note = "The firmware input can be mapped to a virtual signal. This accessory supplies no autonomous safety or detection behavior."
+maps_to = "input"
+config_modules = ["switch"]
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 96.0
+min = 24.0
+max = 384.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 23.0
+min = 5.75
+max = 92.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 28.0
+min = 7.0
+max = 112.0
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm"]
+estimate = true
+
+[[pins]]
+role = "trigger"
+capability = "input"

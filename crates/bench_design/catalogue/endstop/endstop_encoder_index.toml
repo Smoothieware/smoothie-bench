@@ -1,0 +1,77 @@
+id = "endstop_encoder_index"
+category = "endstop"
+family = "limit_sensor"
+name = "Encoder index as home"
+summary = "A travel or home reference placed alongside the corresponding moving axis."
+choose_when = "Choose an index marker when homing also establishes a rotary reference."
+support = "partial"
+support_note = "This variant needs wiring or firmware behavior beyond the basic geometric endstop. Use the preview to allocate its position."
+maps_to = "endstop"
+config_modules = ["endstops"]
+
+[[params]]
+key = "width_mm"
+label = "Sensor width"
+unit = "mm"
+default = 44
+min = 11.0
+max = 176
+
+[[params]]
+key = "depth_mm"
+label = "Sensor depth"
+unit = "mm"
+default = 44
+min = 11.0
+max = 176
+
+[[params]]
+key = "height_mm"
+label = "Sensor height"
+unit = "mm"
+default = 21
+min = 5.25
+max = 84
+
+[[params]]
+key = "contact"
+label = "Contact state"
+default = "normally_closed"
+choices = ["normally_closed", "normally_open"]
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "box"
+size = [6, 44, 3]
+center_mm = [0, 0, 10.5]
+color = [0.56, 0.13, 0.15, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "params.contact"]
+estimate = true
+
+[[pins]]
+role = "switch"
+capability = "input"

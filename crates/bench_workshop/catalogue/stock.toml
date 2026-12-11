@@ -1,0 +1,1058 @@
+# Stock and materials (plan 24.12). Masses are volume times handbook density. Materials missing from the workpiece
+# library are listed as planned, never faked.
+
+[[family]]
+id = "stock_aluminum_6061"
+name = "Aluminium 6061 {v}"
+category = "stock"
+subcategory = "metals"
+blurb = "Aluminium 6061 stock to machine. Cut it, drill it, or print on it."
+tags = ["stock", "aluminium 6061", "metals"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 100
+places = "sdm"
+support = "simulated"
+material = "aluminum_6061"
+shape = "box"
+color = "#bec4cc"
+stackable = true
+variants = [
+  { v = "block 100 x 100 x 20", size_mm = [100, 100, 20], mass_g = 540, shape = "box" },
+  { v = "block 150 x 100 x 25", size_mm = [150, 100, 25], mass_g = 1012, shape = "box" },
+  { v = "plate 200 x 150 x 10", size_mm = [200, 150, 10], mass_g = 810, shape = "sheet" },
+  { v = "sheet 300 x 300 x 6", size_mm = [300, 300, 6], mass_g = 1458, shape = "sheet" },
+  { v = "round bar 25 x 100", size_mm = [25, 25, 100], mass_g = 132, shape = "cylinder" },
+  { v = "tube 25 x 19 x 100", size_mm = [25, 25, 100], mass_g = 56, shape = "tube", bore_mm = 19 },
+]
+
+[[family]]
+id = "stock_aluminum_7075"
+name = "Aluminium 7075 {v}"
+category = "stock"
+subcategory = "metals"
+blurb = "Aluminium 7075 stock to machine. Cut it, drill it, or print on it."
+tags = ["stock", "aluminium 7075", "metals"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 100
+places = "sdm"
+support = "simulated"
+material = "aluminum_7075"
+shape = "box"
+color = "#b4bac4"
+stackable = true
+variants = [
+  { v = "block 100 x 100 x 20", size_mm = [100, 100, 20], mass_g = 562, shape = "box" },
+  { v = "block 150 x 100 x 25", size_mm = [150, 100, 25], mass_g = 1053, shape = "box" },
+  { v = "plate 200 x 150 x 10", size_mm = [200, 150, 10], mass_g = 843, shape = "sheet" },
+  { v = "sheet 300 x 300 x 6", size_mm = [300, 300, 6], mass_g = 1517, shape = "sheet" },
+  { v = "round bar 25 x 100", size_mm = [25, 25, 100], mass_g = 137, shape = "cylinder" },
+]
+
+[[family]]
+id = "stock_steel_mild"
+name = "Mild steel {v}"
+category = "stock"
+subcategory = "metals"
+blurb = "Mild steel stock to machine. Cut it, drill it, or print on it."
+tags = ["stock", "mild steel", "metals"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 100
+places = "sdm"
+support = "simulated"
+material = "steel_mild"
+shape = "box"
+color = "#828690"
+stackable = true
+variants = [
+  { v = "block 100 x 100 x 20", size_mm = [100, 100, 20], mass_g = 1570, shape = "box" },
+  { v = "block 150 x 100 x 25", size_mm = [150, 100, 25], mass_g = 2943, shape = "box" },
+  { v = "plate 200 x 150 x 10", size_mm = [200, 150, 10], mass_g = 2355, shape = "sheet" },
+  { v = "sheet 300 x 300 x 6", size_mm = [300, 300, 6], mass_g = 4239, shape = "sheet" },
+  { v = "round bar 25 x 100", size_mm = [25, 25, 100], mass_g = 385, shape = "cylinder" },
+]
+
+[[family]]
+id = "stock_stainless_304"
+name = "Stainless 304 {v}"
+category = "stock"
+subcategory = "metals"
+blurb = "Stainless 304 stock to machine. Cut it, drill it, or print on it."
+tags = ["stock", "stainless 304", "metals"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 100
+places = "sdm"
+support = "simulated"
+material = "stainless_304"
+shape = "box"
+color = "#a0a4aa"
+stackable = true
+variants = [
+  { v = "block 100 x 100 x 20", size_mm = [100, 100, 20], mass_g = 1600, shape = "box" },
+  { v = "block 150 x 100 x 25", size_mm = [150, 100, 25], mass_g = 3000, shape = "box" },
+  { v = "plate 200 x 150 x 10", size_mm = [200, 150, 10], mass_g = 2400, shape = "sheet" },
+  { v = "sheet 300 x 300 x 6", size_mm = [300, 300, 6], mass_g = 4320, shape = "sheet" },
+  { v = "round bar 25 x 100", size_mm = [25, 25, 100], mass_g = 392, shape = "cylinder" },
+]
+
+[[family]]
+id = "stock_brass"
+name = "Brass {v}"
+category = "stock"
+subcategory = "metals"
+blurb = "Brass stock to machine. Cut it, drill it, or print on it."
+tags = ["stock", "brass", "metals"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 100
+places = "sdm"
+support = "simulated"
+material = "brass"
+shape = "box"
+color = "#cdaa5a"
+stackable = true
+variants = [
+  { v = "block 100 x 100 x 20", size_mm = [100, 100, 20], mass_g = 1700, shape = "box" },
+  { v = "block 150 x 100 x 25", size_mm = [150, 100, 25], mass_g = 3187, shape = "box" },
+  { v = "plate 200 x 150 x 10", size_mm = [200, 150, 10], mass_g = 2550, shape = "sheet" },
+  { v = "sheet 300 x 300 x 6", size_mm = [300, 300, 6], mass_g = 4590, shape = "sheet" },
+  { v = "round bar 25 x 100", size_mm = [25, 25, 100], mass_g = 417, shape = "cylinder" },
+]
+
+[[family]]
+id = "stock_copper"
+name = "Copper {v}"
+category = "stock"
+subcategory = "metals"
+blurb = "Copper stock to machine. Cut it, drill it, or print on it."
+tags = ["stock", "copper", "metals"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 100
+places = "sdm"
+support = "simulated"
+material = "copper"
+shape = "box"
+color = "#c87850"
+stackable = true
+variants = [
+  { v = "block 100 x 100 x 20", size_mm = [100, 100, 20], mass_g = 1792, shape = "box" },
+  { v = "block 150 x 100 x 25", size_mm = [150, 100, 25], mass_g = 3360, shape = "box" },
+  { v = "plate 200 x 150 x 10", size_mm = [200, 150, 10], mass_g = 2688, shape = "sheet" },
+  { v = "sheet 300 x 300 x 6", size_mm = [300, 300, 6], mass_g = 4838, shape = "sheet" },
+  { v = "round bar 25 x 100", size_mm = [25, 25, 100], mass_g = 439, shape = "cylinder" },
+]
+
+[[family]]
+id = "stock_mdf"
+name = "MDF {v}"
+category = "stock"
+subcategory = "wood"
+blurb = "MDF stock to machine. Cut it, drill it, or print on it."
+tags = ["stock", "mdf", "wood"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 100
+places = "sdm"
+support = "simulated"
+material = "mdf"
+shape = "box"
+color = "#aa825a"
+stackable = true
+variants = [
+  { v = "block 100 x 100 x 20", size_mm = [100, 100, 20], mass_g = 150, shape = "box" },
+  { v = "board 300 x 200 x 18", size_mm = [300, 200, 18], mass_g = 810, shape = "sheet" },
+  { v = "sheet 600 x 400 x 18", size_mm = [600, 400, 18], mass_g = 3240, shape = "sheet" },
+  { v = "dowel 20 x 200", size_mm = [20, 20, 200], mass_g = 47, shape = "cylinder" },
+]
+
+[[family]]
+id = "stock_plywood"
+name = "Plywood {v}"
+category = "stock"
+subcategory = "wood"
+blurb = "Plywood stock to machine. Cut it, drill it, or print on it."
+tags = ["stock", "plywood", "wood"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 100
+places = "sdm"
+support = "simulated"
+material = "plywood"
+shape = "box"
+color = "#c8a573"
+stackable = true
+variants = [
+  { v = "block 100 x 100 x 20", size_mm = [100, 100, 20], mass_g = 120, shape = "box" },
+  { v = "board 300 x 200 x 18", size_mm = [300, 200, 18], mass_g = 648, shape = "sheet" },
+  { v = "sheet 600 x 400 x 18", size_mm = [600, 400, 18], mass_g = 2592, shape = "sheet" },
+  { v = "dowel 20 x 200", size_mm = [20, 20, 200], mass_g = 37, shape = "cylinder" },
+]
+
+[[family]]
+id = "stock_hardwood_oak"
+name = "Oak {v}"
+category = "stock"
+subcategory = "wood"
+blurb = "Oak stock to machine. Cut it, drill it, or print on it."
+tags = ["stock", "oak", "wood"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 100
+places = "sdm"
+support = "simulated"
+material = "hardwood_oak"
+shape = "box"
+color = "#a0733f"
+stackable = true
+variants = [
+  { v = "block 100 x 100 x 20", size_mm = [100, 100, 20], mass_g = 150, shape = "box" },
+  { v = "board 300 x 200 x 18", size_mm = [300, 200, 18], mass_g = 810, shape = "sheet" },
+  { v = "sheet 600 x 400 x 18", size_mm = [600, 400, 18], mass_g = 3240, shape = "sheet" },
+  { v = "dowel 20 x 200", size_mm = [20, 20, 200], mass_g = 47, shape = "cylinder" },
+]
+
+[[family]]
+id = "stock_acrylic"
+name = "Acrylic {v}"
+category = "stock"
+subcategory = "plastics"
+blurb = "Acrylic stock to machine. Cut it, drill it, or print on it."
+tags = ["stock", "acrylic", "plastics"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 100
+places = "sdm"
+support = "simulated"
+material = "acrylic"
+shape = "box"
+color = "#dcebf0"
+stackable = true
+variants = [
+  { v = "block 100 x 100 x 20", size_mm = [100, 100, 20], mass_g = 236, shape = "box" },
+  { v = "block 150 x 100 x 25", size_mm = [150, 100, 25], mass_g = 442, shape = "box" },
+  { v = "plate 200 x 150 x 10", size_mm = [200, 150, 10], mass_g = 354, shape = "sheet" },
+  { v = "sheet 300 x 300 x 6", size_mm = [300, 300, 6], mass_g = 637, shape = "sheet" },
+  { v = "round bar 25 x 100", size_mm = [25, 25, 100], mass_g = 57, shape = "cylinder" },
+]
+
+[[family]]
+id = "stock_abs"
+name = "ABS {v}"
+category = "stock"
+subcategory = "plastics"
+blurb = "ABS stock to machine. Cut it, drill it, or print on it."
+tags = ["stock", "abs", "plastics"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 100
+places = "sdm"
+support = "simulated"
+material = "abs"
+shape = "box"
+color = "#ebebe1"
+stackable = true
+variants = [
+  { v = "block 100 x 100 x 20", size_mm = [100, 100, 20], mass_g = 208, shape = "box" },
+  { v = "block 150 x 100 x 25", size_mm = [150, 100, 25], mass_g = 390, shape = "box" },
+  { v = "plate 200 x 150 x 10", size_mm = [200, 150, 10], mass_g = 312, shape = "sheet" },
+  { v = "sheet 300 x 300 x 6", size_mm = [300, 300, 6], mass_g = 561, shape = "sheet" },
+  { v = "round bar 25 x 100", size_mm = [25, 25, 100], mass_g = 51, shape = "cylinder" },
+]
+
+[[family]]
+id = "stock_petg"
+name = "PETG {v}"
+category = "stock"
+subcategory = "plastics"
+blurb = "PETG stock to machine. Cut it, drill it, or print on it."
+tags = ["stock", "petg", "plastics"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 100
+places = "sdm"
+support = "simulated"
+material = "petg"
+shape = "box"
+color = "#d2e6eb"
+stackable = true
+variants = [
+  { v = "block 100 x 100 x 20", size_mm = [100, 100, 20], mass_g = 254, shape = "box" },
+  { v = "block 150 x 100 x 25", size_mm = [150, 100, 25], mass_g = 476, shape = "box" },
+  { v = "plate 200 x 150 x 10", size_mm = [200, 150, 10], mass_g = 381, shape = "sheet" },
+  { v = "sheet 300 x 300 x 6", size_mm = [300, 300, 6], mass_g = 685, shape = "sheet" },
+  { v = "round bar 25 x 100", size_mm = [25, 25, 100], mass_g = 62, shape = "cylinder" },
+]
+
+[[family]]
+id = "stock_pla"
+name = "PLA {v}"
+category = "stock"
+subcategory = "plastics"
+blurb = "PLA stock to machine. Cut it, drill it, or print on it."
+tags = ["stock", "pla", "plastics"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 100
+places = "sdm"
+support = "simulated"
+material = "pla"
+shape = "box"
+color = "#f0f0f0"
+stackable = true
+variants = [
+  { v = "block 100 x 100 x 20", size_mm = [100, 100, 20], mass_g = 248, shape = "box" },
+  { v = "block 150 x 100 x 25", size_mm = [150, 100, 25], mass_g = 465, shape = "box" },
+  { v = "plate 200 x 150 x 10", size_mm = [200, 150, 10], mass_g = 372, shape = "sheet" },
+  { v = "sheet 300 x 300 x 6", size_mm = [300, 300, 6], mass_g = 669, shape = "sheet" },
+  { v = "round bar 25 x 100", size_mm = [25, 25, 100], mass_g = 60, shape = "cylinder" },
+]
+
+[[family]]
+id = "stock_foam_xps"
+name = "XPS foam {v}"
+category = "stock"
+subcategory = "foam"
+blurb = "XPS foam stock to machine. Cut it, drill it, or print on it."
+tags = ["stock", "xps foam", "foam"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 100
+places = "sdm"
+support = "simulated"
+material = "foam_xps"
+shape = "box"
+color = "#96c8e6"
+stackable = true
+variants = [
+  { v = "block 200 x 200 x 50", size_mm = [200, 200, 50], mass_g = 70, shape = "box" },
+  { v = "sheet 300 x 300 x 20", size_mm = [300, 300, 20], mass_g = 63, shape = "sheet" },
+]
+
+[[family]]
+id = "stock_machining_wax"
+name = "Machining wax {v}"
+category = "stock"
+subcategory = "foam"
+blurb = "Machining wax stock to machine. Cut it, drill it, or print on it."
+tags = ["stock", "machining wax", "foam"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 100
+places = "sdm"
+support = "simulated"
+material = "machining_wax"
+shape = "box"
+color = "#3c78c8"
+stackable = true
+variants = [
+  { v = "block 200 x 200 x 50", size_mm = [200, 200, 50], mass_g = 1900, shape = "box" },
+  { v = "sheet 300 x 300 x 20", size_mm = [300, 300, 20], mass_g = 1710, shape = "sheet" },
+]
+
+[[family]]
+id = "stock_paper"
+name = "Paper {v}"
+category = "stock"
+subcategory = "paper"
+blurb = "Paper for the plotter or knife."
+tags = ["paper", "plot", "sheet"]
+kind = "stock"
+size_mm = [210, 297, 1]
+mass_g = 5
+places = "sdm"
+support = "simulated"
+material = "paper"
+shape = "sheet"
+color = "#f5f5ee"
+stackable = true
+variants = [
+  { v = "A4 pad", size_mm = [210, 297, 5], mass_g = 250 },
+  { v = "A3 pad", size_mm = [297, 420, 5], mass_g = 500 },
+  { v = "A5 sheet", size_mm = [148, 210, 1], mass_g = 5 },
+]
+
+[[family]]
+id = "stock_cardboard"
+name = "Cardboard {v}"
+category = "stock"
+subcategory = "paper"
+blurb = "Cardboard for the laser or knife."
+tags = ["cardboard", "laser", "knife"]
+kind = "stock"
+size_mm = [300, 300, 3]
+mass_g = 60
+places = "sdm"
+support = "simulated"
+material = "cardboard"
+shape = "sheet"
+color = "#bea078"
+stackable = true
+variants = [
+  { v = "sheet 300 x 300", size_mm = [300, 300, 3], mass_g = 60 },
+  { v = "sheet 600 x 400", size_mm = [600, 400, 3], mass_g = 140 },
+]
+
+[[family]]
+id = "stock_planned_tool_steel"
+name = "Tool steel stock"
+category = "stock"
+subcategory = "metals"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "tool steel", "metals"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#6e7277"
+
+[[family]]
+id = "stock_planned_bronze"
+name = "Bronze stock"
+category = "stock"
+subcategory = "metals"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "bronze", "metals"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#a8743c"
+
+[[family]]
+id = "stock_planned_titanium"
+name = "Titanium stock"
+category = "stock"
+subcategory = "metals"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "titanium", "metals"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#9b9ea3"
+
+[[family]]
+id = "stock_planned_cast_iron"
+name = "Cast iron stock"
+category = "stock"
+subcategory = "metals"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "cast iron", "metals"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#5a5d62"
+
+[[family]]
+id = "stock_planned_birch_ply"
+name = "Birch ply stock"
+category = "stock"
+subcategory = "wood"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "birch ply", "wood"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#d4b585"
+
+[[family]]
+id = "stock_planned_balsa"
+name = "Balsa stock"
+category = "stock"
+subcategory = "wood"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "balsa", "wood"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#e6cf9f"
+
+[[family]]
+id = "stock_planned_pine"
+name = "Pine stock"
+category = "stock"
+subcategory = "wood"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "pine", "wood"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#d9b380"
+
+[[family]]
+id = "stock_planned_beech"
+name = "Beech stock"
+category = "stock"
+subcategory = "wood"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "beech", "wood"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#c79a63"
+
+[[family]]
+id = "stock_planned_walnut"
+name = "Walnut stock"
+category = "stock"
+subcategory = "wood"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "walnut", "wood"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#6f4a2f"
+
+[[family]]
+id = "stock_planned_maple"
+name = "Maple stock"
+category = "stock"
+subcategory = "wood"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "maple", "wood"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#d8b988"
+
+[[family]]
+id = "stock_planned_bamboo"
+name = "Bamboo stock"
+category = "stock"
+subcategory = "wood"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "bamboo", "wood"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#cdb970"
+
+[[family]]
+id = "stock_planned_cork"
+name = "Cork stock"
+category = "stock"
+subcategory = "wood"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "cork", "wood"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#b88a55"
+
+[[family]]
+id = "stock_planned_veneer"
+name = "Veneer stock"
+category = "stock"
+subcategory = "wood"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "veneer", "wood"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#d6a96a"
+
+[[family]]
+id = "stock_planned_pom"
+name = "Pom stock"
+category = "stock"
+subcategory = "plastics"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "pom", "plastics"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#f2f2ee"
+
+[[family]]
+id = "stock_planned_hdpe"
+name = "Hdpe stock"
+category = "stock"
+subcategory = "plastics"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "hdpe", "plastics"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#e8eef0"
+
+[[family]]
+id = "stock_planned_ptfe"
+name = "Ptfe stock"
+category = "stock"
+subcategory = "plastics"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "ptfe", "plastics"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#fafafa"
+
+[[family]]
+id = "stock_planned_polycarbonate"
+name = "Polycarbonate stock"
+category = "stock"
+subcategory = "plastics"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "polycarbonate", "plastics"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#d9e4ea"
+
+[[family]]
+id = "stock_planned_nylon"
+name = "Nylon stock"
+category = "stock"
+subcategory = "plastics"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "nylon", "plastics"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#ece8d8"
+
+[[family]]
+id = "stock_planned_eva_foam"
+name = "Eva foam stock"
+category = "stock"
+subcategory = "foam"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "eva foam", "foam"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#4aa3df"
+
+[[family]]
+id = "stock_planned_polyurethane_tooling_board"
+name = "Polyurethane tooling board stock"
+category = "stock"
+subcategory = "foam"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "polyurethane tooling board", "foam"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#c9b46a"
+
+[[family]]
+id = "stock_planned_carbon_fibre_sheet"
+name = "Carbon fibre sheet stock"
+category = "stock"
+subcategory = "composites"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "carbon fibre sheet", "composites"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#2a2c30"
+
+[[family]]
+id = "stock_planned_fr4"
+name = "Fr4 stock"
+category = "stock"
+subcategory = "composites"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "fr4", "composites"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#6b8f4d"
+
+[[family]]
+id = "stock_planned_fr1"
+name = "Fr1 stock"
+category = "stock"
+subcategory = "composites"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "fr1", "composites"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#b98a4a"
+
+[[family]]
+id = "stock_planned_g10"
+name = "G10 stock"
+category = "stock"
+subcategory = "composites"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "g10", "composites"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#7fa05a"
+
+[[family]]
+id = "stock_planned_aluminium_composite_panel"
+name = "Aluminium composite panel stock"
+category = "stock"
+subcategory = "composites"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "aluminium composite panel", "composites"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#c9ced4"
+
+[[family]]
+id = "stock_planned_leather"
+name = "Leather stock"
+category = "stock"
+subcategory = "laser"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "leather", "laser"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#8a5a3a"
+
+[[family]]
+id = "stock_planned_felt"
+name = "Felt stock"
+category = "stock"
+subcategory = "laser"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "felt", "laser"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#7a8a9a"
+
+[[family]]
+id = "stock_planned_fabric"
+name = "Fabric stock"
+category = "stock"
+subcategory = "laser"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "fabric", "laser"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#c0c8d0"
+
+[[family]]
+id = "stock_planned_slate_coaster"
+name = "Slate coaster stock"
+category = "stock"
+subcategory = "laser"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "slate coaster", "laser"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#3a3f45"
+
+[[family]]
+id = "stock_planned_glass"
+name = "Glass stock"
+category = "stock"
+subcategory = "laser"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "glass", "laser"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#cfe8f0"
+
+[[family]]
+id = "stock_planned_tile"
+name = "Tile stock"
+category = "stock"
+subcategory = "laser"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "tile", "laser"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#e5e5e0"
+
+[[family]]
+id = "stock_planned_rubber"
+name = "Rubber stock"
+category = "stock"
+subcategory = "laser"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "rubber", "laser"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#2a2a2a"
+
+[[family]]
+id = "stock_planned_anodised_aluminium_tag"
+name = "Anodised aluminium tag stock"
+category = "stock"
+subcategory = "laser"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "anodised aluminium tag", "laser"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#6a8ac0"
+
+[[family]]
+id = "stock_planned_card_stock"
+name = "Card stock stock"
+category = "stock"
+subcategory = "paper"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "card stock", "paper"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#f2ead8"
+
+[[family]]
+id = "stock_planned_vinyl_roll"
+name = "Vinyl roll stock"
+category = "stock"
+subcategory = "paper"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "vinyl roll", "paper"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#e0b030"
+
+[[family]]
+id = "stock_planned_vellum"
+name = "Vellum stock"
+category = "stock"
+subcategory = "paper"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "vellum", "paper"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#f0ead0"
+
+[[family]]
+id = "stock_planned_sticker_paper"
+name = "Sticker paper stock"
+category = "stock"
+subcategory = "paper"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "sticker paper", "paper"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#f5f5f0"
+
+
+[[family]]
+id = "stock_planned_two_colour_laminate"
+name = "Two-colour engraving laminate stock"
+category = "stock"
+subcategory = "plastics"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "two-colour engraving laminate", "plastics"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#c9a227"
+
+[[family]]
+id = "stock_planned_envelopes"
+name = "Envelope stock"
+category = "stock"
+subcategory = "paper"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "envelope", "paper"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "sheet"
+color = "#e9e4d6"
+
+[[family]]
+id = "stock_planned_scrap_cube"
+name = "Scrap cube stock"
+category = "stock"
+subcategory = "odd"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "scrap cube", "odd objects"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "box"
+color = "#8d8f93"
+
+[[family]]
+id = "stock_planned_boat_blank"
+name = "Small boat blank stock"
+category = "stock"
+subcategory = "odd"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "small boat blank", "odd objects"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "box"
+color = "#d98c5f"
+
+[[family]]
+id = "stock_planned_phone_case_blank"
+name = "Phone case blank stock"
+category = "stock"
+subcategory = "odd"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "phone case blank", "odd objects"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "box"
+color = "#3a3f47"
+
+[[family]]
+id = "stock_planned_wooden_spoon_blank"
+name = "Wooden spoon blank stock"
+category = "stock"
+subcategory = "odd"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "wooden spoon blank", "odd objects"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "box"
+color = "#b98d5a"
+
+[[family]]
+id = "stock_planned_bottle_blank"
+name = "Bottle for rotary marking stock"
+category = "stock"
+subcategory = "odd"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["stock", "bottle for rotary marking", "odd objects"]
+kind = "stock"
+size_mm = [150, 100, 10]
+mass_g = 100
+places = "sd"
+support = "planned"
+shape = "box"
+color = "#6f9c8a"

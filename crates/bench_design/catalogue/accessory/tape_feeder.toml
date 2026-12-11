@@ -1,0 +1,93 @@
+id = "tape_feeder"
+category = "accessory"
+family = "pick_place"
+name = "Tape feeder"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose a configurable tape width below a vacuum nozzle."
+support = "visual_only"
+support_note = "The feeder can be placed in the preview. Automatic part advance is unavailable."
+maps_to = "feeder"
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 145.0
+min = 36.25
+max = 580.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 22.0
+min = 5.5
+max = 88.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 24.0
+min = 6.0
+max = 96.0
+
+[[params]]
+key = "tape_width_mm"
+label = "Carrier tape width"
+unit = "mm"
+default = 8
+min = 8
+max = 24
+choices = [8, 12, 16, 24]
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "params.tape_width_mm"]
+estimate = true
+
+[[presets]]
+name = "8 mm tape"
+
+[presets.values]
+tape_width_mm = 8
+
+[[presets]]
+name = "12 mm tape"
+
+[presets.values]
+tape_width_mm = 12
+
+[[presets]]
+name = "16 mm tape"
+
+[presets.values]
+tape_width_mm = 16
+
+[[presets]]
+name = "24 mm tape"
+
+[presets.values]
+tape_width_mm = 24

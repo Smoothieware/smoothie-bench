@@ -1,0 +1,60 @@
+id = "calibration_grid"
+category = "accessory"
+family = "metrology"
+name = "Calibration grid"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose a fixed grid of known feature locations near the camera."
+support = "partial"
+support_note = "The geometry can be placed in the simulation. Contact force and holding capacity need a separate model."
+maps_to = "workholding"
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 175.0
+min = 43.75
+max = 700.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 130.0
+min = 32.5
+max = 520.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 5.0
+min = 1.25
+max = 20.0
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm"]
+estimate = true

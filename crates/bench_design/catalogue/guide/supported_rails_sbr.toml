@@ -1,0 +1,71 @@
+id = "supported_rails_sbr"
+category = "guide"
+family = "linear_guide"
+name = "Supported SBR round rails"
+summary = "A moving carriage runs along its corresponding guide surface."
+choose_when = "Choose supported round rails when longer travel needs continuous support."
+support = "visual_only"
+support_note = "The guide supplies placement geometry and any listed reference values. Contact, preload, friction and wear are outside the simulator."
+maps_to = "unmodelled"
+presets = []
+
+[[params]]
+key = "rail_width_mm"
+label = "Rail width or diameter"
+unit = "mm"
+default = 20
+min = 4
+max = 150
+
+[[params]]
+key = "carriage_length_mm"
+label = "Carriage length"
+unit = "mm"
+default = 49
+min = 10
+max = 250
+
+[[params]]
+key = "rail_length_mm"
+label = "Rail length"
+unit = "mm"
+default = 300
+min = 30
+max = 6500
+
+[[params]]
+key = "rail_count"
+label = "Rails"
+unit = ""
+default = 2
+min = 1
+max = 6
+integral = true
+
+[[params]]
+key = "carriage_count"
+label = "Carriages per rail"
+unit = ""
+default = 2
+min = 1
+max = 8
+integral = true
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+size = [{ param = "rail_width_mm", scale = 1, offset = 0 }, { param = "rail_length_mm", scale = 1, offset = 0 }, 6]
+center_mm = [0, 0, 3]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[visual.primitives]]
+shape = "box"
+size = [{ param = "rail_width_mm", scale = 1.8, offset = 0 }, { param = "carriage_length_mm", scale = 1, offset = 0 }, 13]
+center_mm = [0, 0, 11]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.rail_width_mm", "params.carriage_length_mm", "params.rail_length_mm", "params.rail_count", "params.carriage_count"]
+estimate = true

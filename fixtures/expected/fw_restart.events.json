@@ -1,0 +1,18 @@
+{
+  "events": 383,
+  "fixture": "fw_restart",
+  "hash": "0fa53d4bf6ef7f3d7b1e3563768d59b9db879fa0d76ef664a222f6b17674bb7f",
+  "keyframes_diverged": 0,
+  "keyframes_uncertain": 0,
+  "keyframes_verified": 6,
+  "kinds": {
+    "ActuatorDeclared": 9,
+    "DeclarationsReset": 4,
+    "FullState": 6,
+    "Hello": 3,
+    "PinDeclared": 54,
+    "PinLevel": 67,
+    "Step": 240
+  },
+  "warnings": 2
+}

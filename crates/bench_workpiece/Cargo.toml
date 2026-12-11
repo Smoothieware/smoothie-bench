@@ -1,0 +1,50 @@
+[package]
+name = "bench_workpiece"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Tri-dexel workpiece engine, tile records and the shared-memory tile store (plan 04)"
+
+[lints]
+workspace = true
+
+[features]
+default = ["engine", "reader"]
+# Simulator only: the editable workpiece, op log, store writer, exporters (pulls in rayon).
+engine = ["reader", "dep:rayon", "dep:png", "dep:tempfile"]
+# Main process and renderer: record codec, TileView, store reader, surface extraction.
+reader = []
+# Independent dense model used by differential tests.
+reference = ["engine"]
+
+[dependencies]
+bench_types = { workspace = true }
+glam = { workspace = true }
+postcard = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+ts-rs = { workspace = true }
+thiserror = { workspace = true }
+toml = { workspace = true }
+smallvec = { workspace = true }
+libc = { workspace = true }
+libm = "0.2"
+crc32fast = "1"
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+half = "2"
+rayon = { version = "1", optional = true }
+png = { version = "0.17", optional = true }
+tempfile = { version = "3", optional = true }
+
+[dev-dependencies]
+proptest = "1"
+
+[[bench]]
+name = "workpiece"
+harness = false
+required-features = ["engine"]
+
+[[bench]]
+name = "resolution"
+harness = false
+required-features = ["engine"]

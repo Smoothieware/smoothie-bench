@@ -1,0 +1,65 @@
+id = "key_switch"
+category = "accessory"
+family = "safety_and_controls"
+name = "Key switch"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose an accessible keyed control panel location."
+support = "partial"
+support_note = "The firmware input can be mapped to a virtual signal. This accessory supplies no autonomous safety or detection behavior."
+maps_to = "input"
+config_modules = ["switch"]
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 24.0
+min = 6.0
+max = 96.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 24.0
+min = 6.0
+max = 96.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 49.0
+min = 12.25
+max = 196.0
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm"]
+estimate = true
+
+[[pins]]
+role = "trigger"
+capability = "input"

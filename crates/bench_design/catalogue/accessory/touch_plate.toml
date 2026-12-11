@@ -1,0 +1,65 @@
+id = "touch_plate"
+category = "accessory"
+family = "metrology"
+name = "Touch plate"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose a conductive surface to set a work-height datum."
+support = "simulated"
+support_note = "The virtual probe can report contact to the board. The actual electronics and signal noise are outside the model."
+maps_to = "probe"
+config_modules = ["zprobe"]
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 49.0
+min = 12.25
+max = 196.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 41.0
+min = 10.25
+max = 164.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 13.0
+min = 3.25
+max = 52.0
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm"]
+estimate = true
+
+[[pins]]
+role = "trigger"
+capability = "input"

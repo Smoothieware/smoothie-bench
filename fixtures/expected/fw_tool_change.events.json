@@ -1,0 +1,18 @@
+{
+  "events": 74,
+  "fixture": "fw_tool_change",
+  "hash": "b9d5903a310e43c7b7b9b127ef298fb6c1942aadbe186214f28be33a7c41c230",
+  "keyframes_diverged": 0,
+  "keyframes_uncertain": 0,
+  "keyframes_verified": 3,
+  "kinds": {
+    "ActuatorDeclared": 3,
+    "DeclarationsReset": 1,
+    "FullState": 3,
+    "Hello": 1,
+    "PinDeclared": 18,
+    "PinLevel": 47,
+    "ToolSelected": 1
+  },
+  "warnings": 2
+}

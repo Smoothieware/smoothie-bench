@@ -1,0 +1,22 @@
+[package]
+name = "bench_boards"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+thiserror = { workspace = true }
+bench_fat32 = { workspace = true }
+bench_wire = { workspace = true }
+bench_config = { workspace = true }
+bench_types = { workspace = true }
+libc = { workspace = true }
+
+[dev-dependencies]
+bench_ingest = { workspace = true }
+bench_machine = { workspace = true }
+bench_simulator = { workspace = true }
+serde_json = { workspace = true }

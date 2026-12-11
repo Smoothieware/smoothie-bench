@@ -1,0 +1,77 @@
+id = "endstop_separate_home_limit"
+category = "endstop"
+family = "limit_sensor"
+name = "Separate home and limit switches"
+summary = "A travel or home reference placed alongside the corresponding moving axis."
+choose_when = "Choose separate sensors when homing and travel limits have distinct locations."
+support = "partial"
+support_note = "This variant needs wiring or firmware behavior beyond the basic geometric endstop. Use the preview to allocate its position."
+maps_to = "endstop"
+config_modules = ["endstops"]
+
+[[params]]
+key = "width_mm"
+label = "Sensor width"
+unit = "mm"
+default = 34
+min = 8.5
+max = 136
+
+[[params]]
+key = "depth_mm"
+label = "Sensor depth"
+unit = "mm"
+default = 16
+min = 4.0
+max = 64
+
+[[params]]
+key = "height_mm"
+label = "Sensor height"
+unit = "mm"
+default = 12
+min = 3.0
+max = 48
+
+[[params]]
+key = "contact"
+label = "Contact state"
+default = "normally_closed"
+choices = ["normally_closed", "normally_open"]
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "box"
+size = [6, 16, 3]
+center_mm = [0, 0, 6.0]
+color = [0.56, 0.13, 0.15, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "params.contact"]
+estimate = true
+
+[[pins]]
+role = "switch"
+capability = "input"

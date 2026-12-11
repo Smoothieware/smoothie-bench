@@ -1,0 +1,18 @@
+{
+  "events": 8085,
+  "fixture": "fw_square_20mm",
+  "hash": "6e0fb8bf5ab46bdb91a59b7cd2e14f789ff2541160edaa0d89b2cf3a9376f709",
+  "keyframes_diverged": 0,
+  "keyframes_uncertain": 0,
+  "keyframes_verified": 4,
+  "kinds": {
+    "ActuatorDeclared": 3,
+    "DeclarationsReset": 1,
+    "FullState": 4,
+    "Hello": 1,
+    "PinDeclared": 18,
+    "PinLevel": 58,
+    "Step": 8000
+  },
+  "warnings": 1
+}

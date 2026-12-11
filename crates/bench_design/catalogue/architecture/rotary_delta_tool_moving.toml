@@ -1,0 +1,219 @@
+id = "rotary_delta_tool_moving"
+category = "architecture"
+family = "rotary_delta"
+name = "Rotary delta, moving tool"
+summary = "Three rotating upper arms position the tool effector."
+choose_when = "Choose this topology when the listed moving side matches the work and tooling mass."
+support = "partial"
+support_note = "Guided generation supports a spindle on a triangular tool effector, a fixed table and angular endstops. Workspace is sampled."
+maps_to = "unmodelled"
+
+[[params]]
+key = "travel_x_mm"
+label = "X work span"
+unit = "mm"
+default = 40
+min = 10
+max = 1000
+
+[[params]]
+key = "travel_y_mm"
+label = "Y work span"
+unit = "mm"
+default = 40
+min = 10
+max = 1000
+
+[[params]]
+key = "travel_z_mm"
+label = "Z work height"
+unit = "mm"
+default = 25
+min = 10
+max = 1000
+
+[[params]]
+key = "axis_margin_mm"
+label = "Frame sizing margin"
+unit = "mm"
+default = 25
+min = 2
+max = 250
+
+[[params]]
+key = "carriage_mm"
+label = "Schematic support size"
+unit = "mm"
+default = 50
+min = 8
+max = 500
+
+[[params]]
+key = "base_side_mm"
+label = "Base triangle side"
+unit = "mm"
+default = 190.526
+min = 50
+max = 1500
+
+[[params]]
+key = "base_wrist_z0_mm"
+label = "Shoulder to wrist vertical gap at Z zero"
+unit = "mm"
+default = 245.2
+min = 50
+max = 1500
+
+[[params]]
+key = "upper_arm_mm"
+label = "Upper arm length"
+unit = "mm"
+default = 90
+min = 20
+max = 1000
+
+[[params]]
+key = "forearm_mm"
+label = "Forearm length"
+unit = "mm"
+default = 270
+min = 30
+max = 1500
+
+[[params]]
+key = "min_angle_deg"
+label = "Minimum arm angle"
+unit = "°"
+default = -45
+min = -89
+max = 0
+
+[[params]]
+key = "max_angle_deg"
+label = "Maximum arm angle"
+unit = "°"
+default = 70
+min = 1
+max = 89
+
+[[params]]
+key = "home_angle_deg"
+label = "Shared home switch angle"
+unit = "°"
+default = -38
+min = -88
+max = 20
+
+[[params]]
+key = "steps_per_degree"
+label = "Upper arm calibration"
+unit = "steps/°"
+default = 44.4444444444
+min = 0.1
+max = 10000
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+size = [{ param = "travel_x_mm", scale = 1, offset = 0 }, { param = "travel_y_mm", scale = 1, offset = 0 }, 10]
+center_mm = [0, 0, -5]
+color = [0.09, 0.12, 0.16, 1.0]
+
+[[visual.primitives]]
+shape = "box"
+size = [28, 22, 18]
+center_mm = [0, { param = "base_side_mm", scale = 0.2886751346, offset = 0 }, { param = "base_wrist_z0_mm", scale = 1, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives]]
+shape = "box"
+size = [28, 22, 18]
+center_mm = [{ param = "base_side_mm", scale = -0.25, offset = 0 }, { param = "base_side_mm", scale = -0.1443375673, offset = 0 }, { param = "base_wrist_z0_mm", scale = 1, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives]]
+shape = "box"
+size = [28, 22, 18]
+center_mm = [{ param = "base_side_mm", scale = 0.25, offset = 0 }, { param = "base_side_mm", scale = -0.1443375673, offset = 0 }, { param = "base_wrist_z0_mm", scale = 1, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Home angle allows a small firmware search overrun. Calibration assumes 200 full steps, 16 microsteps and 5:1 reduction; verify the actual drive."
+fields = ["visual", "params.travel_x_mm", "params.travel_y_mm", "params.travel_z_mm", "params.axis_margin_mm", "params.carriage_mm", "params.home_angle_deg", "params.steps_per_degree", "architecture.frame_classes.*.plate_thickness_mm", "architecture.frame_classes.*.damping"]
+estimate = true
+
+[[sources]]
+reference = "https://8020.net/20-2020.html — section properties and line mass. Stiffness is a simply supported center-loaded beam at 400 mm (48EI/L³) plus axial EA/L. Assembly joints and base compliance are excluded."
+fields = ["architecture.frame_classes.light.stiffness_n_per_mm", "architecture.frame_classes.light.moving_mass_kg_per_m", "architecture.frame_classes.light.section_mm"]
+estimate = true
+
+[[sources]]
+reference = "https://8020.net/20-4040.html — section properties and line mass. Stiffness is a simply supported center-loaded beam at 400 mm (48EI/L³) plus axial EA/L. Assembly joints and base compliance are excluded."
+fields = ["architecture.frame_classes.medium.stiffness_n_per_mm", "architecture.frame_classes.medium.moving_mass_kg_per_m", "architecture.frame_classes.medium.section_mm"]
+estimate = true
+
+[[sources]]
+reference = "https://8020.net/40-4080.html — section properties and line mass. Stiffness is a simply supported center-loaded beam at 400 mm (48EI/L³) plus axial EA/L. Assembly joints and base compliance are excluded."
+fields = ["architecture.frame_classes.heavy.stiffness_n_per_mm", "architecture.frame_classes.heavy.moving_mass_kg_per_m", "architecture.frame_classes.heavy.section_mm"]
+estimate = true
+
+[[sources]]
+reference = "Pinned SmoothieV2 Firmware/src/robot/arm_solutions/RotaryDeltaSolution.cpp defaults. The base-to-wrist gap subtracts the two default tool and effector offsets."
+fields = ["params.base_side_mm", "params.base_wrist_z0_mm", "params.upper_arm_mm", "params.forearm_mm", "params.min_angle_deg", "params.max_angle_deg"]
+
+[[presets]]
+name = "Reference work envelope"
+
+[presets.values]
+travel_x_mm = 40
+travel_y_mm = 40
+travel_z_mm = 25
+
+[architecture]
+tree_generator = "rotary_delta_tool"
+head_style = "delta_triangle"
+valid_mounts = ["bolt_pattern", "through_plate", "front_clamp"]
+stiffness_paths = ["rail_to_frame", "head_to_carriage", "part_to_bed"]
+firmware_solution = "rotary_delta"
+
+[architecture.moving_axes]
+x = "head"
+y = "head"
+z = "head"
+
+[[architecture.frame_classes]]
+material = "6063-T6 aluminum extrusion"
+section_mm = [20, 20]
+plate_thickness_mm = 4
+guide_id = "linear_rail_mgn"
+damping = "low"
+reference_span_mm = 400
+stiffness_n_per_mm = [352.977, 352.977, 27423.908]
+moving_mass_kg_per_m = 0.4411
+cost_band = "low"
+class = "light"
+
+[[architecture.frame_classes]]
+material = "6063-T6 aluminum extrusion"
+section_mm = [40, 40]
+plate_thickness_mm = 8
+guide_id = "profile_rail_hgr"
+damping = "low"
+reference_span_mm = 400
+stiffness_n_per_mm = [4044.759, 4044.759, 72860.376]
+moving_mass_kg_per_m = 1.1697
+cost_band = "medium"
+class = "medium"
+
+[[architecture.frame_classes]]
+material = "6063-T6 aluminum extrusion"
+section_mm = [40, 80]
+plate_thickness_mm = 12
+guide_id = "profile_rail_hgr"
+damping = "low"
+reference_span_mm = 400
+stiffness_n_per_mm = [50501.549, 13078.515, 264276.151]
+moving_mass_kg_per_m = 4.1377
+cost_band = "higher"
+class = "heavy"

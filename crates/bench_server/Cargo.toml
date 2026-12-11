@@ -1,0 +1,53 @@
+[package]
+name = "bench_server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "smoothie-bench"
+path = "src/main.rs"
+
+[dependencies]
+base64 = "0.22"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+sha2 = { workspace = true }
+zip = { workspace = true }
+bench_boards = { workspace = true }
+tokio-util = { workspace = true }
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio", "service"] }
+bench_config = { workspace = true }
+bench_design = { workspace = true }
+bench_workshop = { workspace = true }
+bench_wire = { workspace = true }
+bench_types = { workspace = true }
+# Main maps the simulator's tile store read-only: record codec, store reader and surfaces, no engine.
+bench_workpiece = { path = "../bench_workpiece", default-features = false, features = ["reader"] }
+tokio = { workspace = true }
+axum = { workspace = true }
+clap = { workspace = true }
+glam = { workspace = true }
+libc = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+toml = { workspace = true }
+tower = { version = "0.5", default-features = false, features = ["util"] }
+tower-http = { version = "0.6.11", default-features = false, features = ["compression-gzip", "compression-zstd"] }
+
+[dev-dependencies]
+tempfile = "3"
+flate2 = "1"
+png = "0.17"
+zstd = { workspace = true }
+tokio-tungstenite = "0.24"
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+# Tests write a real tile store with the engine.
+bench_workpiece = { path = "../bench_workpiece" }
+
+[lib]
+path = "src/lib.rs"

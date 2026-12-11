@@ -1,0 +1,299 @@
+# Workholding (plan 24.5).
+
+[[family]]
+id = "vise_machine"
+name = "{v} machine vise"
+category = "workholding"
+subcategory = "vises"
+blurb = "A vise. Choose it as the hold from the machine panel; a part held in it counts as clamped."
+tags = ["vise", "vice", "clamp"]
+kind = "workholding"
+size_mm = [250, 120, 80]
+mass_g = 6000
+places = "sdm"
+support = "rule"
+compat = ["holding:vise"]
+shape = "vise"
+color = "#4f6d8f"
+variants = [
+  "50 mm",
+  "75 mm",
+  "100 mm",
+  "125 mm",
+  "low-profile 100 mm",
+  "self-centring 100 mm",
+  "sine 100 mm",
+  "toolmaker 75 mm",
+]
+
+[[family]]
+id = "vise_jaws"
+name = "{v}"
+category = "workholding"
+subcategory = "vises"
+blurb = "Jaws that fit a machine vise."
+tags = ["jaws", "soft jaws"]
+kind = "workholding"
+size_mm = [120, 40, 40]
+mass_g = 600
+places = "sd"
+support = "rule"
+compat = ["holding:jaws"]
+shape = "box"
+color = "#7a8793"
+variants = [
+  "Printed soft jaws",
+  "Aluminium soft jaws",
+  "Step jaws",
+]
+
+[[family]]
+id = "clamp_step"
+name = "{v}"
+category = "workholding"
+subcategory = "clamps"
+blurb = "A clamp that holds a part on the table. The simulator does not model the tool hitting it."
+tags = ["clamp", "hold down"]
+kind = "workholding"
+size_mm = [90, 30, 30]
+mass_g = 180
+places = "sdm"
+support = "rule"
+compat = ["holding:clamp"]
+shape = "box"
+color = "#8a6f4d"
+variants = [
+  "Step clamp",
+  "Toe clamp",
+  "Side clamp",
+  "Cam clamp",
+  "Toggle clamp",
+  "Hold-down finger clamp",
+  "Bridge clamp",
+]
+
+[[family]]
+id = "clamp_hardware"
+name = "{v}"
+category = "workholding"
+subcategory = "hardware"
+blurb = "Hardware for a clamping set."
+tags = ["t-nut", "stud", "bolt", "washer", "insert"]
+kind = "workholding"
+size_mm = [80, 50, 30]
+mass_g = 150
+places = "sd"
+support = "rule"
+shape = "box"
+color = "#6b7078"
+variants = [
+  "Clamping kit (T-nuts, studs, blocks)",
+  "T-nut M4",
+  "T-nut M5",
+  "T-nut M6",
+  "T-nut M8",
+  "T-nut M10",
+  "T-nut M12",
+  "Bolts M6 assortment",
+  "Washers assortment",
+  "Threaded inserts",
+]
+
+[[family]]
+id = "fixture_plate"
+name = "{v}"
+category = "workholding"
+subcategory = "fixtures"
+blurb = "Alignment aids for a table. Snapping a part to them is not built."
+tags = ["fixture", "plate", "dowel", "stop", "corner", "l-stop"]
+kind = "workholding"
+size_mm = [300, 200, 20]
+mass_g = 4000
+places = "sm"
+support = "rule"
+shape = "sheet"
+color = "#7d8a99"
+variants = [
+  "Fixture plate M6 grid",
+  "Fixture plate M8 grid",
+  "Dowel pins",
+  "Locating stops",
+  "Corner square",
+  "L-stop",
+]
+
+[[family]]
+id = "raise_block"
+name = "{v}"
+category = "workholding"
+subcategory = "blocks"
+blurb = "Raises or angles stock, for looks."
+tags = ["parallels", "block", "v-block", "angle plate"]
+kind = "workholding"
+size_mm = [150, 25, 40]
+mass_g = 900
+places = "sd"
+support = "visual_only"
+shape = "box"
+color = "#9a8c7a"
+variants = [
+  "Parallels set",
+  "1-2-3 blocks",
+  "V-blocks",
+  "Angle plates",
+]
+
+[[family]]
+id = "spoilboard"
+name = "{v}"
+category = "workholding"
+subcategory = "tables"
+blurb = "A sacrificial board that screws to a table."
+tags = ["spoilboard", "vacuum", "pods"]
+kind = "workholding"
+size_mm = [600, 400, 18]
+mass_g = 4500
+places = "fm"
+support = "rule"
+compat = ["holding:screw"]
+shape = "sheet"
+color = "#c9a46a"
+variants = [
+  "Spoilboard 600 x 400",
+  "Tape-and-glue sheet",
+  "Vacuum table pods",
+  "Vacuum gasket cord",
+]
+
+[[family]]
+id = "magnetic_hold"
+name = "{v}"
+category = "workholding"
+subcategory = "magnetic"
+blurb = "Holds steel parts with a switchable magnet."
+tags = ["magnetic", "chuck", "parallels"]
+kind = "workholding"
+size_mm = [200, 100, 50]
+mass_g = 4000
+places = "sm"
+support = "rule"
+shape = "box"
+color = "#555b63"
+variants = [
+  "Magnetic chuck",
+  "Magnetic parallels",
+]
+
+[[family]]
+id = "rotary_holding"
+name = "{v}"
+category = "workholding"
+subcategory = "rotary"
+blurb = "Rotary and lathe holding; collisions are modelled, turning is not."
+tags = ["chuck", "faceplate", "tailstock", "centre", "rest", "rotary table", "indexer"]
+kind = "workholding"
+size_mm = [180, 180, 120]
+mass_g = 5000
+places = "sm"
+support = "partial"
+shape = "cylinder"
+color = "#6a7480"
+variants = [
+  "3-jaw chuck",
+  "4-jaw chuck",
+  "Collet chuck",
+  "Faceplate",
+  "Tailstock",
+  "Live centre",
+  "Dead centre",
+  "Steady rest",
+  "Follow rest",
+  "Rotary table",
+  "Indexer",
+]
+
+[[family]]
+id = "laser_hold"
+name = "{v}"
+category = "workholding"
+subcategory = "laser"
+blurb = "Holds sheet material on a laser bed."
+tags = ["laser", "honeycomb", "pins", "magnets"]
+kind = "workholding"
+size_mm = [300, 300, 20]
+mass_g = 900
+places = "dm"
+support = "rule"
+shape = "sheet"
+color = "#ba8d5a"
+variants = [
+  "Honeycomb hold-down pins",
+  "Hold-down magnets",
+  "Rotary roller",
+  "Rotary chuck",
+  "Lifting blocks",
+  "Slat bed",
+]
+
+[[family]]
+id = "plotter_hold"
+name = "{v}"
+category = "workholding"
+subcategory = "plotter"
+blurb = "Keeps paper in place on a plotter."
+tags = ["paper", "magnets", "clips", "platen"]
+kind = "workholding"
+size_mm = [100, 100, 10]
+mass_g = 60
+places = "dwm"
+support = "rule"
+shape = "box"
+color = "#6b8cae"
+variants = [
+  "Paper magnets",
+  "Vacuum platen",
+  "Paper clips",
+  "Masking dots",
+]
+
+[[family]]
+id = "pcb_hold"
+name = "{v}"
+category = "workholding"
+subcategory = "electronics"
+blurb = "Holds a circuit board."
+tags = ["pcb", "rails", "pins"]
+kind = "workholding"
+size_mm = [200, 150, 15]
+mass_g = 500
+places = "dm"
+support = "rule"
+shape = "box"
+color = "#4f8a5c"
+variants = [
+  "PCB holder",
+  "Panel rails",
+  "Support pins",
+  "Tooling pins",
+]
+
+[[family]]
+id = "clamp_hand"
+name = "{v}"
+category = "workholding"
+subcategory = "hand_clamps"
+blurb = "Hand clamps for work at the bench."
+tags = ["c-clamp", "f-clamp", "spring clamp", "bench vise"]
+kind = "workholding"
+size_mm = [250, 60, 40]
+mass_g = 420
+places = "swds"
+support = "visual_only"
+shape = "handle"
+color = "#b8553f"
+variants = [
+  "C-clamp",
+  "F-clamp",
+  "Spring clamp",
+  "Bench vise",
+]

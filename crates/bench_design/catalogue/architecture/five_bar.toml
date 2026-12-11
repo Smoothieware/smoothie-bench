@@ -1,0 +1,150 @@
+id = "five_bar"
+category = "architecture"
+family = "parallel"
+name = "Five-bar linkage"
+summary = "Two fixed motors drive a planar five-bar linkage."
+choose_when = "Choose this topology when the listed moving side matches the work and tooling mass."
+support = "visual_only"
+support_note = "The selected topology has no qualified firmware arm solution. Only catalogue geometry is available."
+maps_to = "unmodelled"
+
+[[params]]
+key = "travel_x_mm"
+label = "X travel"
+unit = "mm"
+default = 140
+min = 10
+max = 15000
+
+[[params]]
+key = "travel_y_mm"
+label = "Y travel"
+unit = "mm"
+default = 140
+min = 10
+max = 15000
+
+[[params]]
+key = "travel_z_mm"
+label = "Z travel"
+unit = "mm"
+default = 75
+min = 10
+max = 15000
+
+[[params]]
+key = "axis_margin_mm"
+label = "Rail end margin"
+unit = "mm"
+default = 25
+min = 2
+max = 250
+
+[[params]]
+key = "carriage_mm"
+label = "Carriage length"
+unit = "mm"
+default = 50
+min = 8
+max = 500
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+size = [{ param = "travel_x_mm", scale = 1, offset = 0 }, { param = "travel_y_mm", scale = 1, offset = 0 }, 10]
+center_mm = [0, 0, -5]
+color = [0.09, 0.12, 0.16, 1.0]
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 24
+center_mm = [0, 0, { param = "travel_z_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[visual.primitives.height]
+param = "travel_z_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "box"
+size = [{ param = "travel_x_mm", scale = 0.6, offset = 0 }, 32, 18]
+center_mm = [{ param = "travel_x_mm", scale = 0.25, offset = 0 }, 0, { param = "travel_z_mm", scale = 1, offset = 0 }]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.travel_x_mm", "params.travel_y_mm", "params.travel_z_mm", "params.axis_margin_mm", "params.carriage_mm", "architecture.frame_classes.*.plate_thickness_mm", "architecture.frame_classes.*.damping"]
+estimate = true
+
+[[sources]]
+reference = "https://8020.net/20-2020.html — section properties and line mass. Stiffness is a simply supported center-loaded beam at 400 mm (48EI/L³) plus axial EA/L. Assembly joints and base compliance are excluded."
+fields = ["architecture.frame_classes.light.stiffness_n_per_mm", "architecture.frame_classes.light.moving_mass_kg_per_m", "architecture.frame_classes.light.section_mm"]
+estimate = true
+
+[[sources]]
+reference = "https://8020.net/20-4040.html — section properties and line mass. Stiffness is a simply supported center-loaded beam at 400 mm (48EI/L³) plus axial EA/L. Assembly joints and base compliance are excluded."
+fields = ["architecture.frame_classes.medium.stiffness_n_per_mm", "architecture.frame_classes.medium.moving_mass_kg_per_m", "architecture.frame_classes.medium.section_mm"]
+estimate = true
+
+[[sources]]
+reference = "https://8020.net/40-4080.html — section properties and line mass. Stiffness is a simply supported center-loaded beam at 400 mm (48EI/L³) plus axial EA/L. Assembly joints and base compliance are excluded."
+fields = ["architecture.frame_classes.heavy.stiffness_n_per_mm", "architecture.frame_classes.heavy.moving_mass_kg_per_m", "architecture.frame_classes.heavy.section_mm"]
+estimate = true
+
+[[presets]]
+name = "Reference work envelope"
+
+[presets.values]
+travel_x_mm = 140
+travel_y_mm = 140
+travel_z_mm = 75
+
+[architecture]
+tree_generator = "five_bar"
+head_style = "rectangular_plate"
+valid_mounts = ["bolt_pattern", "through_plate", "front_clamp"]
+stiffness_paths = ["rail_to_frame", "head_to_carriage", "part_to_bed"]
+firmware_finding = "CFG_E016"
+
+[architecture.moving_axes]
+x = "head"
+y = "head"
+z = "head"
+
+[[architecture.frame_classes]]
+material = "6063-T6 aluminum extrusion"
+section_mm = [20, 20]
+plate_thickness_mm = 4
+guide_id = "linear_rail_mgn"
+damping = "low"
+reference_span_mm = 400
+stiffness_n_per_mm = [352.977, 352.977, 27423.908]
+moving_mass_kg_per_m = 0.4411
+cost_band = "low"
+class = "light"
+
+[[architecture.frame_classes]]
+material = "6063-T6 aluminum extrusion"
+section_mm = [40, 40]
+plate_thickness_mm = 8
+guide_id = "profile_rail_hgr"
+damping = "low"
+reference_span_mm = 400
+stiffness_n_per_mm = [4044.759, 4044.759, 72860.376]
+moving_mass_kg_per_m = 1.1697
+cost_band = "medium"
+class = "medium"
+
+[[architecture.frame_classes]]
+material = "6063-T6 aluminum extrusion"
+section_mm = [40, 80]
+plate_thickness_mm = 12
+guide_id = "profile_rail_hgr"
+damping = "low"
+reference_span_mm = 400
+stiffness_n_per_mm = [50501.549, 13078.515, 264276.151]
+moving_mass_kg_per_m = 4.1377
+cost_band = "higher"
+class = "heavy"

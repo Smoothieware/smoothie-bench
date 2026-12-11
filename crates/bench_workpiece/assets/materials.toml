@@ -1,0 +1,158 @@
+# Built-in material library of the workpiece engine (spec 04 4.9, plan 04 WP-10).
+# Advisory defaults, not engineering data: chip loads and surface speeds are typical mid-range values from
+# common machining charts for small (3 to 6 mm) carbide end mills; densities are handbook values. They only
+# drive advisory warnings (spec 05) and display colours.
+# Ids are assigned by position (air is id 0 and is not listed): do not reorder; append new entries.
+
+[[material]]
+name = "aluminum_6061"
+category = "metal"
+density_g_cm3 = 2.70
+color_srgb = [190, 196, 204]
+max_chip_load_mm_per_tooth = 0.10
+surface_speed_m_min = [150.0, 300.0]
+
+[[material]]
+name = "aluminum_7075"
+category = "metal"
+density_g_cm3 = 2.81
+color_srgb = [180, 186, 196]
+max_chip_load_mm_per_tooth = 0.08
+surface_speed_m_min = [150.0, 250.0]
+
+[[material]]
+name = "steel_mild"
+category = "metal"
+density_g_cm3 = 7.85
+color_srgb = [130, 134, 140]
+max_chip_load_mm_per_tooth = 0.04
+surface_speed_m_min = [60.0, 120.0]
+
+[[material]]
+name = "stainless_304"
+category = "metal"
+density_g_cm3 = 8.00
+color_srgb = [160, 164, 170]
+max_chip_load_mm_per_tooth = 0.03
+surface_speed_m_min = [40.0, 90.0]
+
+[[material]]
+name = "brass"
+category = "metal"
+density_g_cm3 = 8.50
+color_srgb = [205, 170, 90]
+max_chip_load_mm_per_tooth = 0.06
+surface_speed_m_min = [90.0, 200.0]
+
+[[material]]
+name = "copper"
+category = "metal"
+density_g_cm3 = 8.96
+color_srgb = [200, 120, 80]
+max_chip_load_mm_per_tooth = 0.05
+surface_speed_m_min = [90.0, 180.0]
+
+[[material]]
+name = "acrylic"
+category = "plastic"
+density_g_cm3 = 1.18
+color_srgb = [220, 235, 240]
+max_chip_load_mm_per_tooth = 0.12
+surface_speed_m_min = [150.0, 300.0]
+
+[[material]]
+name = "abs"
+category = "plastic"
+density_g_cm3 = 1.04
+color_srgb = [235, 235, 225]
+max_chip_load_mm_per_tooth = 0.12
+surface_speed_m_min = [150.0, 300.0]
+min_extrude_temp_c = 220.0
+recommended_temp_c = [230.0, 250.0]
+bed_temp_min_c = 90.0
+
+[[material]]
+name = "pla"
+category = "plastic"
+density_g_cm3 = 1.24
+color_srgb = [240, 240, 240]
+max_chip_load_mm_per_tooth = 0.10
+surface_speed_m_min = [100.0, 250.0]
+min_extrude_temp_c = 170.0
+recommended_temp_c = [190.0, 220.0]
+bed_temp_min_c = 50.0
+
+[[material]]
+name = "petg"
+category = "plastic"
+density_g_cm3 = 1.27
+color_srgb = [210, 230, 235]
+max_chip_load_mm_per_tooth = 0.10
+surface_speed_m_min = [100.0, 250.0]
+min_extrude_temp_c = 200.0
+recommended_temp_c = [230.0, 250.0]
+bed_temp_min_c = 70.0
+
+[[material]]
+name = "mdf"
+category = "wood"
+density_g_cm3 = 0.75
+color_srgb = [170, 130, 90]
+max_chip_load_mm_per_tooth = 0.25
+surface_speed_m_min = [300.0, 900.0]
+
+[[material]]
+name = "plywood"
+category = "wood"
+density_g_cm3 = 0.60
+color_srgb = [200, 165, 115]
+max_chip_load_mm_per_tooth = 0.25
+surface_speed_m_min = [300.0, 900.0]
+
+[[material]]
+name = "hardwood_oak"
+category = "wood"
+density_g_cm3 = 0.75
+color_srgb = [160, 115, 70]
+max_chip_load_mm_per_tooth = 0.20
+surface_speed_m_min = [300.0, 800.0]
+
+[[material]]
+name = "foam_xps"
+category = "foam"
+density_g_cm3 = 0.035
+color_srgb = [150, 200, 230]
+max_chip_load_mm_per_tooth = 0.50
+surface_speed_m_min = [300.0, 1500.0]
+
+[[material]]
+name = "machining_wax"
+category = "wax"
+density_g_cm3 = 0.95
+color_srgb = [60, 120, 200]
+max_chip_load_mm_per_tooth = 0.20
+surface_speed_m_min = [150.0, 600.0]
+
+[[material]]
+name = "cardboard"
+category = "paper"
+density_g_cm3 = 0.70
+color_srgb = [190, 160, 120]
+max_chip_load_mm_per_tooth = 0.30
+surface_speed_m_min = [200.0, 900.0]
+
+[[material]]
+name = "paper"
+category = "paper"
+density_g_cm3 = 0.80
+color_srgb = [245, 245, 240]
+max_chip_load_mm_per_tooth = 0.30
+surface_speed_m_min = [200.0, 900.0]
+
+[[material]]
+name = "fr4"
+category = "composite"
+density_g_cm3 = 1.85
+color_srgb = [44, 122, 75]
+max_chip_load_mm_per_tooth = 0.05
+surface_speed_m_min = [100.0, 250.0]

@@ -1,0 +1,420 @@
+# Pre-made machines (plan 22.3). A machine appears here only if its template exists in `bench_config`; the others
+# are hidden, never faked. Sizes are estimates from each template's frame; the footprint measured from the created
+# definition replaces them on delivery.
+
+[[family]]
+id = "mill_desktop_3axis"
+name = "Desktop 3-axis mill"
+category = "machines"
+subcategory = "mills"
+blurb = "A 300 x 300 mm three-axis mill with a small spindle. Fits on a bench."
+tags = ["mill", "cnc", "3-axis", "desktop"]
+kind = "machine"
+size_mm = [450, 450, 450]
+mass_g = 18000
+places = "s"
+support = "simulated"
+template = "mill_3axis_300"
+class = "desktop"
+shape = "machine"
+color = "#3a6ea5"
+accent = "#9aa4b2"
+
+[[family]]
+id = "router_1300"
+name = "Router 1300 x 900"
+category = "machines"
+subcategory = "routers"
+blurb = "A large gantry router for sheet material. Too big for a bench: it stands in the row on its own table."
+tags = ["router", "cnc", "gantry", "sheet", "large"]
+kind = "machine"
+size_mm = [1420, 1020, 1100]
+mass_g = 180000
+places = "f"
+support = "simulated"
+template = "router_1300"
+class = "standalone"
+shape = "machine"
+color = "#4b7f52"
+accent = "#9aa4b2"
+
+[[family]]
+id = "mill_5axis_trunnion"
+name = "5-axis trunnion mill"
+category = "machines"
+subcategory = "mills"
+blurb = "A five-axis mill with a trunnion table, on its own table."
+tags = ["mill", "cnc", "5-axis", "trunnion"]
+kind = "machine"
+size_mm = [650, 600, 850]
+mass_g = 180000
+places = "f"
+support = "simulated"
+template = "mill_5axis_trunnion"
+class = "standalone"
+shape = "machine"
+color = "#7a4b9a"
+accent = "#9aa4b2"
+
+[[family]]
+id = "mill_5axis_head"
+name = "5-axis head mill"
+category = "machines"
+subcategory = "mills"
+blurb = "A gantry mill with a tilting, rotating head, on its own table."
+tags = ["mill", "cnc", "5-axis", "head"]
+kind = "machine"
+size_mm = [800, 700, 1100]
+mass_g = 250000
+places = "f"
+support = "simulated"
+template = "mill_5axis_head"
+class = "standalone"
+shape = "machine"
+color = "#8a4b6a"
+accent = "#9aa4b2"
+
+[[family]]
+id = "hybrid_mill_extruder"
+name = "Hybrid mill and extruder"
+category = "machines"
+subcategory = "hybrid"
+blurb = "A five-axis mill that also carries an extruder, so a part can be printed and milled in one setup."
+tags = ["mill", "hybrid", "extruder", "print", "5-axis"]
+kind = "machine"
+size_mm = [650, 600, 850]
+mass_g = 200000
+places = "f"
+support = "simulated"
+template = "hybrid_mill_extruder"
+extruder = true
+class = "standalone"
+shape = "machine"
+color = "#2f8f83"
+accent = "#9aa4b2"
+
+[[family]]
+id = "delta_spindle"
+name = "Delta with spindle"
+category = "machines"
+subcategory = "unusual"
+blurb = "A delta machine with a spindle instead of a hot end: an unusual combination for soft materials."
+tags = ["delta", "spindle", "mill", "unusual"]
+kind = "machine"
+size_mm = [350, 350, 650]
+mass_g = 12000
+places = "s"
+support = "simulated"
+template = "delta_spindle"
+class = "desktop"
+shape = "machine"
+color = "#c4672d"
+accent = "#9aa4b2"
+
+[[family]]
+id = "printer_corexy_250"
+name = "CoreXY printer 250"
+category = "machines"
+subcategory = "printers"
+blurb = "A 250 mm CoreXY filament printer with a heated bed."
+tags = ["printer", "3d print", "fdm", "corexy"]
+kind = "machine"
+compat = ["spool:1.75"]
+size_mm = [450, 450, 450]
+mass_g = 12000
+places = "s"
+support = "simulated"
+template = "corexy_printer_250"
+extruder = true
+class = "desktop"
+shape = "machine"
+color = "#d9573f"
+accent = "#9aa4b2"
+
+[[family]]
+id = "printer_delta_r120"
+name = "Delta printer R120"
+category = "machines"
+subcategory = "printers"
+blurb = "A delta filament printer with a 240 mm round bed."
+tags = ["printer", "3d print", "fdm", "delta"]
+kind = "machine"
+compat = ["spool:1.75"]
+size_mm = [350, 350, 650]
+mass_g = 8000
+places = "s"
+support = "simulated"
+template = "delta_printer_r120"
+extruder = true
+class = "desktop"
+shape = "machine"
+color = "#e08a2e"
+accent = "#9aa4b2"
+
+[[family]]
+id = "laser_corexy_400"
+name = "CoreXY diode laser 400"
+category = "machines"
+subcategory = "lasers"
+blurb = "A diode laser on a CoreXY frame. Needs goggles and extraction."
+tags = ["laser", "engrave", "cut", "diode"]
+kind = "machine"
+size_mm = [500, 500, 400]
+mass_g = 10000
+places = "s"
+support = "simulated"
+template = "laser_corexy_400"
+class = "desktop"
+shape = "machine"
+color = "#b83a58"
+accent = "#9aa4b2"
+
+[[family]]
+id = "pick_place_scara"
+name = "SCARA pick and place"
+category = "machines"
+subcategory = "electronics"
+blurb = "A small SCARA arm that moves parts from a feeder to a board."
+tags = ["pick and place", "scara", "smt", "electronics"]
+kind = "machine"
+size_mm = [450, 380, 350]
+mass_g = 14000
+places = "s"
+support = "simulated"
+template = "pick_place_scara"
+class = "desktop"
+shape = "machine"
+color = "#4469b8"
+accent = "#9aa4b2"
+
+[[family]]
+id = "plotter_corexy_400"
+name = "CoreXY pen plotter 400"
+category = "machines"
+subcategory = "plotters"
+blurb = "A CoreXY pen plotter. Clip a pen into the holder and draw."
+tags = ["plotter", "pen", "draw", "corexy"]
+kind = "machine"
+size_mm = [550, 550, 250]
+mass_g = 9000
+places = "s"
+support = "simulated"
+template = "plotter_corexy_400"
+class = "desktop"
+shape = "machine"
+color = "#3f7fd9"
+accent = "#9aa4b2"
+
+[[family]]
+id = "plotter_a3"
+name = "Pen plotter A3"
+category = "machines"
+subcategory = "plotters"
+blurb = "A flat A3 pen plotter that fits on a bench. Clip a pen into the holder and draw."
+tags = ["plotter", "pen", "draw", "a3"]
+kind = "machine"
+size_mm = [560, 470, 200]
+mass_g = 7000
+places = "s"
+support = "simulated"
+template = "plotter_a3"
+class = "desktop"
+shape = "machine"
+color = "#2f8f8a"
+accent = "#9aa4b2"
+
+# Entries that stand for a machine the player designed in the wizard (plan 22, "Your designs"). Never listed in the shop.
+
+[[family]]
+id = "design_mill_desktop"
+name = "Your own mill"
+category = "machines"
+subcategory = "your designs"
+blurb = "A machine you designed in the wizard. Its size in the workshop is a desktop size class, not its exact outline."
+tags = ["mill", "cnc", "design"]
+kind = "machine"
+size_mm = [550, 550, 500]
+mass_g = 20000
+places = "s"
+support = "simulated"
+template = "mill_3axis_300"
+class = "desktop"
+shape = "machine"
+color = "#5b6f8c"
+accent = "#9aa4b2"
+sale = false
+
+[[family]]
+id = "design_mill_standalone"
+name = "Your own mill"
+category = "machines"
+subcategory = "your designs"
+blurb = "A machine you designed in the wizard. Its size in the workshop is a standalone size class, not its exact outline."
+tags = ["mill", "cnc", "design"]
+kind = "machine"
+size_mm = [2000, 1500, 1200]
+mass_g = 200000
+places = "sf"
+support = "simulated"
+template = "mill_3axis_300"
+class = "standalone"
+shape = "machine"
+color = "#5b6f8c"
+accent = "#9aa4b2"
+sale = false
+
+[[family]]
+id = "design_printer_desktop"
+name = "Your own 3D printer"
+category = "machines"
+subcategory = "your designs"
+blurb = "A machine you designed in the wizard. Its size in the workshop is a desktop size class, not its exact outline."
+tags = ["printer", "3d print", "fdm", "design"]
+kind = "machine"
+size_mm = [550, 550, 500]
+mass_g = 20000
+places = "s"
+support = "simulated"
+template = "corexy_printer_250"
+class = "desktop"
+shape = "machine"
+color = "#5b6f8c"
+accent = "#9aa4b2"
+sale = false
+compat = ["spool:1.75"]
+extruder = true
+
+[[family]]
+id = "design_printer_standalone"
+name = "Your own 3D printer"
+category = "machines"
+subcategory = "your designs"
+blurb = "A machine you designed in the wizard. Its size in the workshop is a standalone size class, not its exact outline."
+tags = ["printer", "3d print", "fdm", "design"]
+kind = "machine"
+size_mm = [2000, 1500, 1200]
+mass_g = 200000
+places = "sf"
+support = "simulated"
+template = "corexy_printer_250"
+class = "standalone"
+shape = "machine"
+color = "#5b6f8c"
+accent = "#9aa4b2"
+sale = false
+compat = ["spool:1.75"]
+extruder = true
+
+[[family]]
+id = "design_laser_desktop"
+name = "Your own laser"
+category = "machines"
+subcategory = "your designs"
+blurb = "A machine you designed in the wizard. Its size in the workshop is a desktop size class, not its exact outline."
+tags = ["laser", "design"]
+kind = "machine"
+size_mm = [550, 550, 500]
+mass_g = 20000
+places = "s"
+support = "simulated"
+template = "laser_corexy_400"
+class = "desktop"
+shape = "machine"
+color = "#5b6f8c"
+accent = "#9aa4b2"
+sale = false
+
+[[family]]
+id = "design_laser_standalone"
+name = "Your own laser"
+category = "machines"
+subcategory = "your designs"
+blurb = "A machine you designed in the wizard. Its size in the workshop is a standalone size class, not its exact outline."
+tags = ["laser", "design"]
+kind = "machine"
+size_mm = [2000, 1500, 1200]
+mass_g = 200000
+places = "sf"
+support = "simulated"
+template = "laser_corexy_400"
+class = "standalone"
+shape = "machine"
+color = "#5b6f8c"
+accent = "#9aa4b2"
+sale = false
+
+[[family]]
+id = "design_plotter_desktop"
+name = "Your own plotter"
+category = "machines"
+subcategory = "your designs"
+blurb = "A machine you designed in the wizard. Its size in the workshop is a desktop size class, not its exact outline."
+tags = ["plotter", "pen", "design"]
+kind = "machine"
+size_mm = [550, 550, 500]
+mass_g = 20000
+places = "s"
+support = "simulated"
+template = "plotter_corexy_400"
+class = "desktop"
+shape = "machine"
+color = "#5b6f8c"
+accent = "#9aa4b2"
+sale = false
+
+[[family]]
+id = "design_plotter_standalone"
+name = "Your own plotter"
+category = "machines"
+subcategory = "your designs"
+blurb = "A machine you designed in the wizard. Its size in the workshop is a standalone size class, not its exact outline."
+tags = ["plotter", "pen", "design"]
+kind = "machine"
+size_mm = [2000, 1500, 1200]
+mass_g = 200000
+places = "sf"
+support = "simulated"
+template = "plotter_corexy_400"
+class = "standalone"
+shape = "machine"
+color = "#5b6f8c"
+accent = "#9aa4b2"
+sale = false
+
+[[family]]
+id = "design_pnp_desktop"
+name = "Your own pick and place"
+category = "machines"
+subcategory = "your designs"
+blurb = "A machine you designed in the wizard. Its size in the workshop is a desktop size class, not its exact outline."
+tags = ["pick and place", "smt", "design"]
+kind = "machine"
+size_mm = [550, 550, 500]
+mass_g = 20000
+places = "s"
+support = "simulated"
+template = "pick_place_scara"
+class = "desktop"
+shape = "machine"
+color = "#5b6f8c"
+accent = "#9aa4b2"
+sale = false
+
+[[family]]
+id = "design_pnp_standalone"
+name = "Your own pick and place"
+category = "machines"
+subcategory = "your designs"
+blurb = "A machine you designed in the wizard. Its size in the workshop is a standalone size class, not its exact outline."
+tags = ["pick and place", "smt", "design"]
+kind = "machine"
+size_mm = [2000, 1500, 1200]
+mass_g = 200000
+places = "sf"
+support = "simulated"
+template = "pick_place_scara"
+class = "standalone"
+shape = "machine"
+color = "#5b6f8c"
+accent = "#9aa4b2"
+sale = false

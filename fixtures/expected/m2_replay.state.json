@@ -1,0 +1,31 @@
+{
+  "axes": [
+    {
+      "axis_id": "x",
+      "homed": false,
+      "position": 150.0
+    },
+    {
+      "axis_id": "y",
+      "homed": false,
+      "position": 150.0
+    },
+    {
+      "axis_id": "z",
+      "homed": false,
+      "position": -50.0
+    }
+  ],
+  "boards": [
+    {
+      "board_id": "board0",
+      "dropped": 0,
+      "phase": "running"
+    }
+  ],
+  "events": 3285,
+  "machine_id": "mill_3axis_300",
+  "positions_match": true,
+  "session_state": "running",
+  "warning_codes": []
+}

@@ -1,0 +1,183 @@
+id = "servo_ac"
+category = "motor"
+family = "servo"
+name = "AC servo motor"
+summary = "A 60 mm motor frame with a separate visible output shaft."
+choose_when = "Choose a servo drive with an encoder and an external step and direction controller."
+support = "partial"
+support_note = "The axis consumes mapped step and direction pulses. Torque, current, inertia and speed limits require the selected motor and driver datasheet."
+maps_to = "unmodelled"
+
+[[params]]
+key = "frame_mm"
+label = "Frame face width"
+unit = "mm"
+default = 60
+min = 15
+max = 160
+
+[[params]]
+key = "length_mm"
+label = "Body length"
+unit = "mm"
+default = 90
+min = 12
+max = 260
+
+[[params]]
+key = "shaft_mm"
+label = "Shaft diameter"
+unit = "mm"
+default = 8
+min = 2
+max = 40
+
+[[params]]
+key = "pulses_per_rev"
+label = "Controller pulses per revolution"
+unit = "pulses/rev"
+default = 10000
+min = 1
+max = 10000000
+
+[[params]]
+key = "rated_power_w"
+label = "Rated output"
+unit = "W"
+default = 200
+min = 10
+max = 4000
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, { param = "length_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "frame_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "frame_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "length_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+height = 16
+center_mm = [0, 0, -8]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[visual.primitives.radius]
+param = "shaft_mm"
+scale = 0.5
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.frame_mm", "params.length_mm", "params.shaft_mm", "params.pulses_per_rev", "params.rated_power_w"]
+estimate = true
+
+[[sources]]
+reference = "https://industry.panasonic.com/global/en/products/motor/fa-motor/ac-servo/number/msmf022l1a1 — reference MSMF022L1A1 motor only."
+fields = ["properties.reference_rated_torque_nm", "properties.reference_peak_torque_nm", "properties.reference_rated_current_a", "properties.reference_supply_v", "properties.reference_rotor_inertia_kg_m2", "properties.reference_mass_kg", "properties.reference_rated_rpm", "properties.reference_max_rpm"]
+estimate = false
+
+[[presets]]
+name = "50 W frame envelope"
+
+[presets.values]
+rated_power_w = 50
+frame_mm = 40
+
+[[presets]]
+name = "100 W frame envelope"
+
+[presets.values]
+rated_power_w = 100
+frame_mm = 40
+
+[[presets]]
+name = "200 W frame envelope"
+
+[presets.values]
+rated_power_w = 200
+frame_mm = 60
+
+[[presets]]
+name = "400 W frame envelope"
+
+[presets.values]
+rated_power_w = 400
+frame_mm = 60
+
+[[presets]]
+name = "750 W frame envelope"
+
+[presets.values]
+rated_power_w = 750
+frame_mm = 80
+
+[[presets]]
+name = "1000 W frame envelope"
+
+[presets.values]
+rated_power_w = 1000
+frame_mm = 100
+
+[[presets]]
+name = "2000 W frame envelope"
+
+[presets.values]
+rated_power_w = 2000
+frame_mm = 130
+
+[[presets]]
+name = "MSMF022L1A1 envelope"
+
+[presets.values]
+length_mm = 68
+frame_mm = 60
+rated_power_w = 200
+
+[properties]
+
+[properties.reference_rated_torque_nm]
+value = 0.64
+unit = "N·m"
+
+[properties.reference_peak_torque_nm]
+value = 1.91
+unit = "N·m"
+
+[properties.reference_rated_current_a]
+value = 1.5
+unit = "A rms"
+
+[properties.reference_supply_v]
+value = 200
+unit = "V"
+
+[properties.reference_rotor_inertia_kg_m2]
+value = 1.4e-05
+unit = "kg·m²"
+
+[properties.reference_mass_kg]
+value = 0.82
+unit = "kg"
+
+[properties.reference_rated_rpm]
+value = 3000
+unit = "rpm"
+
+[properties.reference_max_rpm]
+value = 6000
+unit = "rpm"

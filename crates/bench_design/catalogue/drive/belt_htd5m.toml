@@ -1,0 +1,97 @@
+id = "belt_htd5m"
+category = "drive"
+family = "belt"
+name = "HTD 5M timing belt"
+summary = "A toothed belt converts driven pulley rotation into travel at the pitch line."
+choose_when = "Choose a broader standard profile for a larger drive."
+support = "partial"
+support_note = "The axis ratio uses the selected belt pitch and tooth count. Belt stretch, tension and tooth jump need sourced component data."
+maps_to = "unmodelled"
+drive = "belt"
+
+[[params]]
+key = "belt_pitch_mm"
+label = "Tooth pitch"
+unit = "mm"
+default = 5
+min = 0.5
+max = 20
+
+[[params]]
+key = "pulley_teeth"
+label = "Pulley teeth"
+unit = ""
+default = 20
+min = 8
+max = 160
+integral = true
+
+[[params]]
+key = "belt_width_mm"
+label = "Belt width"
+unit = "mm"
+default = 15
+min = 3
+max = 40
+
+[[params]]
+key = "reduction"
+label = "Motor rev per drive rev"
+unit = "ratio"
+default = 1
+min = 0.1
+max = 80
+
+[[params]]
+key = "span_mm"
+label = "Visible belt span"
+unit = "mm"
+default = 300
+min = 50
+max = 7000
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+size = [{ param = "span_mm", scale = 1, offset = 0 }, { param = "belt_width_mm", scale = 1, offset = 0 }, 3]
+center_mm = [0, 0, 10]
+color = [0.09, 0.12, 0.16, 1.0]
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 10
+center_mm = [{ param = "span_mm", scale = -0.5, offset = 0 }, 0, 3]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[visual.primitives.height]
+param = "belt_width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 10
+center_mm = [{ param = "span_mm", scale = 0.5, offset = 0 }, 0, 3]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[visual.primitives.height]
+param = "belt_width_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.belt_pitch_mm", "params.pulley_teeth", "params.belt_width_mm", "params.reduction", "params.span_mm"]
+estimate = true
+
+[[sources]]
+reference = "https://www.gates.com/in/en/power-transmission/synchronous-belts/rubber-synchronous-belts.p.9293-000000-000000.IN-9297-S8M-1000C3.html — HTD nominal pitch families"
+fields = ["params.belt_pitch_mm"]
+estimate = false
+
+[[presets]]
+name = "15 mm belt"
+
+[presets.values]
+belt_width_mm = 15

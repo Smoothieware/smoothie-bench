@@ -1,0 +1,60 @@
+id = "nozzle_changer_station"
+category = "accessory"
+family = "storage"
+name = "Nozzle-changer station"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose a low station beside pick-and-place feeders."
+support = "partial"
+support_note = "Tool selection and state have a model. The catalogue mechanism does not have a qualified complete change cycle."
+maps_to = "changer"
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 155.0
+min = 38.75
+max = 620.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 40.0
+min = 10.0
+max = 160.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 14.0
+min = 3.5
+max = 56.0
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm"]
+estimate = true

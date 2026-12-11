@@ -1,0 +1,97 @@
+id = "chamber_heater"
+category = "accessory"
+family = "thermal"
+name = "Chamber heater"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose a separate heater located away from moving geometry."
+support = "simulated"
+support_note = "The virtual heater reports temperature and duty with the firmware thermal model. Spatial temperature gradients are outside that model."
+maps_to = "heater"
+config_modules = ["temperature control"]
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 105.0
+min = 26.25
+max = 420.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 87.0
+min = 21.75
+max = 348.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 45.0
+min = 11.25
+max = 180.0
+
+[[params]]
+key = "power_w"
+label = "Heater rating"
+unit = "W"
+default = 180
+min = 1
+max = 3000
+
+[[params]]
+key = "voltage_v"
+label = "Supply voltage"
+unit = "V"
+default = 24
+min = 12
+max = 240
+choices = [12, 24, 48, 120, 230]
+
+[[params]]
+key = "sensor"
+label = "Temperature sensor"
+default = "ntc_100k"
+choices = ["ntc_100k", "pt100", "pt1000", "thermocouple"]
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "params.power_w", "params.voltage_v", "params.sensor", "power_w"]
+estimate = true
+
+[power_w]
+param = "power_w"
+scale = 1
+offset = 0
+
+[[pins]]
+role = "switched_heater"
+capability = "pwm"
+
+[[pins]]
+role = "temperature"
+capability = "adc"

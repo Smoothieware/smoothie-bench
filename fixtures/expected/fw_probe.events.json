@@ -1,0 +1,19 @@
+{
+  "events": 361,
+  "fixture": "fw_probe",
+  "hash": "52ed618b85bf0727aab1bb386d0a74848e528d682ab0ee766348cda8be37a925",
+  "keyframes_diverged": 0,
+  "keyframes_uncertain": 0,
+  "keyframes_verified": 6,
+  "kinds": {
+    "ActuatorDeclared": 3,
+    "DeclarationsReset": 1,
+    "FullState": 6,
+    "Hello": 1,
+    "InputApplied": 2,
+    "PinDeclared": 19,
+    "PinLevel": 89,
+    "Step": 240
+  },
+  "warnings": 2
+}

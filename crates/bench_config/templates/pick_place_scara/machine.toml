@@ -1,0 +1,152 @@
+# Template pick_place_scara (spec 03 3.15): Morgan SCARA (arm angles on actuators 0 and 1), Z on actuator 2. One board.
+schema_version = 1
+machine_id = "pick_place_scara"
+name = "SCARA pick and place"
+description = "Morgan SCARA with a vacuum nozzle, tray feeder and camera."
+
+[kinematics]
+type = "scara"
+arm1_length = 150.0
+arm2_length = 150.0
+offset = [100.0, -60.0]
+
+[[axes]]
+axis_id = "x"
+kind = "linear"
+min = -50.0
+max = 250.0
+home_position = -50.0
+home_direction = "min"
+max_speed = 100.0
+max_acceleration = 1000.0
+
+[[axes]]
+axis_id = "y"
+kind = "linear"
+min = -50.0
+max = 200.0
+home_position = -50.0
+home_direction = "min"
+max_speed = 100.0
+max_acceleration = 1000.0
+
+[[axes]]
+axis_id = "z"
+kind = "linear"
+min = -50.0
+max = 100.0
+home_position = -50.0
+home_direction = "min"
+max_speed = 100.0
+max_acceleration = 1000.0
+
+[[actuators]]
+actuator = 0
+role = { coupled = { solver_input = 0 } }
+steps_per_unit = 80.0
+unit = "degree"
+
+[[actuators]]
+actuator = 1
+role = { coupled = { solver_input = 1 } }
+steps_per_unit = 80.0
+unit = "degree"
+
+[[actuators]]
+actuator = 2
+role = { coupled = { solver_input = 2 } }
+steps_per_unit = 400.0
+unit = "millimetre"
+
+[tree]
+root = "frame"
+
+[[tree.links]]
+link_id = "frame"
+visual = [{ shape = { box = { size = [320.0, 260.0, 10.0] } }, offset = { translation = [100.0, 75.0, -60.0] }, color = [0.20, 0.20, 0.22, 1.0] }]
+attachments = [{ workpiece_mount = { mount_id = "pcb_mount", offset = { translation = [0.0, 0.0, -50.0] } } }]
+
+[[tree.links]]
+link_id = "x_motion"
+parent_joint = "joint_x"
+
+[[tree.links]]
+link_id = "y_motion"
+parent_joint = "joint_y"
+
+[[tree.links]]
+link_id = "head"
+parent_joint = "joint_z"
+visual = [{ shape = { cylinder = { radius = 8.0, height = 60.0 } }, offset = { translation = [0.0, 0.0, 30.0] }, color = [0.80, 0.30, 0.10, 1.0] }]
+attachments = [{ tool_mount = { mount_id = "head", offset = { translation = [0.0, 0.0, 0.0] }, tool_axis = [0.0, 0.0, -1.0] } }]
+
+[[tree.joints]]
+joint_id = "joint_x"
+parent_link = "frame"
+kind = "prismatic"
+axis_in_parent = [1.0, 0.0, 0.0]
+value_source = { solver_output = { joint = "x" } }
+
+[[tree.joints]]
+joint_id = "joint_y"
+parent_link = "x_motion"
+kind = "prismatic"
+axis_in_parent = [0.0, 1.0, 0.0]
+value_source = { solver_output = { joint = "y" } }
+
+[[tree.joints]]
+joint_id = "joint_z"
+parent_link = "y_motion"
+kind = "prismatic"
+axis_in_parent = [0.0, 0.0, 1.0]
+value_source = { solver_output = { joint = "z" } }
+
+[[tools]]
+mount_id = "head"
+attached_to = "head"
+accepts = ["vacuum", "camera"]
+tool_axis = [0.0, 0.0, -1.0]
+
+[[peripherals]]
+type = "gripper"
+peripheral_id = "nozzle"
+name = "Vacuum nozzle"
+attached_to = "head"
+vacuum_pin = "PI4"
+valve_pin = "PE1"
+nozzle_diameter_mm = 1.5
+max_part_mass_g = 20.0
+tool_mount = "head"
+
+[[peripherals]]
+type = "feeder"
+peripheral_id = "tray"
+name = "Tray feeder"
+attached_to = "frame"
+kind = "tray"
+pick_position_mm = [40.0, 30.0, -45.0]
+part_count = 20
+
+[[workholding]]
+workholding_id = "pcb_table"
+kind = "table"
+attached_to = "frame"
+footprint = { box = { size = [160.0, 120.0, 4.0] } }
+mount_offset = { translation = [0.0, 0.0, -50.0] }
+
+[[cameras]]
+camera_id = "overview"
+name = "Overview"
+attached_to = "frame"
+offset = { translation = [100.0, -400.0, 300.0], rotation_euler_deg = [60.0, 0.0, 0.0] }
+fov_deg = 50.0
+width = 1280
+height = 720
+
+[environment]
+floor = true
+light_direction = [0.3, -0.5, -0.8]
+
+[[processes]]
+process = "pick_and_place"
+tool_mount = "head"

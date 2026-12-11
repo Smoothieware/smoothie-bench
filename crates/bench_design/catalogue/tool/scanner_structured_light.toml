@@ -1,0 +1,76 @@
+id = "scanner_structured_light"
+category = "tool"
+family = "inspection"
+name = "Structured-light scanner"
+summary = "Structured-light scanner assembly for the machine head."
+choose_when = "Choose it to position multiple optical apertures."
+support = "visual_only"
+support_note = "The catalogue supplies adjustable preview geometry. The device behavior needs a separate model."
+maps_to = "unmodelled"
+
+[[params]]
+key = "width_mm"
+label = "Body width"
+unit = "mm"
+default = 89
+min = 22.25
+max = 356
+
+[[params]]
+key = "depth_mm"
+label = "Body depth"
+unit = "mm"
+default = 52
+min = 13.0
+max = 208
+
+[[params]]
+key = "height_mm"
+label = "Body height"
+unit = "mm"
+default = 45
+min = 11.25
+max = 180
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 8.32
+height = 11.2
+center_mm = [0, 0, -5.6]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "head"]
+estimate = true
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "bolt_pattern"
+height = "fixed"
+planes = []
+ambient_limits = []
+keep_out = []

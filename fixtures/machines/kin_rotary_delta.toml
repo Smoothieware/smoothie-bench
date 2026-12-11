@@ -1,0 +1,109 @@
+# Fixture machine of kin_rotary_delta: the firmware's default rotary delta geometry; actuators are arm angles.
+schema_version = 1
+machine_id = "kin_rotary_delta"
+name = "Rotary delta fixture"
+description = "Fixture machine of kin_rotary_delta: the firmware's default rotary delta geometry; actuators are arm angles."
+
+[kinematics]
+type = "rotary_delta"
+delta_e = 131.636
+delta_f = 190.526
+delta_re = 270.0
+delta_rf = 90.0
+delta_z_offset = 290.7
+delta_ee_offs = 15.0
+tool_offset = 30.5
+
+[[axes]]
+axis_id = "x"
+kind = "linear"
+min = -80.0
+max = 80.0
+home_position = -80.0
+home_direction = "min"
+max_speed = 100.0
+max_acceleration = 1000.0
+
+[[axes]]
+axis_id = "y"
+kind = "linear"
+min = -80.0
+max = 80.0
+home_position = -80.0
+home_direction = "min"
+max_speed = 100.0
+max_acceleration = 1000.0
+
+[[axes]]
+axis_id = "z"
+kind = "linear"
+min = -50.0
+max = 100.0
+home_position = -50.0
+home_direction = "min"
+max_speed = 100.0
+max_acceleration = 1000.0
+
+[[actuators]]
+actuator = 0
+role = { coupled = { solver_input = 0 } }
+steps_per_unit = 200.0
+unit = "degree"
+
+[[actuators]]
+actuator = 1
+role = { coupled = { solver_input = 1 } }
+steps_per_unit = 200.0
+unit = "degree"
+
+[[actuators]]
+actuator = 2
+role = { coupled = { solver_input = 2 } }
+steps_per_unit = 200.0
+unit = "degree"
+
+[tree]
+root = "frame"
+
+[[tree.links]]
+link_id = "frame"
+
+[[tree.links]]
+link_id = "x_motion"
+parent_joint = "joint_x"
+
+[[tree.links]]
+link_id = "y_motion"
+parent_joint = "joint_y"
+
+[[tree.links]]
+link_id = "head"
+parent_joint = "joint_z"
+attachments = [{ tool_mount = { mount_id = "head", offset = { translation = [0.0, 0.0, 0.0] }, tool_axis = [0.0, 0.0, -1.0] } }]
+
+[[tree.joints]]
+joint_id = "joint_x"
+parent_link = "frame"
+kind = "prismatic"
+axis_in_parent = [1.0, 0.0, 0.0]
+value_source = { solver_output = { joint = "x" } }
+
+[[tree.joints]]
+joint_id = "joint_y"
+parent_link = "x_motion"
+kind = "prismatic"
+axis_in_parent = [0.0, 1.0, 0.0]
+value_source = { solver_output = { joint = "y" } }
+
+[[tree.joints]]
+joint_id = "joint_z"
+parent_link = "y_motion"
+kind = "prismatic"
+axis_in_parent = [0.0, 0.0, 1.0]
+value_source = { solver_output = { joint = "z" } }
+
+[[tools]]
+mount_id = "head"
+attached_to = "head"
+accepts = ["endmill"]
+tool_axis = [0.0, 0.0, -1.0]

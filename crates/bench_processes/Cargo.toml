@@ -1,0 +1,23 @@
+[package]
+name = "bench_processes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bench_machine = { workspace = true }
+bench_workpiece = { workspace = true }
+bench_config = { workspace = true }
+bench_types = { workspace = true }
+glam = { workspace = true }
+postcard = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+toml = { workspace = true }
+
+[[bench]]
+name = "processes"
+harness = false

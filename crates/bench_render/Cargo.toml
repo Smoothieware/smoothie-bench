@@ -1,0 +1,28 @@
+[package]
+name = "bench_render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = ["gpu"]
+gpu = ["dep:half", "dep:pollster", "dep:wgpu"]
+
+[dependencies]
+bench_machine = { workspace = true }
+bench_config = { workspace = true }
+bench_types = { workspace = true }
+bench_workpiece = { path = "../bench_workpiece", default-features = false, features = ["reader"] }
+glam = { workspace = true }
+png = "0.17"
+jpeg-encoder = { version = "0.6", features = ["simd"] }
+bytemuck = { version = "1", features = ["derive"] }
+half = { version = "2", optional = true }
+pollster = { version = "0.4", optional = true }
+wgpu = { version = "=24.0.5", default-features = false, features = ["wgsl"], optional = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

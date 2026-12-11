@@ -1,0 +1,21 @@
+[package]
+name = "bench_machine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde = { workspace = true }
+postcard = { workspace = true }
+bench_ingest = { workspace = true }
+bench_config = { workspace = true }
+bench_types = { workspace = true }
+glam = { workspace = true }
+smallvec = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

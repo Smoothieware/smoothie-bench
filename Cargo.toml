@@ -1,0 +1,84 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/bench_types", "crates/bench_testkit", "crates/bench_wire", "crates/bench_ingest",
+    "crates/bench_fat32", "crates/bench_config", "crates/bench_boards", "crates/bench_machine",
+    "crates/bench_workpiece", "crates/bench_processes", "crates/bench_render", "crates/bench_server",
+    "crates/bench_simulator", "crates/bench_renderer", "crates/bench_cli", "crates/bench_firmware_parity",
+    "crates/bench_design", "crates/bench_workshop", "xtask",
+]
+# firmware/ and third_party/ are not Cargo packages; they are built by the native C++ job route (plan 01 step 1.15, plan 13 AB-04).
+
+[workspace.package]
+version = "0.0.1"
+edition = "2021"
+license = "GPL-3.0-or-later"
+rust-version = "1.96"
+authors = ["Arthur Wolf"]
+
+[workspace.dependencies]
+bench_types = { path = "crates/bench_types" }
+bench_testkit = { path = "crates/bench_testkit" }
+bench_wire = { path = "crates/bench_wire" }
+bench_simulator = { path = "crates/bench_simulator" }
+bench_ingest = { path = "crates/bench_ingest" }
+bench_fat32 = { path = "crates/bench_fat32" }
+bench_config = { path = "crates/bench_config" }
+bench_design = { path = "crates/bench_design" }
+bench_workshop = { path = "crates/bench_workshop" }
+bench_boards = { path = "crates/bench_boards" }
+bench_machine = { path = "crates/bench_machine" }
+bench_workpiece = { path = "crates/bench_workpiece" }
+bench_processes = { path = "crates/bench_processes" }
+bench_render = { path = "crates/bench_render" }
+bench_server = { path = "crates/bench_server" }
+
+serde = { version = "1", features = ["derive", "rc"] }
+# float_roundtrip: saved parts and session state must read back the exact numbers they were written with.
+serde_json = { version = "1", features = ["float_roundtrip"] }
+postcard = { version = "1", default-features = false, features = ["use-std"] }
+toml = "0.8"
+thiserror = "1"
+glam = { version = "0.29", features = ["serde"] }
+ts-rs = { version = "10", features = ["serde-compat", "no-serde-warnings"] }
+smallvec = { version = "1", features = ["serde"] }
+tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "macros", "signal", "fs", "io-util"] }
+axum = { version = "0.7", features = ["ws", "macros", "multipart"] }
+tokio-util = { version = "0.7", features = ["io"] }
+libc = "0.2"
+sha2 = "0.10"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+zstd = "0.13"
+clap = { version = "4", features = ["derive"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+missing_docs = "warn"
+unused_must_use = "deny"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+cast_precision_loss = "allow"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+similar_names = "allow"
+too_many_lines = "allow"
+doc_markdown = "allow"
+items_after_statements = "allow"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "unwind"
+debug = "line-tables-only"
+
+[profile.dev]
+opt-level = 1

@@ -1,0 +1,60 @@
+id = "multi_spool_unit"
+category = "accessory"
+family = "consumables"
+name = "Multi-spool unit"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose a cabinet envelope for several spools."
+support = "visual_only"
+support_note = "The catalogue supplies adjustable preview geometry. The device behavior needs a separate model."
+maps_to = "unmodelled"
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 390.0
+min = 97.5
+max = 1560.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 215.0
+min = 53.75
+max = 860.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 210.0
+min = 52.5
+max = 840.0
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm"]
+estimate = true

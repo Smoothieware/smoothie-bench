@@ -1,0 +1,65 @@
+id = "solid_state_relay"
+category = "accessory"
+family = "electronics"
+name = "Solid-state relay"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose a switched-load package with room for heat sinking."
+support = "partial"
+support_note = "Switch state can be bound to the firmware. Physical flow, pressure and timing need a separate model."
+maps_to = "relay"
+config_modules = ["switch"]
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 63.0
+min = 15.75
+max = 252.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 34.0
+min = 8.5
+max = 136.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 27.0
+min = 6.75
+max = 108.0
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm"]
+estimate = true
+
+[[pins]]
+role = "enable"
+capability = "output"

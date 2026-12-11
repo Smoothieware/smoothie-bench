@@ -1,0 +1,117 @@
+id = "laser_co2_flying_head"
+category = "tool"
+family = "laser"
+name = "CO₂ flying optics head"
+summary = "CO₂ flying optics head assembly for the machine head."
+choose_when = "Choose stationary CO₂ tube and flying mirrors for the working envelope."
+support = "partial"
+support_note = "Tracks laser enable and power. Cutting, ablation and optical behavior are unavailable."
+maps_to = "laser"
+config_modules = ["laser"]
+suggests = ["chiller", "air_assist_nozzle", "laser_safety_window"]
+
+[[params]]
+key = "width_mm"
+label = "Body width"
+unit = "mm"
+default = 39
+min = 9.75
+max = 156
+
+[[params]]
+key = "depth_mm"
+label = "Body depth"
+unit = "mm"
+default = 42
+min = 10.5
+max = 168
+
+[[params]]
+key = "height_mm"
+label = "Body height"
+unit = "mm"
+default = 83
+min = 20.75
+max = 332
+
+[[params]]
+key = "optical_power_w"
+label = "Tube power"
+unit = "W"
+default = 60
+min = 10
+max = 250
+
+[[params]]
+key = "tube_length_mm"
+label = "Stationary tube length"
+unit = "mm"
+default = 1200
+min = 300
+max = 2500
+
+[[params]]
+key = "focus_mm"
+label = "Lens focal distance"
+unit = "mm"
+default = 50.8
+min = 25.4
+max = 127
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 6.24
+height = 20.8
+center_mm = [0, 0, -10.4]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "params.optical_power_w", "params.tube_length_mm", "params.focus_mm", "head"]
+estimate = true
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "bolt_pattern"
+height = "fixed"
+ambient_limits = []
+keep_out = []
+
+[[head.planes]]
+kind = "focus"
+
+[head.planes.offset_mm]
+param = "focus_mm"
+scale = -1
+offset = 0
+
+[[pins]]
+role = "power"
+capability = "pwm"
+
+[[pins]]
+role = "enable"
+capability = "output"

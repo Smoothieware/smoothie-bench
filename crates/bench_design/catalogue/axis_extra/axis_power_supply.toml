@@ -1,0 +1,69 @@
+id = "axis_power_supply"
+category = "axis_extra"
+family = "axis_hardware"
+name = "Axis power supply"
+summary = "An optional part alongside an axis drive."
+choose_when = "Choose the enclosure envelope for a 24 or 48 V drive supply."
+support = "visual_only"
+support_note = "The catalogue supplies adjustable preview geometry. The device behavior needs a separate model."
+maps_to = "unmodelled"
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 168
+min = 42.0
+max = 672
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 88
+min = 22.0
+max = 352
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 40
+min = 10.0
+max = 160
+
+[[params]]
+key = "voltage_v"
+label = "Nominal supply voltage"
+unit = "V"
+default = 24
+min = 24
+max = 48
+choices = [24, 48]
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "params.voltage_v"]
+estimate = true

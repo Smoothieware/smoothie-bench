@@ -1,0 +1,191 @@
+# Items of the first workshop and the parcels that deliver orders (plan 22.4). Ids here are stored in workshop
+# files: never rename them.
+
+[[family]]
+id = "laptop"
+name = "Laptop"
+category = "computers"
+subcategory = "laptops"
+blurb = "A ThinkPad-style workshop laptop. It runs the browser, the machine control software and the bench pages."
+tags = ["computer", "laptop", "starter"]
+kind = "computer"
+size_mm = [330, 230, 25]
+mass_g = 1800
+places = "sd"
+support = "rule"
+shape = "laptop"
+color = "#2b2f36"
+accent = "#4a90d9"
+
+[[family]]
+id = "caliper_150"
+name = "150 mm calipers"
+category = "measuring"
+subcategory = "calipers"
+blurb = "Digital calipers. With a pair in the workshop, a running mill can read the overall size of its stock from the simulator."
+tags = ["measure", "calipers", "caliper"]
+kind = "tool"
+size_mm = [250, 60, 15]
+mass_g = 150
+places = "swd"
+support = "rule"
+shape = "handle"
+color = "#8b7fd1"
+
+[[family]]
+id = "endmill_3mm"
+name = "3 mm end mill"
+category = "cutting_tools"
+subcategory = "end_mills"
+blurb = "A 3 mm two-flute flat end mill for an ER11 collet."
+tags = ["end mill", "bit", "cutter", "3mm"]
+kind = "tool"
+size_mm = [30, 30, 50]
+mass_g = 30
+places = "swdm"
+support = "simulated"
+compat = ["collet:er11", "shank:3.0"]
+sim_tool = "endmill_3mm_2f"
+shape = "cylinder"
+color = "#d89a2b"
+
+[[family]]
+id = "stock_wood_100"
+name = "Wood block 100 x 100 x 20"
+category = "stock"
+subcategory = "wood"
+blurb = "A small block of oak to practise on."
+tags = ["wood", "oak", "block", "stock"]
+kind = "stock"
+size_mm = [100, 100, 20]
+mass_g = 150
+places = "swdm"
+support = "simulated"
+material = "hardwood_oak"
+shape = "box"
+color = "#b9894d"
+stackable = true
+
+# Parcels: delivered with an order, never sold (plan 22.4 packing classes).
+[[family]]
+id = "parcel_envelope"
+name = "Envelope"
+category = "parcels"
+subcategory = "parcels"
+kind = "parcel"
+size_mm = [330, 240, 30]
+mass_g = 400
+places = "sdf"
+support = "rule"
+shape = "parcel"
+color = "#d7b98a"
+stackable = true
+
+[[family]]
+id = "parcel_small"
+name = "Parcel"
+category = "parcels"
+subcategory = "parcels"
+kind = "parcel"
+size_mm = [300, 250, 200]
+mass_g = 2000
+places = "sf"
+support = "rule"
+shape = "parcel"
+color = "#c79a5b"
+stackable = true
+
+[[family]]
+id = "parcel_medium"
+name = "Medium parcel"
+category = "parcels"
+subcategory = "parcels"
+kind = "parcel"
+size_mm = [400, 300, 300]
+mass_g = 3000
+places = "sf"
+support = "rule"
+shape = "parcel"
+color = "#c79a5b"
+stackable = true
+
+[[family]]
+id = "parcel_large"
+name = "Large parcel"
+category = "parcels"
+subcategory = "parcels"
+kind = "parcel"
+size_mm = [600, 400, 400]
+mass_g = 5000
+places = "sf"
+support = "rule"
+shape = "parcel"
+color = "#bb8d4f"
+
+[[family]]
+id = "parcel_tube"
+name = "Long tube"
+category = "parcels"
+subcategory = "parcels"
+kind = "parcel"
+size_mm = [1100, 120, 120]
+mass_g = 3000
+places = "sf"
+support = "rule"
+shape = "parcel"
+color = "#a9814f"
+
+[[family]]
+id = "parcel_crate"
+name = "Sheet crate"
+category = "parcels"
+subcategory = "parcels"
+kind = "parcel"
+size_mm = [1250, 650, 180]
+mass_g = 12000
+places = "f"
+support = "rule"
+shape = "parcel"
+color = "#a37b44"
+
+[[family]]
+id = "parcel_machine"
+name = "Machine crate"
+category = "parcels"
+subcategory = "parcels"
+kind = "parcel"
+size_mm = [600, 500, 500]
+mass_g = 25000
+places = "sf"
+support = "rule"
+shape = "parcel"
+color = "#9a7340"
+
+[[family]]
+id = "parcel_pallet"
+name = "Machine pallet crate"
+category = "parcels"
+subcategory = "parcels"
+kind = "parcel"
+size_mm = [1600, 1200, 1400]
+mass_g = 60000
+places = "f"
+support = "rule"
+shape = "parcel"
+color = "#8a6838"
+
+[[family]]
+id = "printed_part"
+name = "Printed part"
+category = "stock"
+subcategory = "printed"
+blurb = "A part printed in this workshop. It keeps its simulated shape and can be machined."
+tags = ["print", "part"]
+kind = "stock"
+size_mm = [40, 40, 20]
+mass_g = 20
+places = "swdm"
+support = "simulated"
+sale = false
+shape = "box"
+color = "#6fa36f"

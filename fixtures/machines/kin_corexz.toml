@@ -1,0 +1,105 @@
+# Fixture machine of kin_corexz: x reduction 1, z reduction 3 (the firmware defaults).
+schema_version = 1
+machine_id = "kin_corexz"
+name = "CoreXZ fixture"
+description = "Fixture machine of kin_corexz: x reduction 1, z reduction 3 (the firmware defaults)."
+
+[kinematics]
+type = "linear_matrix"
+inputs = [0, 1, 2]
+outputs = ["x", "y", "z"]
+matrix_actuator_from_joint = [[1.0, 0.0, 3.0], [1.0, 0.0, -3.0], [0.0, 1.0, 0.0]]
+
+[[axes]]
+axis_id = "x"
+kind = "linear"
+min = -100.0
+max = 100.0
+home_position = -100.0
+home_direction = "min"
+max_speed = 100.0
+max_acceleration = 1000.0
+
+[[axes]]
+axis_id = "y"
+kind = "linear"
+min = -100.0
+max = 100.0
+home_position = -100.0
+home_direction = "min"
+max_speed = 100.0
+max_acceleration = 1000.0
+
+[[axes]]
+axis_id = "z"
+kind = "linear"
+min = -100.0
+max = 100.0
+home_position = -100.0
+home_direction = "min"
+max_speed = 100.0
+max_acceleration = 1000.0
+
+[[actuators]]
+actuator = 0
+role = { coupled = { solver_input = 0 } }
+steps_per_unit = 80.0
+unit = "millimetre"
+
+[[actuators]]
+actuator = 1
+role = { coupled = { solver_input = 1 } }
+steps_per_unit = 80.0
+unit = "millimetre"
+
+[[actuators]]
+actuator = 2
+role = { coupled = { solver_input = 2 } }
+steps_per_unit = 80.0
+unit = "millimetre"
+
+[tree]
+root = "frame"
+
+[[tree.links]]
+link_id = "frame"
+
+[[tree.links]]
+link_id = "x_motion"
+parent_joint = "joint_x"
+
+[[tree.links]]
+link_id = "y_motion"
+parent_joint = "joint_y"
+
+[[tree.links]]
+link_id = "head"
+parent_joint = "joint_z"
+attachments = [{ tool_mount = { mount_id = "head", offset = { translation = [0.0, 0.0, 0.0] }, tool_axis = [0.0, 0.0, -1.0] } }]
+
+[[tree.joints]]
+joint_id = "joint_x"
+parent_link = "frame"
+kind = "prismatic"
+axis_in_parent = [1.0, 0.0, 0.0]
+value_source = { solver_output = { joint = "x" } }
+
+[[tree.joints]]
+joint_id = "joint_y"
+parent_link = "x_motion"
+kind = "prismatic"
+axis_in_parent = [0.0, 1.0, 0.0]
+value_source = { solver_output = { joint = "y" } }
+
+[[tree.joints]]
+joint_id = "joint_z"
+parent_link = "y_motion"
+kind = "prismatic"
+axis_in_parent = [0.0, 0.0, 1.0]
+value_source = { solver_output = { joint = "z" } }
+
+[[tools]]
+mount_id = "head"
+attached_to = "head"
+accepts = ["endmill"]
+tool_axis = [0.0, 0.0, -1.0]

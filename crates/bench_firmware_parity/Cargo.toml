@@ -1,0 +1,23 @@
+[package]
+name = "bench_firmware_parity"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Test-only parity harness: the firmware's own arm solutions against the bench solvers (plan 03 step 3.4)."
+
+[lints]
+workspace = true
+
+[features]
+# Compiles the firmware's arm solution sources from third_party/SmoothieV2 (a git-ignored, staged input).
+firmware = []
+
+[dependencies]
+
+[dev-dependencies]
+bench_config = { workspace = true }
+bench_machine = { workspace = true }
+
+[build-dependencies]
+cc = "1.11"

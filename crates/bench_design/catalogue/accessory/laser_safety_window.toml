@@ -1,0 +1,60 @@
+id = "laser_safety_window"
+category = "accessory"
+family = "safety_and_controls"
+name = "Laser enclosure window"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose a visual panel opening whose real optical properties need independent selection."
+support = "visual_only"
+support_note = "The catalogue supplies adjustable preview geometry. The device behavior needs a separate model."
+maps_to = "unmodelled"
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 270.0
+min = 67.5
+max = 1080.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 160.0
+min = 40.0
+max = 640.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 4.0
+min = 1.0
+max = 16.0
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm"]
+estimate = true

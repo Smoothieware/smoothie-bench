@@ -1,0 +1,20 @@
+[package]
+name = "xtask"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+base64 = "0.22"
+bench_config = { workspace = true }
+bench_render = { workspace = true }
+bench_types = { workspace = true }
+bench_workpiece = { workspace = true }
+clap = { workspace = true }
+glam = { workspace = true }
+png = "0.17"
+serde_json = { workspace = true }

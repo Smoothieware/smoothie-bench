@@ -1,0 +1,132 @@
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::os::unix::fs::symlink;
+
+    fn scratch(tag: &str) -> PathBuf {
+        let base =
+            std::env::temp_dir().join(format!("smoothie-fat32-{tag}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        fs::create_dir_all(&base).unwrap();
+        base
+    }
+
+    fn open_dir(path: &std::path::Path) -> File {
+        File::open(path).unwrap()
+    }
+
+    #[test]
+    fn geometry_matches_the_cpp_planner_for_common_sizes() {
+        let g = plan_geometry(40 * 1024 * 1024).unwrap();
+        assert!(g.clusters >= MIN_CLUSTERS);
+        assert_eq!(g.sectors_per_cluster, 1);
+        assert!(plan_geometry(MIN_IMAGE_BYTES - 1).is_none());
+        assert!(plan_geometry(MAX_IMAGE_BYTES + 1).is_none());
+        assert!(
+            plan_geometry(8 * 1024 * 1024 * 1024)
+                .unwrap()
+                .sectors_per_cluster
+                == 8
+        );
+    }
+
+    #[test]
+    fn tree_round_trips_with_long_names_and_unicode() {
+        let base = scratch("roundtrip");
+        let tree = base.join("tree");
+        fs::create_dir_all(tree.join("gcode/sub")).unwrap();
+        fs::write(tree.join("config.ini"), "alpha_steps_per_mm 80\n").unwrap();
+        fs::write(
+            tree.join("gcode/A very long file name.gcode"),
+            vec![7u8; 5000],
+        )
+        .unwrap();
+        fs::write(tree.join("gcode/sub/é-ü.txt"), "unicode").unwrap();
+        fs::write(tree.join("gcode/long-name-one.gcode"), "one").unwrap();
+        fs::write(tree.join("gcode/long-name-two.gcode"), "two").unwrap();
+        fs::write(tree.join("empty.txt"), "").unwrap();
+        symlink("/etc/passwd", tree.join("link")).unwrap();
+        let image = base.join("card.img");
+        let image_text = image.to_str().unwrap();
+        format_image(image_text, 40 * 1024 * 1024).unwrap();
+        write_tree(image_text, open_dir(&tree).as_raw_fd()).unwrap();
+        let out = base.join("out");
+        fs::create_dir(&out).unwrap();
+        extract_image(image_text, open_dir(&out).as_raw_fd()).unwrap();
+        assert_eq!(
+            fs::read_to_string(out.join("config.ini")).unwrap(),
+            "alpha_steps_per_mm 80\n"
+        );
+        assert_eq!(
+            fs::read(out.join("gcode/A very long file name.gcode")).unwrap(),
+            vec![7u8; 5000]
+        );
+        assert_eq!(
+            fs::read_to_string(out.join("gcode/sub/é-ü.txt")).unwrap(),
+            "unicode"
+        );
+        assert_eq!(
+            fs::read_to_string(out.join("gcode/long-name-two.gcode")).unwrap(),
+            "two"
+        );
+        assert_eq!(fs::metadata(out.join("empty.txt")).unwrap().len(), 0);
+        assert!(!out.join("link").exists(), "symlinks have no FAT form");
+        assert_eq!(fs::metadata(&image).unwrap().len(), 40 * 1024 * 1024);
+        assert!(!base.join("card.img.tmp").exists());
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn extract_refuses_a_non_empty_target_and_a_non_fat_image() {
+        let base = scratch("refuse");
+        let image = base.join("card.img");
+        format_image(image.to_str().unwrap(), 40 * 1024 * 1024).unwrap();
+        fs::write(base.join("occupied"), "x").unwrap();
+        let error =
+            extract_image(image.to_str().unwrap(), open_dir(&base).as_raw_fd()).unwrap_err();
+        assert_eq!(error.errno, libc::ENOTEMPTY);
+        let junk = base.join("junk.img");
+        fs::write(&junk, vec![0u8; 4096]).unwrap();
+        let empty = base.join("empty");
+        fs::create_dir(&empty).unwrap();
+        assert!(extract_image(junk.to_str().unwrap(), open_dir(&empty).as_raw_fd()).is_err());
+        assert!(format_image(image.to_str().unwrap(), 1024 * 1024).is_err());
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn rejects_unsafe_names_in_the_tree() {
+        let base = scratch("names");
+        let tree = base.join("tree");
+        fs::create_dir(&tree).unwrap();
+        fs::write(tree.join("bad:name"), "x").unwrap();
+        let image = base.join("card.img");
+        format_image(image.to_str().unwrap(), 40 * 1024 * 1024).unwrap();
+        let error = write_tree(image.to_str().unwrap(), open_dir(&tree).as_raw_fd()).unwrap_err();
+        assert_eq!(error.errno, libc::EINVAL);
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn short_names_get_unique_tails() {
+        let mut dir = Node {
+            directory: true,
+            ..Node::default()
+        };
+        for name in ["longfilename-a.txt", "longfilename-b.txt", "README.TXT"] {
+            dir.children.push(Node {
+                name: name.to_string(),
+                ..Node::default()
+            });
+        }
+        assign_names(&mut dir).unwrap();
+        assert_eq!(&dir.children[0].short_name, b"LONGFI~1TXT");
+        assert_eq!(&dir.children[1].short_name, b"LONGFI~2TXT");
+        assert!(!dir.children[2].needs_long);
+        assert_eq!(
+            short_checksum(&dir.children[0].short_name),
+            short_checksum(b"LONGFI~1TXT")
+        );
+    }
+}

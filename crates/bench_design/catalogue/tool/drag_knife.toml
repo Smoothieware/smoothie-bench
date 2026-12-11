@@ -1,0 +1,63 @@
+id = "drag_knife"
+category = "tool"
+family = "knife"
+name = "Drag knife"
+summary = "Drag knife assembly for the machine head."
+choose_when = "Choose it for vinyl or thin sheet where the blade can swivel behind its pivot."
+support = "visual_only"
+support_note = "The catalogue supplies adjustable preview geometry. The device behavior needs a separate model."
+maps_to = "unmodelled"
+
+[[params]]
+key = "diameter_mm"
+label = "Body diameter"
+unit = "mm"
+default = 16
+min = 4.0
+max = 64
+
+[[params]]
+key = "height_mm"
+label = "Body height"
+unit = "mm"
+default = 42
+min = 10.5
+max = 168
+
+[visual]
+
+[[visual.primitives]]
+shape = "cylinder"
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[visual.primitives.radius]
+param = "diameter_mm"
+scale = 0.5
+offset = 0
+
+[visual.primitives.height]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 2.56
+height = 10.5
+center_mm = [0, 0, -5.2]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.diameter_mm", "params.height_mm", "head"]
+estimate = true
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "bolt_pattern"
+height = "fixed"
+planes = []
+ambient_limits = []
+keep_out = []

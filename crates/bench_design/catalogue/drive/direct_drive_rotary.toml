@@ -1,0 +1,63 @@
+id = "direct_drive_rotary"
+category = "drive"
+family = "rotary"
+name = "Direct-drive rotary axis"
+summary = "The reduction determines output angle per motor turn."
+choose_when = "Choose it when the motor directly supports the rotary table."
+support = "partial"
+support_note = "The rotary pulse ratio is modelled. Compliance, lost motion, back-driving and gearbox inertia depend on the selected mechanism."
+maps_to = "unmodelled"
+drive = "rotary"
+
+[[params]]
+key = "reduction"
+label = "Motor rev per output rev"
+unit = "ratio"
+default = 1
+min = 0.1
+max = 350
+
+[[params]]
+key = "diameter_mm"
+label = "Housing diameter"
+unit = "mm"
+default = 75
+min = 18.75
+max = 300
+
+[[params]]
+key = "height_mm"
+label = "Housing height"
+unit = "mm"
+default = 39
+min = 9.75
+max = 156
+
+[visual]
+
+[[visual.primitives]]
+shape = "cylinder"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[visual.primitives.radius]
+param = "diameter_mm"
+scale = 0.5
+offset = 0
+
+[visual.primitives.height]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 12
+height = 16
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 8 }]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.reduction", "params.diameter_mm", "params.height_mm"]
+estimate = true

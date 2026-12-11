@@ -1,0 +1,181 @@
+workshop_id = "default"
+name = "My workshop"
+revision = 15
+
+[[slots]]
+slot_id = "slot_2"
+label = "Bench 2"
+
+[slots.kind.workbench]
+model = "bench_wood_1500"
+width_mm = 1500
+depth_mm = 700
+height_mm = 900
+wall_columns = 75
+wall_rows = 50
+
+[[slots.kind.workbench.drawers]]
+inner_x_mm = 600
+inner_y_mm = 500
+inner_z_mm = 120
+mass_limit_g = 15000
+
+[[slots.kind.workbench.drawers]]
+inner_x_mm = 600
+inner_y_mm = 500
+inner_z_mm = 120
+mass_limit_g = 15000
+
+[[slots.kind.workbench.drawers]]
+inner_x_mm = 600
+inner_y_mm = 500
+inner_z_mm = 120
+mass_limit_g = 15000
+
+[[slots]]
+slot_id = "slot_1"
+label = "Bench 1"
+
+[slots.kind.workbench]
+model = "bench_wood_1500"
+width_mm = 1500
+depth_mm = 700
+height_mm = 900
+wall_columns = 75
+wall_rows = 50
+
+[[slots.kind.workbench.drawers]]
+inner_x_mm = 600
+inner_y_mm = 500
+inner_z_mm = 120
+mass_limit_g = 15000
+
+[[slots.kind.workbench.drawers]]
+inner_x_mm = 600
+inner_y_mm = 500
+inner_z_mm = 120
+mass_limit_g = 15000
+
+[[slots.kind.workbench.drawers]]
+inner_x_mm = 600
+inner_y_mm = 500
+inner_z_mm = 120
+mass_limit_g = 15000
+
+[items.item_1]
+item_id = "item_1"
+catalogue_id = "laptop"
+kind = "computer"
+name = "Laptop"
+
+[items.item_1.location.surface]
+slot = "slot_1"
+x_mm = 200.0
+y_mm = 250.0
+yaw_deg = 0.0
+
+[items.item_1.state]
+powered = false
+sealed = false
+parcel_contents = []
+
+[items.item_3]
+item_id = "item_3"
+catalogue_id = "mill_desktop_3axis"
+name = "Desktop 3-axis mill"
+
+[items.item_3.kind.machine]
+machine_id = "desktop_3_axis_mill_item_3"
+board_ids = ["board0"]
+
+[items.item_3.location.surface]
+slot = "slot_1"
+x_mm = 810.0
+y_mm = 310.0
+yaw_deg = 0.0
+
+[items.item_3.state]
+powered = true
+sealed = false
+parcel_contents = []
+
+[items.item_6]
+item_id = "item_6"
+catalogue_id = "caliper_150"
+kind = "accessory"
+name = "150 mm calipers"
+
+[items.item_6.location.wall]
+slot = "slot_1"
+column = 20
+row = 21
+
+[items.item_6.state]
+powered = false
+sealed = false
+parcel_contents = []
+
+[items.item_7]
+item_id = "item_7"
+catalogue_id = "caliper_150"
+kind = "accessory"
+name = "150 mm calipers"
+
+[items.item_7.location.wall]
+slot = "slot_1"
+column = 40
+row = 18
+
+[items.item_7.state]
+powered = false
+sealed = false
+parcel_contents = []
+
+[items.item_8]
+item_id = "item_8"
+catalogue_id = "endmill_3mm"
+kind = "tool"
+name = "3 mm end mill"
+
+[items.item_8.location.wall]
+slot = "slot_1"
+column = 16
+row = 44
+
+[items.item_8.state]
+powered = false
+sealed = false
+parcel_contents = []
+
+[[orders]]
+order_id = "order_1"
+parcel = "item_2"
+
+[[orders.lines]]
+catalogue_id = "mill_desktop_3axis"
+quantity = 1
+
+[[orders]]
+order_id = "order_2"
+parcel = "item_4"
+
+[[orders.lines]]
+catalogue_id = "caliper_150"
+quantity = 1
+
+[[orders]]
+order_id = "order_3"
+parcel = "item_5"
+
+[[orders.lines]]
+catalogue_id = "caliper_150"
+quantity = 1
+
+[[orders.lines]]
+catalogue_id = "endmill_3mm"
+quantity = 1
+
+[next_ids]
+slot = 2
+item = 8
+order = 3

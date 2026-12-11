@@ -1,0 +1,69 @@
+id = "vacuum_table"
+category = "accessory"
+family = "work_surface"
+name = "Zoned vacuum table"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose a surfaced vacuum table when sheet flatness matters."
+support = "partial"
+support_note = "The geometry can be placed in the simulation. Contact force and holding capacity need a separate model."
+maps_to = "workholding"
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 420.0
+min = 105.0
+max = 1680.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 340.0
+min = 85.0
+max = 1360.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 30.0
+min = 7.5
+max = 120.0
+
+[[params]]
+key = "zones"
+label = "Vacuum zones"
+unit = ""
+default = 4
+min = 1
+max = 32
+integral = true
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "params.zones"]
+estimate = true

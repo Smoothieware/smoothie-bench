@@ -1,0 +1,55 @@
+id = "anti_vibration_mounts"
+category = "accessory"
+family = "base"
+name = "Anti-vibration mounts"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose feet envelopes to represent clearance below the frame."
+support = "visual_only"
+support_note = "The catalogue supplies adjustable preview geometry. The device behavior needs a separate model."
+maps_to = "unmodelled"
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 78.0
+min = 19.5
+max = 312.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 78.0
+min = 19.5
+max = 312.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 38.0
+min = 9.5
+max = 152.0
+
+[visual]
+
+[[visual.primitives]]
+shape = "cylinder"
+center_mm = [0, 0, 0]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[visual.primitives.radius]
+param = "width_mm"
+scale = 0.5
+offset = 0
+
+[visual.primitives.height]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm"]
+estimate = true

@@ -1,0 +1,88 @@
+id = "servo_dc_bldc"
+category = "motor"
+family = "servo"
+name = "DC/BLDC servo motor"
+summary = "A 42 mm motor frame with a separate visible output shaft."
+choose_when = "Choose a servo matched to a DC supply or a low-voltage motor bus."
+support = "partial"
+support_note = "The axis consumes mapped step and direction pulses. Torque, current, inertia and speed limits require the selected motor and driver datasheet."
+maps_to = "unmodelled"
+presets = []
+
+[[params]]
+key = "frame_mm"
+label = "Frame face width"
+unit = "mm"
+default = 42
+min = 15
+max = 160
+
+[[params]]
+key = "length_mm"
+label = "Body length"
+unit = "mm"
+default = 70
+min = 12
+max = 260
+
+[[params]]
+key = "shaft_mm"
+label = "Shaft diameter"
+unit = "mm"
+default = 5
+min = 2
+max = 40
+
+[[params]]
+key = "pulses_per_rev"
+label = "Controller pulses per revolution"
+unit = "pulses/rev"
+default = 10000
+min = 1
+max = 10000000
+
+[[params]]
+key = "rated_power_w"
+label = "Rated output"
+unit = "W"
+default = 200
+min = 10
+max = 4000
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, { param = "length_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "frame_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "frame_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "length_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+height = 16
+center_mm = [0, 0, -8]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[visual.primitives.radius]
+param = "shaft_mm"
+scale = 0.5
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.frame_mm", "params.length_mm", "params.shaft_mm", "params.pulses_per_rev", "params.rated_power_w"]
+estimate = true

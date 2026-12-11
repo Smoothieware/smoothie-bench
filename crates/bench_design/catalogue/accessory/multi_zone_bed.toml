@@ -1,0 +1,106 @@
+id = "multi_zone_bed"
+category = "accessory"
+family = "thermal"
+name = "Multi-zone heated bed"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose several heater zones under a large build surface."
+support = "partial"
+support_note = "The virtual heater can model an individual zone. Coupled heat transfer between bed zones is unavailable."
+maps_to = "heater"
+config_modules = ["temperature control"]
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 360.0
+min = 90.0
+max = 1440.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 360.0
+min = 90.0
+max = 1440.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 10.0
+min = 2.5
+max = 40.0
+
+[[params]]
+key = "power_w"
+label = "Heater rating"
+unit = "W"
+default = 180
+min = 1
+max = 3000
+
+[[params]]
+key = "voltage_v"
+label = "Supply voltage"
+unit = "V"
+default = 24
+min = 12
+max = 240
+choices = [12, 24, 48, 120, 230]
+
+[[params]]
+key = "sensor"
+label = "Temperature sensor"
+default = "ntc_100k"
+choices = ["ntc_100k", "pt100", "pt1000", "thermocouple"]
+
+[[params]]
+key = "zones"
+label = "Heating zones"
+unit = ""
+default = 4
+min = 2
+max = 16
+integral = true
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "params.power_w", "params.voltage_v", "params.sensor", "params.zones", "power_w"]
+estimate = true
+
+[power_w]
+param = "power_w"
+scale = 1
+offset = 0
+
+[[pins]]
+role = "switched_heater"
+capability = "pwm"
+
+[[pins]]
+role = "temperature"
+capability = "adc"

@@ -1,0 +1,19 @@
+{
+  "events": 4933,
+  "fixture": "fw_homing",
+  "hash": "b01e66138955ca61260f39919ef80202d987284bbd1cb39698d7944bdcf8986f",
+  "keyframes_diverged": 0,
+  "keyframes_uncertain": 0,
+  "keyframes_verified": 7,
+  "kinds": {
+    "ActuatorDeclared": 3,
+    "DeclarationsReset": 1,
+    "FullState": 7,
+    "Hello": 1,
+    "InputApplied": 12,
+    "PinDeclared": 18,
+    "PinLevel": 90,
+    "Step": 4801
+  },
+  "warnings": 2
+}

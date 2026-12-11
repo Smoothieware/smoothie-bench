@@ -1,0 +1,43 @@
+[package]
+name = "bench_simulator"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "smoothie-bench-sim"
+path = "src/main.rs"
+
+[dependencies]
+bench_ingest = { workspace = true }
+bench_machine = { workspace = true }
+bench_processes = { workspace = true }
+bench_workpiece = { workspace = true }
+bench_config = { workspace = true }
+bench_wire = { workspace = true }
+bench_types = { workspace = true }
+clap = { workspace = true }
+libc = { workspace = true }
+serde_json = { workspace = true }
+serde = { workspace = true }
+postcard = { workspace = true }
+glam = { workspace = true }
+crc32fast = "1"
+
+[dev-dependencies]
+bench_server = { workspace = true }
+bench_boards = { workspace = true }
+bench_testkit = { workspace = true }
+axum = { workspace = true }
+tokio = { workspace = true }
+tower = { version = "0.5", default-features = false, features = ["util"] }
+
+[[bench]]
+name = "screening"
+harness = false

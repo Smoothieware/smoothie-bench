@@ -1,0 +1,22 @@
+{
+  "adapter": "llvmpipe (LLVM 21.1.8, 256 bits)",
+  "backend": "software",
+  "driver": "llvmpipe",
+  "driver_info": "Mesa 26.0.8-1ubuntu0.3 (LLVM 21.1.8)",
+  "format": 1,
+  "scene": "ortho_top",
+  "size": [
+    320,
+    256
+  ],
+  "thresholds": {
+    "color_max_channel_difference": 3,
+    "color_max_mean_absolute_difference": 0.5,
+    "color_min_fraction_within": 0.995,
+    "depth_absolute_mm": 0.009999999776482582,
+    "depth_encoding": "little-endian IEEE-754 float32 in RGBA channels, millimetres",
+    "depth_relative": 0.0005000000237487257,
+    "segmentation_max_difference_fraction": 0.001
+  },
+  "vulkan_icd": "/usr/share/vulkan/icd.d/lvp_icd.json"
+}

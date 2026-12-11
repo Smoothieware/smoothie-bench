@@ -1,0 +1,97 @@
+id = "stepper_nema_11"
+category = "motor"
+family = "open_loop_stepper"
+name = "NEMA 11 stepper"
+summary = "A 28 mm motor frame with a separate visible output shaft."
+choose_when = "Choose it for a small actuator that can use a separate driver."
+support = "partial"
+support_note = "The axis consumes mapped step and direction pulses. Torque, current, inertia and speed limits require the selected motor and driver datasheet."
+maps_to = "unmodelled"
+presets = []
+
+[[params]]
+key = "frame_mm"
+label = "Frame face width"
+unit = "mm"
+default = 28
+min = 15
+max = 160
+
+[[params]]
+key = "length_mm"
+label = "Body length"
+unit = "mm"
+default = 33
+min = 12
+max = 260
+
+[[params]]
+key = "shaft_mm"
+label = "Shaft diameter"
+unit = "mm"
+default = 5
+min = 2
+max = 40
+
+[[params]]
+key = "steps_per_rev"
+label = "Full steps per revolution"
+unit = "steps/rev"
+default = 200
+min = 20
+max = 800
+integral = true
+choices = [200, 400]
+
+[[params]]
+key = "microsteps"
+label = "External driver microsteps"
+unit = ""
+default = 16
+min = 1
+max = 256
+integral = true
+choices = [1, 2, 4, 8, 16, 32, 64, 128, 256]
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, { param = "length_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "frame_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "frame_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "length_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+height = 16
+center_mm = [0, 0, -8]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[visual.primitives.radius]
+param = "shaft_mm"
+scale = 0.5
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.frame_mm", "params.length_mm", "params.shaft_mm", "params.steps_per_rev", "params.microsteps"]
+estimate = true
+
+[[sources]]
+reference = "https://www.orientalmotor.com/stepper-motors/2-phase-stepper-motors-pkp-series-unipolar.html — reference 1.8° full-step motor geometry. Exact performance requires a specific motor and test voltage."
+fields = ["params.steps_per_rev"]
+estimate = false

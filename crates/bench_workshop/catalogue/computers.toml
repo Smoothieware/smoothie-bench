@@ -1,0 +1,278 @@
+# Computers, pendants, control and network items (plan 24.2).
+
+[[family]]
+id = "laptop_thin"
+name = "Thin laptop"
+category = "computers"
+subcategory = "laptops"
+blurb = "A light laptop for the bench."
+tags = ["computer", "laptop"]
+kind = "computer"
+size_mm = [310, 215, 16]
+mass_g = 1200
+places = "sd"
+support = "rule"
+shape = "laptop"
+color = "#9aa0a8"
+accent = "#4a90d9"
+
+[[family]]
+id = "laptop_rugged"
+name = "Rugged laptop"
+category = "computers"
+subcategory = "laptops"
+blurb = "A laptop built for dust and drops."
+tags = ["computer", "laptop", "rugged"]
+kind = "computer"
+size_mm = [340, 280, 45]
+mass_g = 3200
+places = "s"
+support = "rule"
+shape = "laptop"
+color = "#4d5b3a"
+accent = "#d9a441"
+
+[[family]]
+id = "pc_mini_monitor"
+name = "Mini PC with monitor"
+category = "computers"
+subcategory = "desktops"
+blurb = "A small desktop computer with a 24 inch screen."
+tags = ["computer", "desktop", "monitor"]
+kind = "computer"
+size_mm = [540, 200, 430]
+mass_g = 6500
+places = "s"
+support = "rule"
+shape = "laptop"
+color = "#1f2329"
+accent = "#4a90d9"
+
+[[family]]
+id = "pc_all_in_one"
+name = "All-in-one computer"
+category = "computers"
+subcategory = "desktops"
+blurb = "A computer built into its screen."
+tags = ["computer", "all in one"]
+kind = "computer"
+size_mm = [560, 200, 420]
+mass_g = 7000
+places = "s"
+support = "rule"
+shape = "laptop"
+color = "#d8dbe0"
+accent = "#4a90d9"
+
+[[family]]
+id = "touchscreen_wall"
+name = "Wall touchscreen"
+category = "computers"
+subcategory = "touchscreens"
+blurb = "A touchscreen computer that hangs on the pegboard."
+tags = ["computer", "touchscreen", "wall"]
+kind = "computer"
+size_mm = [300, 30, 200]
+mass_g = 1400
+places = "sw"
+support = "rule"
+shape = "laptop"
+color = "#2b2f36"
+accent = "#4a90d9"
+
+[[family]]
+id = "tablet_arm"
+name = "Tablet on an arm"
+category = "computers"
+subcategory = "touchscreens"
+blurb = "A tablet on a bench-mounted arm."
+tags = ["computer", "tablet"]
+kind = "computer"
+size_mm = [260, 180, 300]
+mass_g = 1500
+places = "s"
+support = "rule"
+shape = "laptop"
+color = "#3a3f47"
+accent = "#4a90d9"
+
+[[family]]
+id = "sbc_screen"
+name = "Single-board computer with 7 inch screen"
+category = "computers"
+subcategory = "touchscreens"
+blurb = "A small computer with a built-in 7 inch display."
+tags = ["computer", "raspberry", "sbc"]
+kind = "computer"
+size_mm = [190, 120, 30]
+mass_g = 350
+places = "swd"
+support = "rule"
+shape = "laptop"
+color = "#2c6e49"
+accent = "#4a90d9"
+
+[[family]]
+id = "pendant"
+name = "{v}"
+category = "pendants"
+subcategory = "pendants"
+blurb = "A handheld controller for one machine: handwheel, axis dial and buttons."
+tags = ["pendant", "handwheel", "mpg", "jog"]
+kind = "pendant"
+size_mm = [95, 190, 45]
+mass_g = 320
+places = "swd"
+support = "rule"
+shape = "pendant"
+color = "#2d3138"
+accent = "#d9a441"
+variants = [
+  { v = "Wired pendant (WHB04B style)", compat = ["link:wired", "axes:4"] },
+  { v = "Wireless pendant with receiver", compat = ["link:wireless", "axes:4"], color = "#3a3f47" },
+  { v = "MPG handwheel box", size_mm = [110, 110, 70], compat = ["link:wired", "axes:3"], color = "#6b3a2e" },
+  { v = "Tethered touch pendant", size_mm = [180, 120, 22], compat = ["link:wired", "axes:6"], color = "#1f2329" },
+  { v = "Gamepad controller", size_mm = [150, 100, 60], compat = ["link:wireless", "axes:3"], color = "#464b55" },
+]
+
+[[family]]
+id = "pendant_holder"
+name = "Pendant holder"
+category = "pendants"
+subcategory = "accessories"
+blurb = "A hook that holds a pendant on the pegboard."
+tags = ["pendant", "holder", "hook"]
+kind = "accessory"
+size_mm = [120, 40, 160]
+mass_g = 80
+places = "wd"
+support = "rule"
+shape = "box"
+color = "#6e7681"
+
+[[family]]
+id = "pendant_accessory"
+name = "{v}"
+category = "pendants"
+subcategory = "accessories"
+blurb = "A spare part for a pendant."
+tags = ["pendant", "spare", "cable", "battery", "charger"]
+kind = "accessory"
+size_mm = [80, 80, 30]
+mass_g = 100
+places = "wd"
+support = "rule"
+shape = "box"
+color = "#3a3f47"
+variants = ["Coiled cable spare", "Pendant batteries", "Pendant charger"]
+
+[[family]]
+id = "estop_box"
+name = "Big e-stop box"
+category = "pendants"
+subcategory = "safety_controls"
+blurb = "A red mushroom button in a box. Halts the linked machine."
+tags = ["estop", "emergency", "stop", "safety"]
+kind = "accessory"
+size_mm = [120, 120, 80]
+mass_g = 450
+places = "sw"
+support = "rule"
+shape = "cylinder"
+color = "#c0392b"
+accent = "#f1c40f"
+
+[[family]]
+id = "foot_pedal_hold"
+name = "Feed-hold foot pedal"
+category = "pendants"
+subcategory = "safety_controls"
+blurb = "A foot pedal that pauses the job while pressed."
+tags = ["pedal", "feed hold", "foot"]
+kind = "accessory"
+size_mm = [140, 100, 60]
+mass_g = 700
+places = "sf"
+support = "rule"
+shape = "box"
+color = "#2d3138"
+accent = "#c0392b"
+
+[[family]]
+id = "usb_media"
+name = "{v}"
+category = "computers"
+subcategory = "storage"
+blurb = "A card or stick. Moving files with it is not built; use the control app to upload."
+tags = ["usb", "sd card", "storage", "files"]
+kind = "accessory"
+size_mm = [60, 25, 12]
+mass_g = 20
+places = "wd"
+support = "rule"
+shape = "box"
+color = "#2d6cdf"
+variants = ["USB cable", "USB stick", "SD card", "SD card reader"]
+
+[[family]]
+id = "network_gear"
+name = "{v}"
+category = "computers"
+subcategory = "network"
+blurb = "Network equipment. Only changes how the bench looks."
+tags = ["network", "ethernet", "switch", "wifi"]
+kind = "accessory"
+size_mm = [160, 100, 35]
+mass_g = 300
+places = "swd"
+support = "visual_only"
+shape = "box"
+color = "#3a3f47"
+variants = ["Ethernet switch", "Ethernet cable", "Wi-Fi bridge"]
+
+[[family]]
+id = "webcam_stand"
+name = "Webcam on a stand"
+category = "computers"
+subcategory = "network"
+blurb = "A camera that shows one machine's camera view."
+tags = ["webcam", "camera", "stand"]
+kind = "accessory"
+size_mm = [80, 80, 160]
+mass_g = 200
+places = "sw"
+support = "partial"
+shape = "cylinder"
+color = "#20242a"
+
+[[family]]
+id = "desk_input"
+name = "{v}"
+category = "computers"
+subcategory = "input"
+blurb = "A desk accessory. With the macro keys in the workshop, numeric keys 1 to 9 run the control app macros."
+tags = ["keyboard", "mouse", "monitor arm", "macro"]
+kind = "accessory"
+size_mm = [440, 140, 25]
+mass_g = 700
+places = "sd"
+support = "partial"
+shape = "box"
+color = "#2d3138"
+variants = ["Keyboard", "Mouse", "Numpad macro keys", "Monitor arm"]
+
+[[family]]
+id = "printer_office"
+name = "{v}"
+category = "computers"
+subcategory = "printers"
+blurb = "Prints labels and documents. Looks only."
+tags = ["label", "printer", "document"]
+kind = "accessory"
+size_mm = [400, 350, 200]
+mass_g = 5000
+places = "s"
+support = "visual_only"
+shape = "box"
+color = "#d8dbe0"
+variants = ["Label printer", "Document printer"]

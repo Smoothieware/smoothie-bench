@@ -1,0 +1,21 @@
+[package]
+name = "bench_ingest"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+bench_testkit = { workspace = true }
+libc = { workspace = true }
+
+[dependencies]
+bench_wire = { workspace = true }
+bench_types = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
+zstd = { workspace = true }
+libc = { workspace = true }

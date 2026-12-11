@@ -1,0 +1,246 @@
+# Template corexy_printer_250 (spec 03 3.15): CoreXY FDM printer, 250 mm cube, heated bed, one extruder, part fan.
+# The board runs arm_solution = corexy; stage A is the same linear map written as a matrix (spec 03 3.3):
+#   alpha = x + y, beta = x - y, gamma = z.
+# One board (board0), so pins omit the board. Units: mm, mm/s, mm/s^2, degrees C.
+# Pins avoid the bench's first-boot actuator pins (PA0-PA3, PB0-PB3, PC0-PC3).
+schema_version = 1
+machine_id = "corexy_printer_250"
+name = "CoreXY printer 250"
+description = "CoreXY FDM printer with a heated bed, one 0.4 mm extruder and a part fan."
+
+[kinematics]
+type = "linear_matrix"
+inputs = [0, 1, 2]
+outputs = ["x", "y", "z"]
+matrix_actuator_from_joint = [[1.0, 1.0, 0.0], [1.0, -1.0, 0.0], [0.0, 0.0, 1.0]]
+
+[[axes]]
+axis_id = "x"
+kind = "linear"
+min = 0.0
+max = 250.0
+home_position = 0.0
+home_direction = "min"
+max_speed = 300.0
+max_acceleration = 3000.0
+
+[[axes]]
+axis_id = "y"
+kind = "linear"
+min = 0.0
+max = 250.0
+home_position = 0.0
+home_direction = "min"
+max_speed = 300.0
+max_acceleration = 3000.0
+
+[[axes]]
+axis_id = "z"
+kind = "linear"
+min = 0.0
+max = 250.0
+home_position = 0.0
+home_direction = "min"
+max_speed = 10.0
+max_acceleration = 200.0
+
+# Actuators 0 and 1 are the two CoreXY belts (alpha, beta), 2 is z (gamma), 3 (delta) drives the extruder.
+[[actuators]]
+actuator = 0
+role = { coupled = { solver_input = 0 } }
+steps_per_unit = 80.0
+unit = "millimetre"
+
+[[actuators]]
+actuator = 1
+role = { coupled = { solver_input = 1 } }
+steps_per_unit = 80.0
+unit = "millimetre"
+
+[[actuators]]
+actuator = 2
+role = { motion = { axis = "z" } }
+steps_per_unit = 400.0
+unit = "millimetre"
+
+[[actuators]]
+actuator = 3
+role = { extruder = { extruder_id = "extruder" } }
+steps_per_unit = 93.0
+unit = "millimetre"
+
+[power_on]
+homed = false
+assumed_firmware_zero = true
+actuator_positions = [[0, 250.0], [1, 0.0], [2, 20.0], [3, 0.0]]
+
+[tree]
+root = "frame"
+
+[[tree.links]]
+link_id = "frame"
+visual = [{ shape = { box = { size = [400.0, 400.0, 20.0] } }, offset = { translation = [125.0, 125.0, -60.0] }, color = [0.20, 0.20, 0.22, 1.0] }]
+
+[[tree.links]]
+link_id = "bed"
+parent_joint = "joint_z"
+visual = [{ shape = { box = { size = [250.0, 250.0, 6.0] } }, offset = { translation = [125.0, 125.0, -3.0] }, color = [0.10, 0.10, 0.10, 1.0] }]
+attachments = [{ workpiece_mount = { mount_id = "build_plate" } }]
+
+[[tree.links]]
+link_id = "y_carriage"
+parent_joint = "joint_y"
+visual = [{ shape = { box = { size = [300.0, 30.0, 20.0] } }, offset = { translation = [125.0, 0.0, 300.0] } }]
+
+[[tree.links]]
+link_id = "printhead"
+parent_joint = "joint_x"
+visual = [{ shape = { box = { size = [50.0, 50.0, 60.0] } }, offset = { translation = [0.0, 0.0, 30.0] }, color = [0.80, 0.30, 0.10, 1.0] }]
+attachments = [{ tool_mount = { mount_id = "hotend", offset = { translation = [0.0, 0.0, 0.0] }, tool_axis = [0.0, 0.0, -1.0] } }]
+
+# The bed moves in z; x and y come from the CoreXY solver outputs.
+[[tree.joints]]
+joint_id = "joint_z"
+parent_link = "frame"
+kind = "prismatic"
+axis_in_parent = [0.0, 0.0, -1.0]
+value_source = { solver_output = { joint = "z" } }
+limits = [0.0, 250.0]
+
+[[tree.joints]]
+joint_id = "joint_y"
+parent_link = "frame"
+kind = "prismatic"
+axis_in_parent = [0.0, 1.0, 0.0]
+value_source = { solver_output = { joint = "y" } }
+limits = [0.0, 250.0]
+
+[[tree.joints]]
+joint_id = "joint_x"
+parent_link = "y_carriage"
+kind = "prismatic"
+axis_in_parent = [1.0, 0.0, 0.0]
+value_source = { solver_output = { joint = "x" } }
+limits = [0.0, 250.0]
+
+[[tools]]
+mount_id = "hotend"
+attached_to = "printhead"
+accepts = ["extruder"]
+default_tool = "nozzle_0_4"
+tool_axis = [0.0, 0.0, -1.0]
+
+[[peripherals]]
+type = "extruder"
+peripheral_id = "extruder"
+name = "Extruder"
+attached_to = "printhead"
+actuator = 3
+filament_diameter_mm = 1.75
+nozzle_diameter_mm = 0.4
+hotend = "hotend"
+min_extrusion_temp_c = 170.0
+spool = { length_mm = 330000.0, material = "pla", density_g_cm3 = 1.24 }
+tool_mount = "hotend"
+retraction_detection_mm = 0.3
+
+[[peripherals]]
+type = "heater"
+peripheral_id = "hotend"
+name = "Hot end"
+attached_to = "printhead"
+config_name = "hotend"
+kind = "hotend"
+designator = "T"
+tool_id = 0
+heater_pin = "PE0"
+sensor_channel = "ADC1_1"
+max_temp_c = 280.0
+# Bench defaults for a hot end (ThermalModelParameters::defaults_for).
+thermal = { active_level = true, ambient_c = 25.0, time_constant_seconds = 150.0, full_power_rise_c = 500.0, initial_c = 25.0, reference_ohms = 100000.0, reference_c = 25.0, beta_kelvin = 4066.0, parallel_ohms = 0.0, pullup_ohms = 4700.0 }
+
+[[peripherals]]
+type = "heater"
+peripheral_id = "bed_heater"
+name = "Heated bed"
+attached_to = "bed"
+config_name = "bed"
+kind = "bed"
+designator = "B"
+heater_pin = "PE3"
+sensor_channel = "ADC1_3"
+max_temp_c = 120.0
+thermal = { active_level = true, ambient_c = 25.0, time_constant_seconds = 90.0, full_power_rise_c = 100.0, initial_c = 25.0, reference_ohms = 100000.0, reference_c = 25.0, beta_kelvin = 4066.0, parallel_ohms = 0.0, pullup_ohms = 4700.0 }
+
+[[peripherals]]
+type = "fan"
+peripheral_id = "part_fan"
+name = "Part fan"
+attached_to = "printhead"
+pwm_pin = "PE1"
+max_rpm = 6000.0
+
+[[inputs]]
+input_id = "x_min"
+pin = "PD0"
+active_level = true
+kind = { endstop = { endstop_id = "x_min" } }
+
+[[inputs]]
+input_id = "y_min"
+pin = "PI1"
+active_level = true
+kind = { endstop = { endstop_id = "y_min" } }
+
+[[inputs]]
+input_id = "z_min"
+pin = "PI0"
+active_level = true
+kind = { endstop = { endstop_id = "z_min" } }
+
+[[endstops]]
+endstop_id = "x_min"
+axis = "x"
+end = "min"
+input = "x_min"
+config_instance = "minx"
+trigger_position = 0.0
+
+[[endstops]]
+endstop_id = "y_min"
+axis = "y"
+end = "min"
+input = "y_min"
+config_instance = "miny"
+trigger_position = 0.0
+
+[[endstops]]
+endstop_id = "z_min"
+axis = "z"
+end = "min"
+input = "z_min"
+config_instance = "minz"
+trigger_position = 0.0
+
+[[workholding]]
+workholding_id = "build_plate"
+kind = "table"
+attached_to = "bed"
+footprint = { box = { size = [250.0, 250.0, 6.0] } }
+
+[[cameras]]
+camera_id = "overview"
+name = "Overview"
+attached_to = "frame"
+offset = { translation = [125.0, -350.0, 250.0], rotation_euler_deg = [60.0, 0.0, 0.0] }
+fov_deg = 50.0
+width = 1280
+height = 720
+
+[environment]
+floor = true
+light_direction = [0.3, -0.5, -0.8]
+
+[[processes]]
+process = "extrusion"
+tool_mount = "hotend"

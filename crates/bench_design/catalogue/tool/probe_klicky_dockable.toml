@@ -1,0 +1,83 @@
+id = "probe_klicky_dockable"
+category = "tool"
+family = "probing"
+name = "Dockable microswitch probe"
+summary = "Dockable microswitch probe assembly for the machine head."
+choose_when = "Choose a probe parked in a dock between measurements."
+support = "partial"
+support_note = "A geometric trigger can be configured using an existing probe model. The device-specific transfer function and deployment are unavailable."
+maps_to = "probe"
+config_modules = ["zprobe"]
+
+[[params]]
+key = "width_mm"
+label = "Body width"
+unit = "mm"
+default = 19
+min = 4.75
+max = 76
+
+[[params]]
+key = "depth_mm"
+label = "Body depth"
+unit = "mm"
+default = 20
+min = 5.0
+max = 80
+
+[[params]]
+key = "height_mm"
+label = "Body height"
+unit = "mm"
+default = 34
+min = 8.5
+max = 136
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "sphere"
+radius = 2.5
+center_mm = [0, 0, -9]
+color = [0.56, 0.13, 0.15, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "head"]
+estimate = true
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "bolt_pattern"
+height = "fixed"
+ambient_limits = []
+keep_out = []
+
+[[head.planes]]
+kind = "contact"
+offset_mm = -11.5
+
+[[pins]]
+role = "trigger"
+capability = "input"

@@ -1,0 +1,100 @@
+id = "sensor_eddy_current"
+category = "tool"
+family = "probing"
+name = "Eddy-current sensor"
+summary = "Eddy-current sensor assembly for the machine head."
+choose_when = "Choose it for a short near-metal sensing window."
+support = "partial"
+support_note = "A geometric trigger can be configured using an existing probe model. The device-specific transfer function and deployment are unavailable."
+maps_to = "probe"
+config_modules = ["zprobe"]
+
+[[params]]
+key = "diameter_mm"
+label = "Body diameter"
+unit = "mm"
+default = 15
+min = 3.75
+max = 60
+
+[[params]]
+key = "height_mm"
+label = "Body height"
+unit = "mm"
+default = 47
+min = 11.75
+max = 188
+
+[[params]]
+key = "standoff_mm"
+label = "Nominal sensing standoff"
+unit = "mm"
+default = 3
+min = 0.75
+max = 12
+
+[[params]]
+key = "range_mm"
+label = "Sensing window"
+unit = "mm"
+default = 3
+min = 0.75
+max = 12
+
+[visual]
+
+[[visual.primitives]]
+shape = "cylinder"
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[visual.primitives.radius]
+param = "diameter_mm"
+scale = 0.5
+offset = 0
+
+[visual.primitives.height]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "sphere"
+radius = 2.5
+center_mm = [0, 0, -9]
+color = [0.56, 0.13, 0.15, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.diameter_mm", "params.height_mm", "params.standoff_mm", "params.range_mm", "head"]
+estimate = true
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "bolt_pattern"
+height = "fixed"
+ambient_limits = []
+keep_out = []
+
+[[head.planes]]
+kind = "sense"
+
+[head.planes.offset_mm]
+param = "standoff_mm"
+scale = -1
+offset = 0
+
+[head.planes.range_mm]
+param = "range_mm"
+scale = 1
+offset = 0
+
+[head.working_standoff_mm]
+param = "standoff_mm"
+scale = 1
+offset = 0
+
+[[pins]]
+role = "trigger"
+capability = "input"

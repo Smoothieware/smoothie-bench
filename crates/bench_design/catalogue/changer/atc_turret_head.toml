@@ -1,0 +1,80 @@
+id = "atc_turret_head"
+category = "changer"
+family = "tool_storage"
+name = "Head-mounted turret"
+summary = "A head-mounted turret stores holders at repeatable station positions."
+choose_when = "Use a compact rotating turret where stations remain on the head."
+support = "partial"
+support_note = "Tool selection and state have a model. The catalogue mechanism does not have a qualified complete change cycle."
+maps_to = "changer"
+
+[[params]]
+key = "slots"
+label = "Number of stations"
+unit = ""
+default = 8
+min = 1
+max = 80
+integral = true
+
+[[params]]
+key = "pitch_mm"
+label = "Station spacing"
+unit = "mm"
+default = 45
+min = 10
+max = 250
+
+[[params]]
+key = "rack_depth_mm"
+label = "Mount depth"
+unit = "mm"
+default = 45
+min = 12
+max = 500
+
+[[params]]
+key = "holder"
+label = "Holder compatibility"
+default = "iso20"
+choices = ["iso10", "iso20", "iso30", "bt30", "er_holder", "kinematic_coupler", "pen", "vacuum_nozzle"]
+
+[[params]]
+key = "diameter_mm"
+label = "Carousel diameter"
+unit = "mm"
+default = 115
+min = 50
+max = 2500
+
+[visual]
+
+[[visual.primitives]]
+shape = "cylinder"
+height = 12
+center_mm = [0, 0, 6]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[visual.primitives.radius]
+param = "diameter_mm"
+scale = 0.5
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 14
+height = 32
+center_mm = [0, 0, -12]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.slots", "params.pitch_mm", "params.rack_depth_mm", "params.holder", "params.diameter_mm"]
+estimate = true
+
+[[presets]]
+name = "8 stations"
+
+[presets.values]
+slots = 8
+pitch_mm = 45

@@ -1,0 +1,72 @@
+id = "endstop_hard_stop"
+category = "endstop"
+family = "limit_sensor"
+name = "Hard-stop homing"
+summary = "A travel or home reference placed alongside the corresponding moving axis."
+choose_when = "Choose it to represent a physical stop with no separate switch."
+support = "visual_only"
+support_note = "This variant needs wiring or firmware behavior beyond the basic geometric endstop. Use the preview to allocate its position."
+maps_to = "unmodelled"
+
+[[params]]
+key = "width_mm"
+label = "Sensor width"
+unit = "mm"
+default = 38
+min = 9.5
+max = 152
+
+[[params]]
+key = "depth_mm"
+label = "Sensor depth"
+unit = "mm"
+default = 22
+min = 5.5
+max = 88
+
+[[params]]
+key = "height_mm"
+label = "Sensor height"
+unit = "mm"
+default = 18
+min = 4.5
+max = 72
+
+[[params]]
+key = "contact"
+label = "Contact state"
+default = "normally_closed"
+choices = ["normally_closed", "normally_open"]
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "box"
+size = [6, 22, 3]
+center_mm = [0, 0, 9.0]
+color = [0.56, 0.13, 0.15, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "params.contact"]
+estimate = true

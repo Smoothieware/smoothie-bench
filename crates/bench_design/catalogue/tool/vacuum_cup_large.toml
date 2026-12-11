@@ -1,0 +1,88 @@
+id = "vacuum_cup_large"
+category = "tool"
+family = "pickup"
+name = "Large suction cup"
+summary = "Large suction cup assembly for the machine head."
+choose_when = "Choose it for broad smooth objects that can seal against a cup."
+support = "partial"
+support_note = "The command and nozzle geometry are available. Virtual part pickup, release and air dynamics are unavailable."
+maps_to = "gripper"
+
+[[params]]
+key = "diameter_mm"
+label = "Body diameter"
+unit = "mm"
+default = 58
+min = 14.5
+max = 232
+
+[[params]]
+key = "height_mm"
+label = "Body height"
+unit = "mm"
+default = 50
+min = 12.5
+max = 200
+
+[[params]]
+key = "nozzle_mm"
+label = "Nozzle diameter"
+unit = "mm"
+default = 2
+min = 0.3
+max = 10
+
+[[params]]
+key = "nozzle_count"
+label = "Nozzle count"
+unit = ""
+default = 1
+min = 1
+max = 4
+integral = true
+
+[visual]
+
+[[visual.primitives]]
+shape = "cylinder"
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[visual.primitives.radius]
+param = "diameter_mm"
+scale = 0.5
+offset = 0
+
+[visual.primitives.height]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 9.28
+height = 12.5
+center_mm = [0, 0, -6.2]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.diameter_mm", "params.height_mm", "params.nozzle_mm", "params.nozzle_count", "head"]
+estimate = true
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "bolt_pattern"
+height = "fixed"
+planes = []
+ambient_limits = []
+keep_out = []
+
+[[pins]]
+role = "vacuum"
+capability = "output"
+
+[[pins]]
+role = "vacuum_ok"
+capability = "input"

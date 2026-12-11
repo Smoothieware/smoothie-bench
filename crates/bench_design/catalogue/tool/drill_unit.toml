@@ -1,0 +1,96 @@
+id = "drill_unit"
+category = "tool"
+family = "drilling"
+name = "Multi-spindle drill block"
+summary = "Multi-spindle drill block assembly for the machine head."
+choose_when = "Choose it for fixed hole patterns in panels."
+support = "partial"
+support_note = "The milling model can drill with one active mounted tool. Simultaneous drills and indexing are unavailable."
+maps_to = "spindle"
+
+[[params]]
+key = "width_mm"
+label = "Body width"
+unit = "mm"
+default = 110
+min = 27.5
+max = 440
+
+[[params]]
+key = "depth_mm"
+label = "Body depth"
+unit = "mm"
+default = 55
+min = 13.75
+max = 220
+
+[[params]]
+key = "height_mm"
+label = "Body height"
+unit = "mm"
+default = 96
+min = 24.0
+max = 384
+
+[[params]]
+key = "count"
+label = "Spindle count"
+unit = ""
+default = 4
+min = 1
+max = 16
+integral = true
+
+[[params]]
+key = "spacing_mm"
+label = "Drill center spacing"
+unit = "mm"
+default = 32
+min = 8.0
+max = 128
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 8.8
+height = 24.0
+center_mm = [0, 0, -12.0]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "params.count", "params.spacing_mm", "head"]
+estimate = true
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "bolt_pattern"
+height = "fixed"
+ambient_limits = []
+keep_out = []
+
+[[head.planes]]
+kind = "contact"
+offset_mm = -24

@@ -1,0 +1,60 @@
+id = "low_profile_side_clamps"
+category = "accessory"
+family = "workholding"
+name = "Low-profile side clamps"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose side clamping where nozzle or tool clearance is limited."
+support = "partial"
+support_note = "The geometry can be placed in the simulation. Contact force and holding capacity need a separate model."
+maps_to = "workholding"
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 61.0
+min = 15.25
+max = 244.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 29.0
+min = 7.25
+max = 116.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 18.0
+min = 4.5
+max = 72.0
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm"]
+estimate = true

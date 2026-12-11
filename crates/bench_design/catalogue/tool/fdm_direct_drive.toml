@@ -1,0 +1,149 @@
+id = "fdm_direct_drive"
+category = "tool"
+family = "fdm"
+name = "Direct-drive FDM extruder"
+summary = "Direct-drive FDM extruder assembly for the machine head."
+choose_when = "Choose it for flexible filament and a short unsupported feed path."
+support = "simulated"
+support_note = "Uses filament feed, heater and deposited bead simulation. The exact industrial head mechanism is outside that model."
+maps_to = "extruder"
+config_modules = ["extruder", "temperature control", "switch"]
+suggests = ["part_cooling_fan"]
+
+[[params]]
+key = "width_mm"
+label = "Body width"
+unit = "mm"
+default = 48
+min = 12.0
+max = 192
+
+[[params]]
+key = "depth_mm"
+label = "Body depth"
+unit = "mm"
+default = 42
+min = 10.5
+max = 168
+
+[[params]]
+key = "height_mm"
+label = "Body height"
+unit = "mm"
+default = 63
+min = 15.75
+max = 252
+
+[[params]]
+key = "filament_mm"
+label = "Filament diameter"
+unit = "mm"
+default = 1.75
+min = 1.75
+max = 2.85
+choices = [1.75, 2.85]
+
+[[params]]
+key = "nozzle_mm"
+label = "Nozzle diameter"
+unit = "mm"
+default = 0.4
+min = 0.15
+max = 1.5
+choices = [0.25, 0.4, 0.6, 0.8, 1.0, 1.2]
+
+[[params]]
+key = "max_temp_c"
+label = "Temperature rating"
+unit = "°C"
+default = 300
+min = 150
+max = 500
+
+[[params]]
+key = "motor_mass_kg"
+label = "Extruder motor mass"
+unit = "kg"
+default = 0.18
+min = 0.05
+max = 0.6
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 4
+height = 8
+center_mm = [0, 0, -4]
+color = [0.62, 0.29, 0.11, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "params.filament_mm", "params.nozzle_mm", "params.max_temp_c", "params.motor_mass_kg", "head"]
+estimate = true
+
+[[sources]]
+reference = "https://e3d-online.com/pages/e3d-classics-support-v6-hotend — V6 filament versions and heater temperature rating"
+fields = ["params.filament_mm", "params.max_temp_c"]
+estimate = false
+
+[[sources]]
+reference = "https://e3d-online.com/pages/e3d-classics-support-v6-nozzle — V6 nozzle orifice sizes"
+fields = ["params.nozzle_mm"]
+estimate = false
+
+[[presets]]
+name = "0.4 mm nozzle"
+
+[presets.values]
+nozzle_mm = 0.4
+
+[[presets]]
+name = "0.6 mm nozzle"
+
+[presets.values]
+nozzle_mm = 0.6
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "bolt_pattern"
+height = "fixed"
+ambient_limits = []
+keep_out = []
+
+[[head.planes]]
+kind = "contact"
+offset_mm = -15.75
+
+[[pins]]
+role = "heater"
+capability = "pwm"
+
+[[pins]]
+role = "temperature"
+capability = "adc"
+
+[[pins]]
+role = "fan"
+capability = "output"

@@ -1,0 +1,68 @@
+id = "aluminium_tooling_plate"
+category = "accessory"
+family = "work_surface"
+name = "Aluminium tooling plate"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose a hole-grid plate for repeatable fixture coordinates."
+support = "partial"
+support_note = "The geometry can be placed in the simulation. Contact force and holding capacity need a separate model."
+maps_to = "workholding"
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 320.0
+min = 80.0
+max = 1280.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 240.0
+min = 60.0
+max = 960.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 19.0
+min = 4.75
+max = 76.0
+
+[[params]]
+key = "hole_pitch_mm"
+label = "Hole-grid pitch"
+unit = "mm"
+default = 25
+min = 8
+max = 100
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "params.hole_pitch_mm"]
+estimate = true

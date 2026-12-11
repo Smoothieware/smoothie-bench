@@ -1,0 +1,146 @@
+id = "spindle_trim_router"
+category = "tool"
+family = "spindle"
+name = "Trim-router spindle"
+summary = "A compact mains router clamps by its cylindrical motor housing."
+choose_when = "Choose it for small wood or plastic routing with inexpensive 1/4 inch tooling."
+support = "simulated"
+support_note = "Spindle command and material removal use the milling model. Cooling, bearing loads and motor dynamics are outside that model."
+maps_to = "spindle"
+centre_of_mass = [0, 0, { param = "body_height_mm", scale = 0.45, offset = 0 }]
+config_modules = ["switch"]
+
+[[params]]
+key = "diameter_mm"
+label = "Clamp diameter"
+unit = "mm"
+default = 65
+min = 16.25
+max = 260
+
+[[params]]
+key = "body_height_mm"
+label = "Motor body length"
+unit = "mm"
+default = 200
+min = 50.0
+max = 800
+
+[[params]]
+key = "mass_kg"
+label = "Moving mass"
+unit = "kg"
+default = 1.77
+min = 0.05
+max = 30
+
+[[params]]
+key = "min_rpm"
+label = "Minimum spindle speed"
+unit = "rpm"
+default = 10000
+min = 100
+max = 100000
+
+[[params]]
+key = "max_rpm"
+label = "Maximum spindle speed"
+unit = "rpm"
+default = 30000
+min = 100
+max = 100000
+
+[[params]]
+key = "collet_mm"
+label = "Tool shank capacity"
+unit = "mm"
+default = 6.35
+min = 0.5
+max = 20
+
+[[params]]
+key = "peak_power_w"
+label = "Advertised peak power"
+unit = "W"
+default = 932
+min = 50
+max = 2500
+
+[visual]
+
+[[visual.primitives]]
+shape = "cylinder"
+center_mm = [0, 0, { param = "body_height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[visual.primitives.radius]
+param = "diameter_mm"
+scale = 0.5
+offset = 0
+
+[visual.primitives.height]
+param = "body_height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+height = 18
+center_mm = [0, 0, -9]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[visual.primitives.radius]
+param = "collet_mm"
+scale = 1.8
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.diameter_mm", "params.body_height_mm", "params.mass_kg", "params.min_rpm", "params.max_rpm", "params.collet_mm", "params.peak_power_w", "head", "mass", "centre_of_mass", "power_w"]
+estimate = true
+
+[[sources]]
+reference = "https://makitatools.com/products/details/RT0701C — RT0701C net weight, length, no-load speeds, 1/4 inch collet and advertised maximum horsepower (converted to W)"
+fields = ["params.mass_kg", "params.body_height_mm", "params.min_rpm", "params.max_rpm", "params.collet_mm", "params.peak_power_w", "power_w"]
+estimate = false
+
+[mass]
+param = "mass_kg"
+scale = 1
+offset = 0
+
+[power_w]
+param = "peak_power_w"
+scale = 1
+offset = 0
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "front_clamp"
+height = "slide"
+ambient_limits = []
+adjustment_mm = [-30, 30]
+
+[[head.planes]]
+kind = "contact"
+offset_mm = -18
+
+[[head.keep_out]]
+shape = "cylinder"
+height = 28
+center_mm = [0, 0, { param = "body_height_mm", scale = 1, offset = 14 }]
+color = [0.09, 0.12, 0.16, 1.0]
+
+[head.keep_out.radius]
+param = "diameter_mm"
+scale = 0.42
+offset = 0
+
+[[pins]]
+role = "enable"
+capability = "output"
+
+[[pins]]
+role = "speed"
+capability = "pwm"

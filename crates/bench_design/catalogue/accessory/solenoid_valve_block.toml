@@ -1,0 +1,65 @@
+id = "solenoid_valve_block"
+category = "accessory"
+family = "air_and_dust"
+name = "Solenoid valve block"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose a valve block that can sit near several pneumatic consumers."
+support = "partial"
+support_note = "Switch state can be bound to the firmware. Physical flow, pressure and timing need a separate model."
+maps_to = "relay"
+config_modules = ["switch"]
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 93.0
+min = 23.25
+max = 372.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 39.0
+min = 9.75
+max = 156.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 63.0
+min = 15.75
+max = 252.0
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm"]
+estimate = true
+
+[[pins]]
+role = "enable"
+capability = "output"

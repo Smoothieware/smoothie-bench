@@ -1,0 +1,228 @@
+# Template mill_3axis_300 (spec 03 3.15 and 3.16): gantry mill, 300 x 300 x 100 mm, spindle, touch probe.
+# One board (board0), so pins omit the board. Units: mm, mm/s, mm/s^2, degrees.
+# Pins differ from the spec 3.16 example where it collides with the bench's first-boot actuator pins
+# (PA0-PA3, PB0-PB3, PC0-PC3 are step/dir/enable): endstops PD0/PI1/PH15, probe PB10, spindle enable PI4 (inverted).
+schema_version = 1
+machine_id = "mill_3axis_300"
+name = "3-axis mill 300 x 300"
+description = "Gantry mill with a 24000 rpm spindle."
+
+[kinematics]
+type = "cartesian"
+
+[[axes]]
+axis_id = "x"
+kind = "linear"
+min = 0.0
+max = 300.0
+home_position = 0.0
+home_direction = "min"
+max_speed = 100.0
+max_acceleration = 1000.0
+
+[[axes]]
+axis_id = "y"
+kind = "linear"
+min = 0.0
+max = 300.0
+home_position = 0.0
+home_direction = "min"
+max_speed = 100.0
+max_acceleration = 1000.0
+
+[[axes]]
+axis_id = "z"
+kind = "linear"
+min = -100.0
+max = 0.0
+home_position = 0.0
+home_direction = "max"
+max_speed = 30.0
+max_acceleration = 500.0
+
+# Actuators 0..2 are the firmware's alpha, beta, gamma.
+[[actuators]]
+actuator = 0
+role = { motion = { axis = "x" } }
+steps_per_unit = 400.0
+unit = "millimetre"
+
+[[actuators]]
+actuator = 1
+role = { motion = { axis = "y" } }
+steps_per_unit = 400.0
+unit = "millimetre"
+
+[[actuators]]
+actuator = 2
+role = { motion = { axis = "z" } }
+steps_per_unit = 400.0
+unit = "millimetre"
+
+[power_on]
+homed = false
+assumed_firmware_zero = true
+actuator_positions = [[0, 150.0], [1, 150.0], [2, -50.0]]
+
+[tree]
+root = "frame"
+
+[[tree.links]]
+link_id = "frame"
+visual = [{ shape = { box = { size = [380.0, 380.0, 40.0] } }, offset = { translation = [150.0, 150.0, -120.0] }, color = [0.25, 0.27, 0.30, 1.0] }]
+
+[[tree.links]]
+link_id = "y_carriage"
+parent_joint = "joint_y"
+visual = [{ shape = { box = { size = [300.0, 300.0, 20.0] } }, offset = { translation = [150.0, 150.0, -110.0] }, color = [0.55, 0.57, 0.60, 1.0] }]
+attachments = [{ workpiece_mount = { mount_id = "table_mount", offset = { translation = [0.0, 0.0, -100.0] } } }]
+
+[[tree.links]]
+link_id = "x_gantry"
+parent_joint = "joint_x"
+visual = [{ shape = { box = { size = [60.0, 40.0, 120.0] } }, offset = { translation = [0.0, 0.0, 40.0] } }]
+
+[[tree.links]]
+link_id = "z_slide"
+parent_joint = "joint_z"
+visual = [{ shape = { cylinder = { radius = 32.0, height = 120.0 } }, offset = { translation = [0.0, 0.0, 30.0] }, color = [0.85, 0.85, 0.88, 1.0] }]
+attachments = [{ tool_mount = { mount_id = "spindle", offset = { translation = [0.0, 0.0, -40.0] }, tool_axis = [0.0, 0.0, -1.0] } }]
+
+# Joints: y moves the table, x the gantry, z the spindle slide.
+[[tree.joints]]
+joint_id = "joint_y"
+parent_link = "frame"
+kind = "prismatic"
+axis_in_parent = [0.0, 1.0, 0.0]
+value_source = { axis = { axis = "y" } }
+limits = [0.0, 300.0]
+
+[[tree.joints]]
+joint_id = "joint_x"
+parent_link = "frame"
+kind = "prismatic"
+axis_in_parent = [1.0, 0.0, 0.0]
+value_source = { axis = { axis = "x" } }
+limits = [0.0, 300.0]
+
+[[tree.joints]]
+joint_id = "joint_z"
+parent_link = "x_gantry"
+kind = "prismatic"
+axis_in_parent = [0.0, 0.0, 1.0]
+value_source = { axis = { axis = "z" } }
+limits = [-100.0, 0.0]
+
+[[tools]]
+mount_id = "spindle"
+attached_to = "z_slide"
+accepts = ["endmill", "ball_endmill", "drill", "v_bit", "face_mill", "probe_tip"]
+default_tool = "endmill_6mm_2f"
+tool_axis = [0.0, 0.0, -1.0]
+
+[[peripherals]]
+type = "spindle"
+peripheral_id = "spindle"
+name = "Spindle"
+attached_to = "z_slide"
+enable_pin = "PI4!"
+speed_source = { pwm = { pin = "PWM1_2", rpm_at_full_duty = 24000.0, min_duty = 0.05, curve = "linear" } }
+max_rpm = 24000.0
+min_rpm = 1200.0
+spin_up_time_constant_ms = 400.0
+tool_mount = "spindle"
+power_watts = 800.0
+
+[[inputs]]
+input_id = "x_min"
+pin = "PD0"
+active_level = true
+kind = { endstop = { endstop_id = "x_min" } }
+
+[[inputs]]
+input_id = "y_min"
+pin = "PI1"
+active_level = true
+kind = { endstop = { endstop_id = "y_min" } }
+
+[[inputs]]
+input_id = "z_max"
+pin = "PH15"
+active_level = true
+kind = { endstop = { endstop_id = "z_max" } }
+
+[[inputs]]
+input_id = "probe"
+pin = "PB10"
+active_level = true
+kind = { probe = { probe_id = "touch_probe" } }
+
+[[endstops]]
+endstop_id = "x_min"
+axis = "x"
+end = "min"
+input = "x_min"
+config_instance = "minx"
+trigger_position = 0.0
+hysteresis = 0.05
+position_basis = "axis"
+
+[[endstops]]
+endstop_id = "y_min"
+axis = "y"
+end = "min"
+input = "y_min"
+config_instance = "miny"
+trigger_position = 0.0
+hysteresis = 0.05
+position_basis = "axis"
+
+[[endstops]]
+endstop_id = "z_max"
+axis = "z"
+end = "max"
+input = "z_max"
+config_instance = "maxz"
+trigger_position = 0.0
+hysteresis = 0.05
+position_basis = "axis"
+
+# Touch probe held in the spindle (attached to the tool mount).
+[[probes]]
+probe_id = "touch_probe"
+kind = "mechanical"
+input = "probe"
+tip = { sphere = { radius = 1.0 } }
+attached_to = "spindle"
+trigger_travel_mm = 0.0
+repeatability_mm = 0.0
+overtravel_mm = 2.0
+
+[[workholding]]
+workholding_id = "table"
+kind = "table"
+attached_to = "y_carriage"
+footprint = { box = { size = [280.0, 280.0, 20.0] } }
+mount_offset = { translation = [0.0, 0.0, -100.0] }
+
+[[cameras]]
+camera_id = "overview"
+name = "Overview"
+attached_to = "frame"
+offset = { translation = [150.0, -480.0, 460.0], rotation_euler_deg = [51.0, 0.0, 0.0] }
+fov_deg = 50.0
+width = 1280
+height = 720
+
+[environment]
+floor = true
+enclosure = { box = { size = [500.0, 500.0, 400.0] } }
+light_direction = [0.3, -0.5, -0.8]
+
+[[processes]]
+process = "milling"
+tool_mount = "spindle"
+
+[[processes]]
+process = "probing"
+tool_mount = "spindle"

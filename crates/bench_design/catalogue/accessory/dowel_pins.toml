@@ -1,0 +1,55 @@
+id = "dowel_pins"
+category = "accessory"
+family = "workholding"
+name = "Dowel locating pins"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose a pin datum in a repeatable hole pattern."
+support = "partial"
+support_note = "The geometry can be placed in the simulation. Contact force and holding capacity need a separate model."
+maps_to = "workholding"
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 8.0
+min = 2.0
+max = 32.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 8.0
+min = 2.0
+max = 32.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 23.0
+min = 5.75
+max = 92.0
+
+[visual]
+
+[[visual.primitives]]
+shape = "cylinder"
+center_mm = [0, 0, 0]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[visual.primitives.radius]
+param = "width_mm"
+scale = 0.5
+offset = 0
+
+[visual.primitives.height]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm"]
+estimate = true

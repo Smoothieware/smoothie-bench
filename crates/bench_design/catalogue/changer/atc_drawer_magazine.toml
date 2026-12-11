@@ -1,0 +1,75 @@
+id = "atc_drawer_magazine"
+category = "changer"
+family = "tool_storage"
+name = "Drawer magazine"
+summary = "A drawer magazine stores holders at repeatable station positions."
+choose_when = "Use a retractable drawer to free the work envelope during cutting."
+support = "partial"
+support_note = "Tool selection and state have a model. The catalogue mechanism does not have a qualified complete change cycle."
+maps_to = "changer"
+
+[[params]]
+key = "slots"
+label = "Number of stations"
+unit = ""
+default = 12
+min = 1
+max = 80
+integral = true
+
+[[params]]
+key = "pitch_mm"
+label = "Station spacing"
+unit = "mm"
+default = 65
+min = 10
+max = 250
+
+[[params]]
+key = "rack_depth_mm"
+label = "Mount depth"
+unit = "mm"
+default = 65
+min = 12
+max = 500
+
+[[params]]
+key = "holder"
+label = "Holder compatibility"
+default = "iso20"
+choices = ["iso10", "iso20", "iso30", "bt30", "er_holder", "kinematic_coupler", "pen", "vacuum_nozzle"]
+
+[[params]]
+key = "rack_length_mm"
+label = "Rack length"
+unit = "mm"
+default = 780
+min = 10
+max = 6000
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+size = [{ param = "rack_length_mm", scale = 1, offset = 0 }, { param = "rack_depth_mm", scale = 1, offset = 0 }, 10]
+center_mm = [0, 0, 5]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 7
+height = 22
+center_mm = [0, 0, 21]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.slots", "params.pitch_mm", "params.rack_depth_mm", "params.holder", "params.rack_length_mm"]
+estimate = true
+
+[[presets]]
+name = "12 stations"
+
+[presets.values]
+slots = 12
+pitch_mm = 65

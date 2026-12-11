@@ -1,0 +1,60 @@
+id = "accessory_carousel"
+category = "accessory"
+family = "storage"
+name = "Accessory tool carousel"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose a round storage envelope with several holder stations."
+support = "partial"
+support_note = "Tool selection and state have a model. The catalogue mechanism does not have a qualified complete change cycle."
+maps_to = "changer"
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 310.0
+min = 77.5
+max = 1240.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 310.0
+min = 77.5
+max = 1240.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 85.0
+min = 21.25
+max = 340.0
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm"]
+estimate = true

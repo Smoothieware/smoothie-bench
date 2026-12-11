@@ -1,0 +1,20 @@
+{
+  "events": 1898,
+  "fixture": "fw_laser_duty",
+  "hash": "2647267e894538f512792896cfcf19b536a56c83cf4da0f4d5c76ccab420dcbe",
+  "keyframes_diverged": 0,
+  "keyframes_uncertain": 0,
+  "keyframes_verified": 4,
+  "kinds": {
+    "ActuatorDeclared": 3,
+    "DeclarationsReset": 1,
+    "Duty": 201,
+    "FullState": 4,
+    "Hello": 1,
+    "PinDeclared": 18,
+    "PinLevel": 69,
+    "PwmDeclared": 1,
+    "Step": 1600
+  },
+  "warnings": 1
+}

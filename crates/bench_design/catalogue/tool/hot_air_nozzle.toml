@@ -1,0 +1,63 @@
+id = "hot_air_nozzle"
+category = "tool"
+family = "assembly"
+name = "Hot-air rework nozzle"
+summary = "Hot-air rework nozzle assembly for the machine head."
+choose_when = "Choose a compact replaceable outlet for local rework."
+support = "visual_only"
+support_note = "The catalogue supplies adjustable preview geometry. The device behavior needs a separate model."
+maps_to = "unmodelled"
+
+[[params]]
+key = "diameter_mm"
+label = "Body diameter"
+unit = "mm"
+default = 34
+min = 8.5
+max = 136
+
+[[params]]
+key = "height_mm"
+label = "Body height"
+unit = "mm"
+default = 73
+min = 18.25
+max = 292
+
+[visual]
+
+[[visual.primitives]]
+shape = "cylinder"
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[visual.primitives.radius]
+param = "diameter_mm"
+scale = 0.5
+offset = 0
+
+[visual.primitives.height]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 5.44
+height = 18.2
+center_mm = [0, 0, -9.1]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.diameter_mm", "params.height_mm", "head"]
+estimate = true
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "bolt_pattern"
+height = "fixed"
+planes = []
+ambient_limits = []
+keep_out = []

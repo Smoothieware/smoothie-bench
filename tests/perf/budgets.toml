@@ -1,0 +1,53 @@
+# Performance budgets (spec 11 section 11.6, spec 09 section 9.10). One table per bench name as printed in the
+# bench's JSONL `result` lines. `max` is the gate (the measured value must be at most `max`, or at least `min`);
+# `tolerance` is the band a comparison tool (plan 11 S11.9, not written yet) allows before counting a run as worse.
+# Gates count only on a quiet host (1-minute load at most half the cores). Started by plan 12 AR-28 (M3b).
+
+[create_block_ms]
+gate = "PG1"
+bench = "crates/bench_workpiece/benches/workpiece.rs"
+max = 5.0
+unit = "ms"
+tolerance = 0.10
+
+[create_block_memory]
+gate = "PG1"
+bench = "crates/bench_workpiece/benches/workpiece.rs"
+max = 1.0
+unit = "MB"
+tolerance = 0.0
+
+[stamp_flat_median]
+gate = "PG2"
+bench = "crates/bench_workpiece/benches/workpiece.rs"
+max = 400.0
+unit = "us"
+tolerance = 0.10
+
+[refine_cell_l1_l0_per_tile_ms]
+gate = "PG20"
+bench = "crates/bench_workpiece/benches/resolution.rs"
+max = 2.0
+unit = "ms"
+tolerance = 0.10
+
+[plan_100k_ms]
+gate = "PG21"
+bench = "crates/bench_workpiece/benches/resolution.rs"
+max = 5.0
+unit = "ms"
+tolerance = 0.10
+
+[view_hint_handle_ms]
+gate = "PG22"
+bench = "crates/bench_workpiece/benches/resolution.rs"
+max = 1.0
+unit = "ms"
+tolerance = 0.10
+
+[held_engage_latency_ms]
+gate = "PG23"
+test = "crates/bench_simulator/tests/flow_control.rs::grants_follow_the_window_and_stop_while_held"
+max = 150.0
+unit = "ms"
+tolerance = 0.0

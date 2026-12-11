@@ -1,0 +1,530 @@
+# Cutting tools and tool holding (plan 24.3 and 24.4). Generated once from a compact table, then edited by hand.
+
+[[family]]
+id = "endmill_flat"
+name = "{v} flat end mill"
+category = "cutting_tools"
+subcategory = "end_mills"
+blurb = "A carbide flat end mill for an ER collet."
+tags = ["end mill", "flat", "bit", "cutter"]
+kind = "tool"
+size_mm = [30, 30, 50]
+mass_g = 30
+places = "swdm"
+support = "simulated"
+compat = ["collet:er11"]
+shape = "cylinder"
+color = "#d89a2b"
+variants = [
+  { v = "1 mm", sim_tool = "endmill_1mm_2f" },
+  { v = "2 mm", sim_tool = "endmill_2mm_2f" },
+  { v = "4 mm", sim_tool = "endmill_4mm_2f" },
+  { v = "6 mm", sim_tool = "endmill_6mm_2f" },
+  { v = "8 mm", sim_tool = "endmill_8mm_2f" },
+  { v = "10 mm", sim_tool = "endmill_10mm_3f" },
+  { v = "12 mm", sim_tool = "endmill_12mm_2f" },
+  { v = "3.175 mm (1/8 inch)", sim_tool = "endmill_3p175mm_2f" },
+]
+
+[[family]]
+id = "endmill_flutes"
+name = "{v} end mill"
+category = "cutting_tools"
+subcategory = "end_mills"
+blurb = "End mills with a different number of flutes."
+tags = ["end mill", "flutes"]
+kind = "tool"
+size_mm = [30, 30, 50]
+mass_g = 30
+places = "swdm"
+support = "simulated"
+compat = ["collet:er11"]
+shape = "cylinder"
+color = "#e0a838"
+variants = [
+  { v = "1 flute 3 mm", sim_tool = "endmill_3mm_1f" },
+  { v = "2 flute 6 mm", sim_tool = "endmill_6mm_2f" },
+  { v = "3 flute 6 mm", sim_tool = "endmill_6mm_3f" },
+  { v = "4 flute 6 mm", sim_tool = "endmill_6mm_4f" },
+]
+
+[[family]]
+id = "endmill_special"
+name = "{v}"
+category = "cutting_tools"
+subcategory = "end_mills"
+blurb = "Special-geometry end mills. The cut shape is modelled; chip behaviour is not."
+tags = ["end mill", "upcut", "downcut", "compression", "roughing", "finishing"]
+kind = "tool"
+size_mm = [30, 30, 60]
+mass_g = 35
+places = "swdm"
+support = "simulated"
+compat = ["collet:er11"]
+shape = "cylinder"
+color = "#c8932a"
+variants = [
+  { v = "Upcut end mill 3 mm", sim_tool = "endmill_3mm_2f" },
+  { v = "Downcut end mill 3 mm", sim_tool = "endmill_3mm_2f" },
+  { v = "Compression end mill 6 mm", sim_tool = "endmill_6mm_2f" },
+  { v = "O-flute end mill 3 mm", sim_tool = "endmill_3mm_2f" },
+  { v = "Roughing end mill 8 mm", sim_tool = "endmill_8mm_2f" },
+  { v = "Finishing end mill 6 mm", sim_tool = "endmill_6mm_2f" },
+  { v = "Long-reach end mill 3 mm", sim_tool = "endmill_3mm_2f" },
+  { v = "Stub end mill 6 mm", sim_tool = "endmill_6mm_2f" },
+]
+
+[[family]]
+id = "endmill_ball"
+name = "{v}"
+category = "cutting_tools"
+subcategory = "end_mills"
+blurb = "Ball and bull-nose end mills."
+tags = ["ball", "bull nose", "tapered"]
+kind = "tool"
+size_mm = [30, 30, 50]
+mass_g = 32
+places = "swdm"
+support = "simulated"
+compat = ["collet:er11"]
+shape = "cylinder"
+color = "#d48a2e"
+variants = [
+  { v = "Ball end mill 1 mm", sim_tool = "ball_1mm_2f" },
+  { v = "Ball end mill 3 mm", sim_tool = "ball_3mm_2f" },
+  { v = "Ball end mill 6 mm", sim_tool = "ball_6mm_2f" },
+  { v = "Ball end mill 10 mm", sim_tool = "ball_10mm_2f" },
+  { v = "Bull-nose end mill 6 mm", sim_tool = "bullnose_6mm_r1" },
+]
+
+[[family]]
+id = "vbit"
+name = "{v} V-bit"
+category = "cutting_tools"
+subcategory = "engraving"
+blurb = "A V-shaped engraving bit."
+tags = ["v-bit", "engraving", "chamfer"]
+kind = "tool"
+size_mm = [30, 30, 45]
+mass_g = 28
+places = "swdm"
+support = "simulated"
+compat = ["collet:er11"]
+shape = "cone"
+color = "#c47d2a"
+variants = [
+  { v = "15 degree", sim_tool = "vbit_15deg" },
+  { v = "30 degree", sim_tool = "vbit_30deg" },
+  { v = "45 degree", sim_tool = "vbit_45deg" },
+  { v = "60 degree", sim_tool = "vbit_60deg" },
+  { v = "90 degree", sim_tool = "vbit_90deg" },
+  { v = "120 degree", sim_tool = "vbit_120deg" },
+]
+
+[[family]]
+id = "engraver_cone"
+name = "{v}"
+category = "cutting_tools"
+subcategory = "engraving"
+blurb = "Engraving cones and a chamfer mill."
+tags = ["engraving", "chamfer"]
+kind = "tool"
+size_mm = [30, 30, 45]
+mass_g = 28
+places = "swdm"
+support = "simulated"
+compat = ["collet:er11"]
+shape = "cone"
+color = "#bf7727"
+variants = [
+  { v = "Engraving cone 0.1 mm", sim_tool = "cone_0p1mm" },
+  { v = "Engraving cone 0.3 mm", sim_tool = "cone_0p3mm" },
+  { v = "Chamfer mill 45 degree", sim_tool = "chamfer_45deg" },
+]
+
+[[family]]
+id = "facemill"
+name = "{v}"
+category = "cutting_tools"
+subcategory = "face_milling"
+blurb = "Surfacing tools for flat faces."
+tags = ["face mill", "fly cutter", "surfacing"]
+kind = "tool"
+size_mm = [60, 60, 60]
+mass_g = 180
+places = "sdm"
+support = "simulated"
+compat = ["taper:iso20"]
+shape = "cylinder"
+color = "#9aa4b2"
+variants = [
+  { v = "Face mill 50 mm", sim_tool = "face_50mm" },
+  { v = "Fly cutter 40 mm", sim_tool = "face_40mm" },
+  { v = "Surfacing bit 25 mm", sim_tool = "face_25mm" },
+]
+
+[[family]]
+id = "drill_twist"
+name = "{v}"
+category = "cutting_tools"
+subcategory = "drills"
+blurb = "Drills. Modelled as a drill profile."
+tags = ["drill", "twist", "brad", "centre", "spot"]
+kind = "tool"
+size_mm = [20, 20, 100]
+mass_g = 25
+places = "swdm"
+support = "simulated"
+compat = ["collet:er11"]
+shape = "cylinder"
+color = "#8d99a6"
+variants = [
+  { v = "Twist drill 3 mm", sim_tool = "drill_3mm" },
+  { v = "Twist drill 5 mm", sim_tool = "drill_5mm" },
+  { v = "Twist drill 8 mm", sim_tool = "drill_8mm" },
+  { v = "Brad point drill 6 mm", sim_tool = "drill_brad_6mm" },
+  { v = "Centre drill 3 mm", sim_tool = "drill_3mm" },
+  { v = "Spot drill 6 mm", sim_tool = "drill_spot_6mm" },
+]
+
+[[family]]
+id = "drill_special"
+name = "{v}"
+category = "cutting_tools"
+subcategory = "drills"
+blurb = "Drills with a stepped or flared profile; only the main diameter is modelled."
+tags = ["step drill", "countersink", "counterbore"]
+kind = "tool"
+size_mm = [25, 25, 70]
+mass_g = 40
+places = "swdm"
+support = "visual_only"
+compat = ["collet:er11"]
+shape = "cylinder"
+color = "#8791a0"
+variants = [
+  "Step drill 4-12 mm",
+  "Countersink 12 mm",
+  "Counterbore 10 mm",
+]
+
+[[family]]
+id = "tap_ream"
+name = "{v}"
+category = "cutting_tools"
+subcategory = "threading"
+blurb = "Threading and finishing tools. Only the nominal diameter is modelled."
+tags = ["tap", "thread mill", "reamer", "boring head"]
+kind = "tool"
+size_mm = [20, 20, 80]
+mass_g = 30
+places = "swd"
+support = "visual_only"
+shape = "cylinder"
+color = "#7d8794"
+variants = [
+  "Thread mill M6",
+  "Tap M4",
+  "Tap M6",
+  "Reamer 6 mm",
+  "Boring head 20 mm",
+]
+
+[[family]]
+id = "cutter_undercut"
+name = "{v}"
+category = "cutting_tools"
+subcategory = "profile_cutters"
+blurb = "Undercutting profiles need machine-model support that is not yet modelled."
+tags = ["t-slot", "dovetail", "keyseat", "lollipop"]
+kind = "tool"
+size_mm = [30, 30, 50]
+mass_g = 45
+places = "swd"
+support = "visual_only"
+compat = ["collet:er11"]
+shape = "cylinder"
+color = "#b27a2a"
+variants = [
+  "T-slot cutter 10 mm",
+  "Dovetail bit 12 mm",
+  "Keyseat cutter 6 mm",
+  "Lollipop cutter 6 mm",
+]
+
+[[family]]
+id = "cutter_router"
+name = "{v}"
+category = "cutting_tools"
+subcategory = "profile_cutters"
+blurb = "Router profiles; the swept profile is approximated."
+tags = ["roundover", "cove", "flush trim", "bowl"]
+kind = "tool"
+size_mm = [30, 30, 60]
+mass_g = 55
+places = "swdm"
+support = "visual_only"
+compat = ["collet:er12"]
+shape = "cylinder"
+color = "#a96f28"
+variants = [
+  "Roundover bit 6 mm",
+  "Cove bit 8 mm",
+  "Flush trim bit 6 mm",
+  "Bowl bit 12 mm",
+]
+
+[[family]]
+id = "pcb_tool"
+name = "{v}"
+category = "cutting_tools"
+subcategory = "pcb"
+blurb = "Tools for milling circuit boards."
+tags = ["pcb", "isolation", "drill", "router"]
+kind = "tool"
+size_mm = [20, 20, 45]
+mass_g = 12
+places = "swdm"
+support = "simulated"
+compat = ["collet:er11"]
+shape = "cone"
+color = "#6fae6a"
+variants = [
+  { v = "PCB drill set 0.8 mm", sim_tool = "drill_0p8mm" },
+  { v = "PCB isolation V-bit 30 degree", sim_tool = "vbit_30deg" },
+  { v = "Diamond-cut PCB router 1 mm", sim_tool = "endmill_1mm_4f" },
+]
+
+[[family]]
+id = "knife_tool"
+name = "{v}"
+category = "cutting_tools"
+subcategory = "knife"
+blurb = "Drag knives and creasing wheels draw a line; separating the material is not modelled."
+tags = ["knife", "drag", "creasing", "engraver"]
+kind = "tool"
+size_mm = [25, 25, 60]
+mass_g = 20
+places = "swd"
+support = "visual_only"
+shape = "handle"
+color = "#7a7f87"
+variants = [
+  "Diamond engraver",
+  "Drag knife blade 30 degree",
+  "Drag knife blade 45 degree",
+  "Drag knife blade 60 degree",
+  "Creasing wheel",
+]
+
+[[family]]
+id = "endmill_tapered"
+name = "{v}"
+category = "cutting_tools"
+subcategory = "end_mills"
+blurb = "Ball and bull-nose end mills."
+tags = ["ball", "bull nose", "tapered"]
+kind = "tool"
+size_mm = [30, 30, 50]
+mass_g = 32
+places = "swdm"
+support = "visual_only"
+compat = ["collet:er11"]
+shape = "cylinder"
+color = "#d48a2e"
+variants = [
+  "Tapered ball end mill 3 mm",
+]
+
+[[family]]
+id = "abrasive_tool"
+name = "{v}"
+category = "cutting_tools"
+subcategory = "abrasives"
+blurb = "Abrasive tools. Looks only."
+tags = ["grinding", "brush", "sanding drum"]
+kind = "tool"
+size_mm = [30, 30, 50]
+mass_g = 30
+places = "swdm"
+support = "visual_only"
+shape = "cylinder"
+color = "#6d6f75"
+variants = [
+  "Diamond grinding point",
+  "Wire brush",
+  "Sanding drum",
+]
+
+[[family]]
+id = "bit_set"
+name = "{v}"
+category = "cutting_tools"
+subcategory = "sets"
+blurb = "A boxed assortment of bits. Opening it into single bits is not built."
+tags = ["set", "assortment"]
+kind = "tool"
+size_mm = [220, 120, 40]
+mass_g = 400
+places = "sd"
+support = "rule"
+shape = "box"
+color = "#3a3f47"
+variants = [
+  "End mill set (6 pieces)",
+  "Engraving bit set (6 pieces)",
+  "Drill bit set (10 pieces)",
+]
+
+[[family]]
+id = "tool_storage"
+name = "{v}"
+category = "cutting_tools"
+subcategory = "storage"
+blurb = "Holds bits in order."
+tags = ["rack", "foam", "presetter"]
+kind = "accessory"
+size_mm = [120, 100, 60]
+mass_g = 300
+places = "swdw"
+support = "rule"
+shape = "box"
+color = "#4d5560"
+variants = [
+  "Tool presetter stand",
+  "Bit rack block",
+  "Foam insert",
+]
+
+[[family]]
+id = "collet_er"
+name = "{v} collet"
+category = "tool_holding"
+subcategory = "collets"
+blurb = "A spring collet. Shank sizes are not checked yet."
+tags = ["collet", "er"]
+kind = "accessory"
+size_mm = [35, 35, 35]
+mass_g = 40
+places = "swd"
+support = "rule"
+shape = "cylinder"
+color = "#c9ccd1"
+variants = [
+  { v = "ER8 3 mm", compat = ["collet:er8","shank:3.0"] },
+  { v = "ER11 3.175 mm", compat = ["collet:er11","shank:3.175"] },
+  { v = "ER11 3 mm", compat = ["collet:er11","shank:3.0"] },
+  { v = "ER11 6 mm", compat = ["collet:er11","shank:6.0"] },
+  { v = "ER16 6 mm", compat = ["collet:er16","shank:6.0"] },
+  { v = "ER20 8 mm", compat = ["collet:er20","shank:8.0"] },
+  { v = "ER25 10 mm", compat = ["collet:er25","shank:10.0"] },
+  { v = "ER32 12 mm", compat = ["collet:er32","shank:12.0"] },
+]
+
+[[family]]
+id = "collet_set"
+name = "{v}"
+category = "tool_holding"
+subcategory = "collets"
+blurb = "A boxed set of collets."
+tags = ["collet", "set"]
+kind = "accessory"
+size_mm = [200, 100, 40]
+mass_g = 500
+places = "sd"
+support = "rule"
+shape = "box"
+color = "#aeb2b9"
+variants = [
+  "ER11 collet set",
+  "ER16 collet set",
+  "ER20 collet set",
+  "ER8 collet set",
+  "ER25 collet set",
+  "ER32 collet set",
+]
+
+[[family]]
+id = "collet_nut"
+name = "{v}"
+category = "tool_holding"
+subcategory = "nuts_wrenches"
+blurb = "Collet nuts and wrenches. A tool is tightened with the button on the machine panel."
+tags = ["nut", "wrench", "spanner"]
+kind = "accessory"
+size_mm = [60, 60, 30]
+mass_g = 90
+places = "swd"
+support = "rule"
+shape = "cylinder"
+color = "#b6bac1"
+variants = [
+  "ER11 collet nut",
+  "ER16 collet nut",
+  "Spindle wrench pair",
+  "Collet rack",
+]
+
+[[family]]
+id = "tool_holder_taper"
+name = "{v}"
+category = "tool_holding"
+subcategory = "holders"
+blurb = "A tool holder for a machine with an automatic tool changer."
+tags = ["holder", "iso", "bt", "taper"]
+kind = "accessory"
+size_mm = [55, 55, 95]
+mass_g = 550
+places = "sd"
+support = "rule"
+shape = "cylinder"
+color = "#8f949b"
+variants = [
+  "ISO10 holder",
+  "ISO20 holder",
+  "ISO30 holder",
+  "BT30 holder",
+  "Pull stud",
+  "Holder stand",
+]
+
+[[family]]
+id = "chuck_misc"
+name = "{v}"
+category = "tool_holding"
+subcategory = "chucks"
+blurb = "Holds tools that a collet cannot."
+tags = ["chuck", "tap holder", "arbor", "extension"]
+kind = "accessory"
+size_mm = [60, 60, 100]
+mass_g = 600
+places = "sd"
+support = "rule"
+shape = "cylinder"
+color = "#9a9fa6"
+variants = [
+  "Drill chuck",
+  "Tap holder",
+  "Side-lock holder",
+  "Shell-mill arbor",
+  "Tool extension",
+]
+
+[[family]]
+id = "tool_marks"
+name = "{v}"
+category = "tool_holding"
+subcategory = "markings"
+blurb = "Marks a stick-out so a tool goes in to the same depth every time."
+tags = ["stop ring", "label"]
+kind = "accessory"
+size_mm = [40, 40, 20]
+mass_g = 10
+places = "sd"
+support = "rule"
+shape = "box"
+color = "#d9d9d9"
+variants = [
+  "Depth stop ring",
+  "Tool length labels",
+]

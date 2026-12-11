@@ -1,0 +1,65 @@
+id = "exhaust_fan"
+category = "accessory"
+family = "air_and_dust"
+name = "Exhaust fan"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose an enclosure exhaust fan with broad inlet clearance."
+support = "simulated"
+support_note = "Tracks fan duty and uses it where supported by the thermal model. Airflow geometry is outside that model."
+maps_to = "fan"
+config_modules = ["switch"]
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 122.0
+min = 30.5
+max = 488.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 122.0
+min = 30.5
+max = 488.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 39.0
+min = 9.75
+max = 156.0
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm"]
+estimate = true
+
+[[pins]]
+role = "enable"
+capability = "output"

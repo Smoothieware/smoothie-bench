@@ -1,0 +1,129 @@
+# Starter kits (plan 24.19): a bundle of entries above. Ordering a kit orders each line.
+
+[[family]]
+id = "kit_first_mill"
+name = "First mill kit"
+category = "kits"
+subcategory = "kits"
+blurb = "A mill with vise, stock, bits and a laptop."
+tags = ["kit", "starter", "mill"]
+kind = "accessory"
+size_mm = [300, 250, 200]
+mass_g = 3000
+places = "sd"
+support = "rule"
+shape = "parcel"
+color = "#c79a5b"
+bundle = [{ id = "mill_desktop_3axis", quantity = 1 }, { id = "vise_machine_75_mm", quantity = 1 }, { id = "endmill_3mm", quantity = 1 }, { id = "stock_aluminum_6061_block_100_x_100_x_20", quantity = 1 }, { id = "caliper_150", quantity = 1 }]
+
+[[family]]
+id = "kit_first_printer"
+name = "First printer kit"
+category = "kits"
+subcategory = "kits"
+blurb = "A printer with a spool and tools."
+tags = ["kit", "starter", "printer"]
+kind = "accessory"
+size_mm = [300, 250, 200]
+mass_g = 3000
+places = "sd"
+support = "rule"
+shape = "parcel"
+color = "#c79a5b"
+bundle = [{ id = "printer_corexy_250", quantity = 1 }, { id = "spool_filament_pla_1_75_mm_1_kg_white", quantity = 1 }, { id = "print_tool_scraper", quantity = 1 }]
+
+[[family]]
+id = "kit_laser_safety"
+name = "Laser safety kit"
+category = "kits"
+subcategory = "kits"
+blurb = "Goggles, extinguisher and blanket."
+tags = ["kit", "laser", "safety"]
+kind = "accessory"
+size_mm = [300, 250, 200]
+mass_g = 3000
+places = "sd"
+support = "rule"
+shape = "parcel"
+color = "#c79a5b"
+bundle = [{ id = "laser_safety_safety_goggles_445_nm", quantity = 1 }, { id = "laser_safety_fire_extinguisher", quantity = 1 }, { id = "laser_safety_fire_blanket", quantity = 1 }]
+
+[[family]]
+id = "kit_plotter_art"
+name = "Plotter art kit"
+category = "kits"
+subcategory = "kits"
+blurb = "Pens and paper."
+tags = ["kit", "plotter", "pens"]
+kind = "accessory"
+size_mm = [300, 250, 200]
+mass_g = 1500
+places = "sd"
+support = "rule"
+shape = "parcel"
+color = "#c79a5b"
+bundle = [{ id = "pen_fineliner_0_3_mm", quantity = 2 }, { id = "pen_set_fineliner_colour_set", quantity = 1 }, { id = "stock_paper_a4_pad", quantity = 1 }]
+
+[[family]]
+id = "kit_pcb"
+name = "PCB kit"
+category = "kits"
+subcategory = "kits"
+blurb = "Isolation bit, drill set and boards."
+tags = ["kit", "pcb"]
+kind = "accessory"
+size_mm = [300, 250, 200]
+mass_g = 1500
+places = "sd"
+support = "rule"
+shape = "parcel"
+color = "#c79a5b"
+bundle = [{ id = "pcb_tool_pcb_isolation_v_bit_30_degree", quantity = 1 }, { id = "pcb_tool_pcb_drill_set_0_8_mm", quantity = 1 }, { id = "pcb_board_blank_fr1_100_x_100", quantity = 2 }]
+
+[[family]]
+id = "kit_measuring"
+name = "Measuring kit"
+category = "kits"
+subcategory = "kits"
+blurb = "Calipers, rule and gauges."
+tags = ["kit", "measuring"]
+kind = "accessory"
+size_mm = [300, 250, 200]
+mass_g = 1500
+places = "sd"
+support = "rule"
+shape = "parcel"
+color = "#c79a5b"
+bundle = [{ id = "measure_tool_digital_calipers_200_mm", quantity = 1 }, { id = "measure_tool_steel_rule_300_mm", quantity = 1 }, { id = "probe_gear_touch_plate", quantity = 1 }]
+
+[[family]]
+id = "kit_clamping"
+name = "Clamping kit"
+category = "kits"
+subcategory = "kits"
+blurb = "Clamps and T-nuts."
+tags = ["kit", "clamping"]
+kind = "accessory"
+size_mm = [300, 250, 200]
+mass_g = 2500
+places = "sd"
+support = "rule"
+shape = "parcel"
+color = "#c79a5b"
+bundle = [{ id = "clamp_step_step_clamp", quantity = 4 }, { id = "clamp_hardware_clamping_kit_t_nuts_studs_blocks", quantity = 1 }]
+
+[[family]]
+id = "kit_cleanup"
+name = "Shop cleanup kit"
+category = "kits"
+subcategory = "kits"
+blurb = "Broom, dustpan and chip tray."
+tags = ["kit", "cleanup"]
+kind = "accessory"
+size_mm = [300, 250, 200]
+mass_g = 2500
+places = "sd"
+support = "rule"
+shape = "parcel"
+color = "#c79a5b"
+bundle = [{ id = "housekeeping_broom", quantity = 1 }, { id = "housekeeping_dustpan", quantity = 1 }, { id = "housekeeping_chip_tray", quantity = 1 }]

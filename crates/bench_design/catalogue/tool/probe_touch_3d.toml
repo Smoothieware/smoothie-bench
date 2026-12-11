@@ -1,0 +1,70 @@
+id = "probe_touch_3d"
+category = "tool"
+family = "probing"
+name = "3D touch probe"
+summary = "3D touch probe assembly for the machine head."
+choose_when = "Choose a spherical tip for contact at varied surface angles."
+support = "simulated"
+support_note = "The virtual probe can report contact to the board. The actual electronics and signal noise are outside the model."
+maps_to = "probe"
+config_modules = ["zprobe"]
+
+[[params]]
+key = "diameter_mm"
+label = "Body diameter"
+unit = "mm"
+default = 39
+min = 9.75
+max = 156
+
+[[params]]
+key = "height_mm"
+label = "Body height"
+unit = "mm"
+default = 84
+min = 21.0
+max = 336
+
+[visual]
+
+[[visual.primitives]]
+shape = "cylinder"
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[visual.primitives.radius]
+param = "diameter_mm"
+scale = 0.5
+offset = 0
+
+[visual.primitives.height]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "sphere"
+radius = 2.5
+center_mm = [0, 0, -9]
+color = [0.56, 0.13, 0.15, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.diameter_mm", "params.height_mm", "head"]
+estimate = true
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "bolt_pattern"
+height = "fixed"
+ambient_limits = []
+keep_out = []
+
+[[head.planes]]
+kind = "contact"
+offset_mm = -11.5
+
+[[pins]]
+role = "trigger"
+capability = "input"

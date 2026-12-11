@@ -1,0 +1,780 @@
+# Measuring, consumables, hand and power tools, safety, dust and air, furniture and spares (plan 24.13 to 24.18).
+
+[[family]]
+id = "measure_tool"
+name = "{v}"
+category = "measuring"
+subcategory = "gauges"
+blurb = "A measuring tool, for looks. Nothing reads sizes with it yet."
+tags = ["measure", "micrometer", "rule", "gauge"]
+kind = "tool"
+size_mm = [200, 50, 20]
+mass_g = 120
+places = "swd"
+support = "visual_only"
+shape = "handle"
+color = "#8b7fd1"
+variants = [
+  "Digital calipers 200 mm",
+  "Dial calipers 150 mm",
+  "Vernier calipers 150 mm",
+  "Micrometer 25 mm",
+  "Steel rule 300 mm",
+  "Tape measure 3 m",
+  "Depth gauge",
+  "Height gauge",
+]
+
+[[family]]
+id = "indicator"
+name = "{v}"
+category = "measuring"
+subcategory = "indicators"
+blurb = "Finds surfaces; only the contact is modelled."
+tags = ["dial indicator", "edge finder", "taster", "wiggler"]
+kind = "tool"
+size_mm = [120, 60, 80]
+mass_g = 400
+places = "dm"
+support = "partial"
+shape = "handle"
+color = "#7a8aa8"
+variants = [
+  "Dial indicator with magnetic base",
+  "Edge finder",
+  "3D taster",
+  "Wiggler",
+]
+
+[[family]]
+id = "probe_gear"
+name = "{v}"
+category = "measuring"
+subcategory = "probing"
+blurb = "Probing aids, for looks. The simulator probes only with what the machine definition has."
+tags = ["probe", "touch plate", "tool setter"]
+kind = "tool"
+size_mm = [100, 80, 30]
+mass_g = 200
+places = "dm"
+support = "visual_only"
+shape = "box"
+color = "#3da35d"
+variants = [
+  "Touch plate",
+  "XYZ probe block",
+  "Tool length setter",
+  "3D touch probe",
+  "Probe spare tips",
+]
+
+[[family]]
+id = "gauge_misc"
+name = "{v}"
+category = "measuring"
+subcategory = "gauges"
+blurb = "Hand gauges. Looks only."
+tags = ["feeler", "pins", "thread gauge", "square", "level", "punch", "scriber"]
+kind = "tool"
+size_mm = [120, 40, 15]
+mass_g = 60
+places = "dw"
+support = "visual_only"
+shape = "handle"
+color = "#6b7078"
+variants = [
+  "Feeler gauges",
+  "Gauge pins",
+  "Thread gauges",
+  "Radius gauges",
+  "Square",
+  "Protractor",
+  "Spirit level",
+  "Centre punch",
+  "Scriber",
+  "Marking gauge",
+]
+
+[[family]]
+id = "meter"
+name = "{v}"
+category = "measuring"
+subcategory = "meters"
+blurb = "A meter. The IR thermometer reads a running printer; the others do not measure anything yet."
+tags = ["scale", "tachometer", "thermometer", "multimeter", "sound"]
+kind = "tool"
+size_mm = [140, 80, 35]
+mass_g = 250
+places = "sd"
+support = "partial"
+shape = "box"
+color = "#d9b43a"
+variants = [
+  "Scales",
+  "Tachometer",
+  "IR thermometer",
+  "Multimeter",
+  "Sound meter",
+]
+
+[[family]]
+id = "test_part"
+name = "{v}"
+category = "measuring"
+subcategory = "samples"
+blurb = "A sample job to check the machine."
+tags = ["calibration", "cube", "first layer"]
+kind = "consumable"
+size_mm = [60, 60, 20]
+mass_g = 50
+places = "sd"
+support = "rule"
+shape = "box"
+color = "#c0c4ca"
+variants = [
+  "Calibration cube",
+  "Squareness plate",
+  "First-layer card",
+  "Ruler stickers",
+]
+
+[[family]]
+id = "adhesive"
+name = "{v}"
+category = "consumables"
+subcategory = "adhesives"
+blurb = "Glue holds a part until you release it. It is used up as you use it."
+tags = ["glue", "adhesive", "epoxy", "ca"]
+kind = "consumable"
+size_mm = [30, 30, 100]
+mass_g = 60
+places = "swd"
+support = "rule"
+shape = "cylinder"
+color = "#e8d94a"
+variants = [
+  "Glue stick",
+  "PVA glue",
+  "CA glue",
+  "CA activator",
+  "Hot-glue sticks",
+  "Epoxy",
+  "Spray adhesive",
+  "Bed adhesive spray",
+  "Glue sheets",
+]
+
+[[family]]
+id = "tape"
+name = "{v}"
+category = "consumables"
+subcategory = "tapes"
+blurb = "Tape holds a part down and peels off later."
+tags = ["tape", "double sided", "painters", "polyimide"]
+kind = "consumable"
+size_mm = [80, 80, 25]
+mass_g = 80
+places = "swd"
+support = "rule"
+shape = "cylinder"
+color = "#d8c9a6"
+variants = [
+  "Double-sided tape",
+  "Painter's tape",
+  "Polyimide tape",
+  "Transfer tape",
+  "Aluminium tape",
+  "PEI tape",
+]
+
+[[family]]
+id = "solvent"
+name = "{v}"
+category = "consumables"
+subcategory = "solvents"
+blurb = "Releases glue and cleans parts."
+tags = ["solvent", "alcohol", "acetone", "wipes"]
+kind = "consumable"
+size_mm = [60, 60, 160]
+mass_g = 300
+places = "sd"
+support = "rule"
+shape = "cylinder"
+color = "#9fd0d8"
+variants = [
+  "Release solvent",
+  "Isopropyl alcohol",
+  "Acetone",
+  "Wipes",
+]
+
+[[family]]
+id = "finishing"
+name = "{v}"
+category = "consumables"
+subcategory = "finishing"
+blurb = "Finishing supplies. Looks only."
+tags = ["sandpaper", "files", "deburr", "polish"]
+kind = "consumable"
+size_mm = [150, 100, 20]
+mass_g = 80
+places = "swd"
+support = "visual_only"
+shape = "sheet"
+color = "#8a8f98"
+variants = [
+  "Sandpaper 80 grit",
+  "Sandpaper 240 grit",
+  "Sandpaper 600 grit",
+  "Sandpaper 2000 grit",
+  "Files",
+  "Deburring tool",
+  "Polishing compound",
+]
+
+[[family]]
+id = "fluids"
+name = "{v}"
+category = "consumables"
+subcategory = "fluids"
+blurb = "Fluids for the machine and for you."
+tags = ["oil", "coolant", "lubricant", "way oil"]
+kind = "consumable"
+size_mm = [80, 80, 200]
+mass_g = 500
+places = "sd"
+support = "rule"
+shape = "cylinder"
+color = "#2f9ec4"
+variants = [
+  "Cutting oil",
+  "Tapping fluid",
+  "Mist fluid",
+  "Coolant concentrate",
+  "Lubricant",
+  "Way oil",
+]
+
+[[family]]
+id = "cleaning"
+name = "{v}"
+category = "consumables"
+subcategory = "cleaning"
+blurb = "Cleaning supplies. Looks only."
+tags = ["rags", "brush", "bags", "filters"]
+kind = "consumable"
+size_mm = [200, 120, 60]
+mass_g = 200
+places = "df"
+support = "visual_only"
+shape = "box"
+color = "#9aa0a6"
+variants = [
+  "Rags",
+  "Brush",
+  "Chip bags",
+  "Filter bags",
+  "Vacuum filters",
+]
+
+[[family]]
+id = "paint"
+name = "{v}"
+category = "consumables"
+subcategory = "paints"
+blurb = "Paint and varnish. Looks only."
+tags = ["paint", "primer", "stain", "varnish", "vinyl"]
+kind = "consumable"
+size_mm = [80, 80, 120]
+mass_g = 400
+places = "sw"
+support = "visual_only"
+shape = "cylinder"
+color = "#c4402a"
+variants = [
+  "Paint",
+  "Primer",
+  "Stain",
+  "Varnish",
+  "Vinyl roll",
+]
+
+[[family]]
+id = "hand_tool"
+name = "{v}"
+category = "hand_tools"
+subcategory = "hand_tools"
+blurb = "A hand tool. It can be carried and stored; using it on another item does nothing yet."
+tags = ["hand tool", "screwdriver", "wrench", "pliers"]
+kind = "tool"
+size_mm = [220, 40, 30]
+mass_g = 250
+places = "swd"
+support = "rule"
+shape = "handle"
+color = "#c0392b"
+variants = [
+  "Screwdriver set (flat, cross, Torx)",
+  "Hex key set",
+  "Spanner set",
+  "Socket and ratchet set",
+  "Adjustable wrench",
+  "Torque wrench",
+  "Combination pliers",
+  "Needle-nose pliers",
+  "Circlip pliers",
+  "Locking pliers",
+  "Cutters",
+  "Wire stripper",
+  "Crimper",
+  "Ferrule kit",
+  "Ball-peen hammer",
+  "Rubber hammer",
+  "Brass hammer",
+  "Mallet",
+  "Pry bar",
+  "Punch set",
+  "Chisel set",
+  "Gouge set",
+  "Hand plane",
+  "Rasp",
+  "Hand saw",
+  "Hacksaw",
+  "Coping saw",
+  "Utility knife",
+  "Scalpel",
+  "Box cutter",
+  "Scissors",
+  "Rotary cutter",
+  "Shears",
+  "Tin snips",
+]
+
+[[family]]
+id = "power_tool"
+name = "{v}"
+category = "hand_tools"
+subcategory = "power_tools"
+blurb = "A power tool. It can be carried and stored; cutting, drilling and sanding are not built."
+tags = ["power tool", "drill", "saw", "sander", "grinder"]
+kind = "tool"
+size_mm = [300, 120, 250]
+mass_g = 2500
+places = "sfw"
+support = "rule"
+shape = "box"
+color = "#e0a82e"
+variants = [
+  "Drill driver",
+  "Drill press",
+  "Bandsaw",
+  "Mitre saw",
+  "Belt sander",
+  "Bench grinder",
+  "Rotary tool",
+  "Heat gun",
+  "Jigsaw",
+  "Orbital sander",
+  "Battery pack",
+  "Battery charger",
+]
+
+[[family]]
+id = "bench_gear"
+name = "{v}"
+category = "hand_tools"
+subcategory = "bench_tools"
+blurb = "Bench-mounted equipment."
+tags = ["press", "vise", "anvil", "centre finder"]
+kind = "tool"
+size_mm = [300, 200, 250]
+mass_g = 9000
+places = "s"
+support = "rule"
+shape = "box"
+color = "#44484f"
+variants = [
+  "Arbor press",
+  "Anvil block",
+  "Centre finder",
+]
+
+[[family]]
+id = "safety_wear"
+name = "{v}"
+category = "safety"
+subcategory = "ppe"
+blurb = "Protective gear. The game prompts you to use it; nothing else changes."
+tags = ["safety", "glasses", "gloves", "respirator", "ear"]
+kind = "accessory"
+size_mm = [200, 150, 100]
+mass_g = 150
+places = "wd"
+support = "rule"
+shape = "box"
+color = "#d9a02c"
+variants = [
+  "Safety glasses",
+  "Face shield",
+  "Ear defenders",
+  "Respirator",
+  "Dust masks",
+  "Gloves (never near spindles)",
+  "Apron",
+]
+
+[[family]]
+id = "safety_gear"
+name = "{v}"
+category = "safety"
+subcategory = "fire"
+blurb = "Safety and housekeeping equipment. Looks only."
+tags = ["fire", "extinguisher", "first aid", "sign"]
+kind = "accessory"
+size_mm = [200, 150, 300]
+mass_g = 2500
+places = "wf"
+support = "visual_only"
+shape = "cylinder"
+color = "#c0392b"
+variants = [
+  "CO2 extinguisher",
+  "Powder extinguisher",
+  "Fire blanket",
+  "Smoke detector",
+  "First-aid kit",
+  "Eye wash",
+  "Warning signs",
+  "Floor tape",
+]
+
+[[family]]
+id = "power_dist"
+name = "{v}"
+category = "safety"
+subcategory = "power"
+blurb = "Switching a strip off cuts the power of the machines plugged into it."
+tags = ["power", "strip", "switch", "ups"]
+kind = "accessory"
+size_mm = [320, 60, 40]
+mass_g = 600
+places = "swf"
+support = "rule"
+shape = "box"
+color = "#2d3138"
+variants = [
+  "Main power switch",
+  "Power strip",
+  "Extension reel",
+  "UPS",
+]
+
+[[family]]
+id = "housekeeping"
+name = "{v}"
+category = "safety"
+subcategory = "cleaning"
+blurb = "Cleaning gear. There is no debris to clear yet."
+tags = ["broom", "vacuum", "bin"]
+kind = "accessory"
+size_mm = [300, 250, 300]
+mass_g = 2500
+places = "fw"
+support = "rule"
+shape = "box"
+color = "#5a6270"
+variants = [
+  "Broom",
+  "Dustpan",
+  "Shop vacuum",
+  "Air blow gun",
+  "Chip tray",
+  "Metal waste bin",
+  "Plastic waste bin",
+  "Wood waste bin",
+  "Recycling crate",
+]
+
+[[family]]
+id = "dust_gear"
+name = "{v}"
+category = "dust_air"
+subcategory = "dust"
+blurb = "Dust collection; the relay is modelled, the airflow is not."
+tags = ["dust", "cyclone", "hose", "gate"]
+kind = "accessory"
+size_mm = [400, 400, 800]
+mass_g = 12000
+places = "fm"
+support = "partial"
+shape = "cylinder"
+color = "#6b7a8a"
+variants = [
+  "Dust collector",
+  "Cyclone",
+  "Shop vacuum with hose",
+  "Dust shoe",
+  "Blast gate",
+]
+
+[[family]]
+id = "air_gear"
+name = "{v}"
+category = "dust_air"
+subcategory = "air"
+blurb = "A compressor. A pick-and-place machine warns without one; tool changers and air assist are not built."
+tags = ["compressor", "regulator", "air", "solenoid"]
+kind = "accessory"
+size_mm = [500, 300, 500]
+mass_g = 15000
+places = "fwm"
+support = "rule"
+shape = "cylinder"
+color = "#2e6fa8"
+variants = [
+  "Compressor",
+  "Regulator",
+  "Air hose",
+  "Coupler",
+  "Air gun",
+  "Filter dryer",
+  "Solenoid block",
+]
+
+[[family]]
+id = "coolant_gear"
+name = "{v}"
+category = "dust_air"
+subcategory = "fluids"
+blurb = "Coolant units; the relay is modelled, the spray is not."
+tags = ["mist", "flood", "pump", "tank"]
+kind = "accessory"
+size_mm = [300, 250, 300]
+mass_g = 6000
+places = "sfm"
+support = "partial"
+shape = "box"
+color = "#3a8aa8"
+variants = [
+  "Mist coolant unit",
+  "Flood coolant tank and pump",
+  "Drip tray",
+  "Splash enclosure",
+]
+
+[[family]]
+id = "vacuum_gear"
+name = "{v}"
+category = "dust_air"
+subcategory = "vacuum"
+blurb = "Vacuum hold for a table."
+tags = ["vacuum", "pump", "manifold", "valve"]
+kind = "accessory"
+size_mm = [400, 300, 350]
+mass_g = 12000
+places = "fm"
+support = "rule"
+shape = "cylinder"
+color = "#6a7480"
+variants = [
+  "Vacuum pump",
+  "Vacuum manifold",
+  "Foot valve",
+]
+
+[[family]]
+id = "workbench"
+name = "{v}"
+category = "furniture"
+subcategory = "benches"
+blurb = "A workbench. Open the parcel and it joins the row."
+tags = ["bench", "table", "desk"]
+kind = "furniture"
+size_mm = [1500, 700, 900]
+mass_g = 60000
+places = "f"
+support = "rule"
+shape = "box"
+color = "#a07040"
+variants = [
+  { v = "Workbench 600 mm", size_mm = [600, 700, 900], mass_g = 30000, compat = ["bench:600"] },
+  { v = "Workbench 1000 mm", size_mm = [1000, 700, 900], mass_g = 45000, compat = ["bench:1000"] },
+  { v = "Workbench 1500 mm", size_mm = [1500, 700, 900], mass_g = 60000, compat = ["bench:1500"] },
+  { v = "Workbench 2000 mm", size_mm = [2000, 800, 900], mass_g = 85000, compat = ["bench:2000"] },
+  { v = "Steel workbench 1500 mm", compat = ["bench:1500"], color = "#6a7480", mass_g = 90000 },
+  { v = "ESD workbench 1500 mm", compat = ["bench:1500"], color = "#3a3f47" },
+  "Welding workbench 1500 mm",
+  "Height-adjustable workbench 1500 mm",
+]
+
+[[family]]
+id = "wall_hanger"
+name = "{v}"
+category = "furniture"
+subcategory = "pegboard"
+blurb = "Pegboard accessories hold tools on the wall."
+tags = ["hook", "bracket", "clip", "bin", "peg", "strip"]
+kind = "accessory"
+size_mm = [100, 40, 80]
+mass_g = 90
+places = "w"
+support = "rule"
+shape = "box"
+color = "#7a8793"
+variants = [
+  "Single hook",
+  "Double hook",
+  "Angled hook",
+  "Shelf bracket",
+  "Tool clip",
+  "Wall bin",
+  "Spool peg",
+  "Magnetic strip",
+  "Paper roll holder",
+  "Pegboard panel",
+]
+
+[[family]]
+id = "storage_unit"
+name = "{v}"
+category = "furniture"
+subcategory = "drawers"
+blurb = "Storage furniture."
+tags = ["drawer", "insert", "divider"]
+kind = "furniture"
+size_mm = [600, 500, 150]
+mass_g = 8000
+places = "f"
+support = "rule"
+shape = "box"
+color = "#586878"
+variants = [
+  "Drawer unit 3 drawers",
+  "Drawer unit 5 drawers",
+  "Drawer unit 7 drawers",
+  "Foam insert",
+  "Dividers",
+  "Label maker",
+  "Shallow drawer unit",
+  "Deep drawer unit",
+]
+
+[[family]]
+id = "container"
+name = "{v}"
+category = "furniture"
+subcategory = "containers"
+blurb = "A box for small things."
+tags = ["tray", "box", "tote", "case", "drawers"]
+kind = "container"
+size_mm = [300, 200, 120]
+mass_g = 900
+places = "sdf"
+support = "rule"
+shape = "box"
+color = "#4a6fa5"
+stackable = true
+variants = [
+  "Component drawers",
+  "Parts tray",
+  "Storage box",
+  "Tote",
+  "Sortimo-style case",
+]
+
+[[family]]
+id = "room_unit"
+name = "{v}"
+category = "furniture"
+subcategory = "racks"
+blurb = "Floor storage."
+tags = ["shelf", "cart", "rack", "stand", "enclosure"]
+kind = "furniture"
+size_mm = [800, 400, 1200]
+mass_g = 20000
+places = "f"
+support = "rule"
+shape = "box"
+color = "#586878"
+variants = [
+  "Shelf unit",
+  "Rolling cart",
+  "Sheet rack",
+  "Bar rack",
+  "Machine enclosure",
+  "Machine stand",
+]
+
+[[family]]
+id = "decoration"
+name = "{v}"
+category = "furniture"
+subcategory = "decoration"
+blurb = "For the look of the room only."
+tags = ["stool", "mat", "lamp", "clock", "poster", "plant", "mug", "radio", "cat"]
+kind = "furniture"
+size_mm = [200, 200, 200]
+mass_g = 500
+places = "sdwf"
+support = "visual_only"
+shape = "box"
+color = "#8a6f4d"
+variants = [
+  "Stool",
+  "Anti-fatigue mat",
+  "Task lamp",
+  "Clock",
+  "Whiteboard",
+  "Calendar",
+  "Poster",
+  "Plant",
+  "Coffee mug",
+  "Radio",
+  "Workshop cat",
+]
+
+[[family]]
+id = "spare_hardware"
+name = "{v}"
+category = "spare_parts"
+subcategory = "hardware"
+blurb = "Spare parts. Installing them is not built; change the machine in the configuration pages."
+tags = ["screw", "nut", "bearing", "rail", "motor", "belt"]
+kind = "accessory"
+size_mm = [100, 70, 30]
+mass_g = 100
+places = "d"
+support = "rule"
+shape = "box"
+color = "#7f858c"
+variants = [
+  "Screws M2 to M8 assortment",
+  "Nuts and washers assortment",
+  "Heat-set inserts",
+  "Bearings",
+  "Linear rails and blocks",
+  "Smooth rods",
+  "Lead screws",
+  "Ball screws",
+  "Couplers",
+  "Pulleys",
+  "Belts",
+  "NEMA 17 motor",
+  "NEMA 23 motor",
+  "Servo",
+  "Stepper driver",
+  "Power supply",
+  "Endstop switch",
+  "Proximity sensor",
+  "Relay",
+  "Solid-state relay",
+  "Fan",
+  "Wire",
+  "Connectors",
+  "Cable chain",
+  "T-slot extrusion 2020",
+  "T-slot extrusion 4040",
+  "T-slot extrusion 8080",
+  "Brackets",
+  "Smoothieboard V2 spare",
+]

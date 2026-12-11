@@ -1,0 +1,100 @@
+id = "probe_inductive"
+category = "tool"
+family = "probing"
+name = "Inductive proximity probe"
+summary = "Inductive proximity probe assembly for the machine head."
+choose_when = "Choose a proximity sensor for electrically conductive fixtures."
+support = "simulated"
+support_note = "The virtual probe can report contact to the board. The actual electronics and signal noise are outside the model."
+maps_to = "probe"
+config_modules = ["zprobe"]
+
+[[params]]
+key = "diameter_mm"
+label = "Body diameter"
+unit = "mm"
+default = 18
+min = 4.5
+max = 72
+
+[[params]]
+key = "height_mm"
+label = "Body height"
+unit = "mm"
+default = 52
+min = 13.0
+max = 208
+
+[[params]]
+key = "standoff_mm"
+label = "Nominal sensing standoff"
+unit = "mm"
+default = 4
+min = 1.0
+max = 16
+
+[[params]]
+key = "range_mm"
+label = "Sensing window"
+unit = "mm"
+default = 4
+min = 1.0
+max = 16
+
+[visual]
+
+[[visual.primitives]]
+shape = "cylinder"
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[visual.primitives.radius]
+param = "diameter_mm"
+scale = 0.5
+offset = 0
+
+[visual.primitives.height]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "sphere"
+radius = 2.5
+center_mm = [0, 0, -9]
+color = [0.56, 0.13, 0.15, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.diameter_mm", "params.height_mm", "params.standoff_mm", "params.range_mm", "head"]
+estimate = true
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "bolt_pattern"
+height = "fixed"
+ambient_limits = []
+keep_out = []
+
+[[head.planes]]
+kind = "sense"
+
+[head.planes.offset_mm]
+param = "standoff_mm"
+scale = -1
+offset = 0
+
+[head.planes.range_mm]
+param = "range_mm"
+scale = 1
+offset = 0
+
+[head.working_standoff_mm]
+param = "standoff_mm"
+scale = 1
+offset = 0
+
+[[pins]]
+role = "trigger"
+capability = "input"

@@ -1,0 +1,56 @@
+id = "capstan_cable"
+category = "drive"
+family = "capstan"
+name = "Cable capstan"
+summary = "Surface travel is one circumference per output revolution."
+choose_when = "Choose it to lay out a capstan with a stable single-layer effective radius."
+support = "partial"
+support_note = "The nominal travel ratio assumes a fixed effective radius. Slip, cable layers and tension are outside the model."
+maps_to = "unmodelled"
+drive = "capstan"
+
+[[params]]
+key = "radius_mm"
+label = "Effective drive radius"
+unit = "mm"
+default = 9
+min = 0.5
+max = 200
+
+[[params]]
+key = "reduction"
+label = "Motor rev per driven rev"
+unit = "ratio"
+default = 1
+min = 0.1
+max = 150
+
+[[params]]
+key = "width_mm"
+label = "Drive width"
+unit = "mm"
+default = 24
+min = 6.0
+max = 96
+
+[visual]
+
+[[visual.primitives]]
+shape = "cylinder"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[visual.primitives.radius]
+param = "radius_mm"
+scale = 1
+offset = 0
+
+[visual.primitives.height]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.radius_mm", "params.reduction", "params.width_mm"]
+estimate = true

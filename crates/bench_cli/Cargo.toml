@@ -1,0 +1,32 @@
+[package]
+name = "bench_cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "smoothie-bench-cli"
+path = "src/main.rs"
+
+[features]
+render-benchmark = ["bench_workpiece/engine", "dep:glam"]
+
+[dependencies]
+bench_boards = { workspace = true }
+bench_wire = { workspace = true }
+bench_ingest = { workspace = true }
+bench_fat32 = { workspace = true }
+bench_config = { workspace = true }
+bench_design = { workspace = true }
+bench_workshop = { workspace = true }
+serde_json = { workspace = true }
+bench_types = { workspace = true }
+bench_workpiece = { path = "../bench_workpiece", default-features = false, features = ["reader"] }
+clap = { workspace = true }
+glam = { workspace = true, optional = true }
+sha2 = { workspace = true }
+ts-rs = { workspace = true }
+tempfile = "3"

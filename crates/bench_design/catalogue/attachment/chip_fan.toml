@@ -1,0 +1,76 @@
+id = "chip_fan"
+category = "attachment"
+family = "head_hardware"
+name = "Chip fan"
+summary = "Chip fan assembly for the machine head."
+choose_when = "Choose it where a compact fan fits near a cut."
+support = "simulated"
+support_note = "Tracks fan duty and uses it where supported by the thermal model. Airflow geometry is outside that model."
+maps_to = "fan"
+
+[[params]]
+key = "width_mm"
+label = "Body width"
+unit = "mm"
+default = 44
+min = 11.0
+max = 176
+
+[[params]]
+key = "depth_mm"
+label = "Body depth"
+unit = "mm"
+default = 38
+min = 9.5
+max = 152
+
+[[params]]
+key = "height_mm"
+label = "Body height"
+unit = "mm"
+default = 24
+min = 6.0
+max = 96
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 6.08
+height = 6.0
+center_mm = [0, 0, -3.0]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "head"]
+estimate = true
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "bolt_pattern"
+height = "fixed"
+planes = []
+ambient_limits = []
+keep_out = []

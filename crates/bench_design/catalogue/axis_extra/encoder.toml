@@ -1,0 +1,60 @@
+id = "encoder"
+category = "axis_extra"
+family = "axis_hardware"
+name = "Incremental encoder"
+summary = "An optional part alongside an axis drive."
+choose_when = "Choose it to reserve shaft space and cable access for feedback."
+support = "visual_only"
+support_note = "The catalogue supplies adjustable preview geometry. The device behavior needs a separate model."
+maps_to = "unmodelled"
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 51
+min = 12.75
+max = 204
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 51
+min = 12.75
+max = 204
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 27
+min = 6.75
+max = 108
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm"]
+estimate = true

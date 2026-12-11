@@ -1,0 +1,66 @@
+id = "pen_multi_carousel"
+category = "tool"
+family = "drawing"
+name = "Multi-pen carousel"
+summary = "Multi-pen carousel assembly for the machine head."
+choose_when = "Choose it for several ink colors on the same layout."
+support = "visual_only"
+support_note = "Pen geometry is shown. A pen-deposition process is unavailable."
+maps_to = "plotter"
+
+[[params]]
+key = "diameter_mm"
+label = "Body diameter"
+unit = "mm"
+default = 93
+min = 23.25
+max = 372
+
+[[params]]
+key = "height_mm"
+label = "Body height"
+unit = "mm"
+default = 61
+min = 15.25
+max = 244
+
+[visual]
+
+[[visual.primitives]]
+shape = "cylinder"
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[visual.primitives.radius]
+param = "diameter_mm"
+scale = 0.5
+offset = 0
+
+[visual.primitives.height]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 14.88
+height = 15.2
+center_mm = [0, 0, -7.6]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.diameter_mm", "params.height_mm", "head"]
+estimate = true
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "bolt_pattern"
+height = "fixed"
+ambient_limits = []
+keep_out = []
+
+[[head.planes]]
+kind = "contact"
+offset_mm = -15.25

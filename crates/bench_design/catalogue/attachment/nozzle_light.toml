@@ -1,0 +1,76 @@
+id = "nozzle_light"
+category = "attachment"
+family = "head_hardware"
+name = "Nozzle light"
+summary = "Nozzle light assembly for the machine head."
+choose_when = "Choose it to keep a local light clear of the hotend."
+support = "partial"
+support_note = "Switch state can be bound to the firmware. Physical flow, pressure and timing need a separate model."
+maps_to = "relay"
+
+[[params]]
+key = "width_mm"
+label = "Body width"
+unit = "mm"
+default = 21
+min = 5.25
+max = 84
+
+[[params]]
+key = "depth_mm"
+label = "Body depth"
+unit = "mm"
+default = 20
+min = 5.0
+max = 80
+
+[[params]]
+key = "height_mm"
+label = "Body height"
+unit = "mm"
+default = 13
+min = 3.25
+max = 52
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 3.2
+height = 4
+center_mm = [0, 0, -2]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "head"]
+estimate = true
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "bolt_pattern"
+height = "fixed"
+planes = []
+ambient_limits = []
+keep_out = []

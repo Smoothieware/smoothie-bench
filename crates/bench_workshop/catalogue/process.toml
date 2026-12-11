@@ -1,0 +1,738 @@
+# Printing, laser, plotter, electronics assembly and lathe (plan 24.7 to 24.11).
+
+[[family]]
+id = "spool_filament"
+name = "{v} spool"
+category = "printing"
+subcategory = "filament"
+blurb = "A filament spool. The simulator uses up its length as a part is printed; PLA, PETG and ABS spools set the printer's filament material."
+tags = ["filament", "spool", "pla", "petg", "abs"]
+kind = "consumable"
+size_mm = [200, 70, 200]
+mass_g = 1100
+places = "swdm"
+support = "partial"
+compat = ["spool:1.75"]
+shape = "spool"
+color = "#e8e8e8"
+variants = [
+  { v = "PLA 1.75 mm 1 kg white", compat = ["spool:1.75","material:pla"] },
+  { v = "PLA 1.75 mm 1 kg black", compat = ["spool:1.75","material:pla"], color = "#2a2a2a" },
+  { v = "PLA 1.75 mm 1 kg red", compat = ["spool:1.75","material:pla"], color = "#c0392b" },
+  { v = "PLA 1.75 mm 1 kg blue", compat = ["spool:1.75","material:pla"], color = "#2e6fd1" },
+  { v = "PLA 1.75 mm 250 g", mass_g = 450, size_mm = [150, 55, 150], compat = ["spool:1.75","material:pla"] },
+  { v = "PLA 2.85 mm 1 kg", compat = ["spool:2.85","material:pla"] },
+  { v = "PETG 1.75 mm 1 kg", compat = ["spool:1.75","material:petg"], color = "#9fd3e0" },
+  { v = "PETG 2.85 mm 1 kg", compat = ["spool:2.85","material:petg"], color = "#9fd3e0" },
+  { v = "ABS 1.75 mm 1 kg", compat = ["spool:1.75","material:abs"], color = "#d9d0b8" },
+  { v = "ABS 2.85 mm 1 kg", compat = ["spool:2.85","material:abs"], color = "#d9d0b8" },
+  { v = "PLA 1.75 mm 3 kg", mass_g = 3200, size_mm = [300, 100, 300], compat = ["spool:1.75","material:pla"] },
+]
+
+[[family]]
+id = "spool_special"
+name = "{v}"
+category = "printing"
+subcategory = "filament"
+blurb = "Coming later: needs an entry in the workpiece material library."
+tags = ["filament", "tpu", "nylon", "carbon"]
+kind = "consumable"
+size_mm = [200, 70, 200]
+mass_g = 1100
+places = "swdm"
+support = "planned"
+shape = "spool"
+color = "#d8a53b"
+variants = [
+  "PLA+ spool",
+  "Silk PLA spool",
+  "Matte PLA spool",
+  "Wood-fill spool",
+  "Carbon-fill spool",
+  "Glow spool",
+  "TPU 85A spool",
+  "TPU 95A spool",
+  "ASA spool",
+  "Nylon spool",
+  "PC spool",
+  "PVA support spool",
+  "HIPS support spool",
+  "PP spool",
+  "PEEK spool",
+  "PEI spool",
+]
+
+[[family]]
+id = "spool_gear"
+name = "{v}"
+category = "printing"
+subcategory = "spool_handling"
+blurb = "Holds and protects filament."
+tags = ["spool holder", "dryer", "dry box", "desiccant"]
+kind = "accessory"
+size_mm = [220, 120, 120]
+mass_g = 500
+places = "swm"
+support = "rule"
+shape = "spool"
+color = "#5a6270"
+variants = [
+  "Spool holder",
+  "Multi-spool unit",
+  "Filament dryer",
+  "Dry box",
+  "Desiccant pack",
+  "Vacuum bags",
+  "Sample card",
+]
+
+[[family]]
+id = "nozzle"
+name = "{v}"
+category = "printing"
+subcategory = "hot_end"
+blurb = "A hot-end nozzle. Fitting it to a printer puts its diameter in the machine definition; its material makes no difference."
+tags = ["nozzle", "brass", "hardened", "ruby"]
+kind = "accessory"
+size_mm = [25, 25, 30]
+mass_g = 12
+places = "sd"
+support = "partial"
+compat = ["nozzle:m6"]
+shape = "cone"
+color = "#c9a24a"
+variants = [
+  "Brass nozzle 0.2 mm",
+  "Brass nozzle 0.4 mm",
+  "Brass nozzle 0.6 mm",
+  "Brass nozzle 0.8 mm",
+  "Brass nozzle 1.2 mm",
+  "Hardened nozzle 0.4 mm",
+  "Hardened nozzle 0.6 mm",
+  "Ruby nozzle 0.4 mm",
+  "High-flow nozzle 0.6 mm",
+  "Nozzle set",
+]
+
+[[family]]
+id = "hotend_part"
+name = "{v}"
+category = "printing"
+subcategory = "hot_end"
+blurb = "Hot-end spares."
+tags = ["hot end", "heater", "thermistor", "ptfe", "gear"]
+kind = "accessory"
+size_mm = [60, 25, 25]
+mass_g = 50
+places = "sd"
+support = "rule"
+shape = "box"
+color = "#7f8790"
+variants = [
+  "Hot end",
+  "Heater cartridge",
+  "Thermistor",
+  "Silicone sock",
+  "PTFE tube",
+  "Extruder gears",
+]
+
+[[family]]
+id = "build_plate"
+name = "{v}"
+category = "printing"
+subcategory = "plates"
+blurb = "A build plate. Adhesion is not simulated."
+tags = ["plate", "bed", "pei", "glass"]
+kind = "accessory"
+size_mm = [260, 260, 5]
+mass_g = 700
+places = "sm"
+support = "rule"
+shape = "sheet"
+color = "#2f3a44"
+variants = [
+  "Glass plate",
+  "Smooth PEI plate",
+  "Textured PEI plate",
+  "Magnetic spring-steel plate",
+  "Garolite plate",
+]
+
+[[family]]
+id = "print_tool"
+name = "{v}"
+category = "printing"
+subcategory = "tools"
+blurb = "Hand tools for removing and cleaning prints."
+tags = ["scraper", "cutters", "tweezers", "brush", "needles"]
+kind = "tool"
+size_mm = [160, 40, 20]
+mass_g = 90
+places = "swd"
+support = "rule"
+shape = "handle"
+color = "#d97a2a"
+variants = [
+  "Scraper",
+  "Flush cutters",
+  "Deburrer",
+  "Tweezers",
+  "Nozzle cleaning needles",
+  "Brass brush",
+  "Cold-pull filament",
+]
+
+[[family]]
+id = "print_accessory"
+name = "{v}"
+category = "printing"
+subcategory = "accessories"
+blurb = "Machine accessories; their effect is whatever the machine definition says."
+tags = ["enclosure", "camera", "led", "filter", "purge"]
+kind = "accessory"
+size_mm = [300, 300, 300]
+mass_g = 2500
+places = "sm"
+support = "partial"
+shape = "box"
+color = "#d8dde2"
+variants = [
+  "Printer enclosure",
+  "Printer camera",
+  "LED strip",
+  "Air filter",
+  "Purge bucket",
+]
+
+[[family]]
+id = "resin_gear"
+name = "{v}"
+category = "printing"
+subcategory = "resin"
+blurb = "Coming later: resin printing is not simulated."
+tags = ["resin", "wash", "cure"]
+kind = "accessory"
+size_mm = [200, 200, 200]
+mass_g = 1500
+places = "s"
+support = "planned"
+shape = "box"
+color = "#7b4fb8"
+variants = [
+  "Resin bottle",
+  "Wash and cure station",
+  "Resin vat",
+]
+
+[[family]]
+id = "laser_module"
+name = "{v}"
+category = "laser"
+subcategory = "sources"
+blurb = "A laser source, for looks. Power comes from the machine definition."
+tags = ["laser", "diode", "co2", "fibre"]
+kind = "accessory"
+size_mm = [80, 60, 100]
+mass_g = 400
+places = "sdm"
+support = "visual_only"
+shape = "box"
+color = "#b83a58"
+variants = [
+  "Diode laser module 5 W",
+  "Diode laser module 10 W",
+  "Diode laser module 20 W",
+  "Diode laser module 40 W",
+  "CO2 tube 40 W",
+  "CO2 tube 80 W",
+  "CO2 tube 130 W",
+  "Fibre source",
+]
+
+[[family]]
+id = "laser_optics"
+name = "{v}"
+category = "laser"
+subcategory = "optics"
+blurb = "Optics. The focus offset is modelled, the optics are not."
+tags = ["lens", "mirror", "nozzle", "focus"]
+kind = "accessory"
+size_mm = [40, 40, 60]
+mass_g = 120
+places = "sd"
+support = "partial"
+shape = "cylinder"
+color = "#9fc5d6"
+variants = [
+  "Focus lens",
+  "Mirror",
+  "Nozzle cone",
+  "Focus gauge",
+  "Focus ramp",
+]
+
+[[family]]
+id = "laser_peripheral"
+name = "{v}"
+category = "laser"
+subcategory = "air_and_fume"
+blurb = "Extraction and cooling. A laser run without extraction raises a warning."
+tags = ["extraction", "fan", "air assist", "chiller"]
+kind = "accessory"
+size_mm = [300, 250, 300]
+mass_g = 6000
+places = "sf"
+support = "rule"
+shape = "box"
+color = "#4a5564"
+variants = [
+  "Air-assist pump",
+  "Exhaust fan",
+  "Fume extractor",
+  "Chiller",
+  "Water bucket",
+]
+
+[[family]]
+id = "laser_bed"
+name = "{v}"
+category = "laser"
+subcategory = "beds"
+blurb = "A bed for sheet material, for looks."
+tags = ["honeycomb", "slat", "bed"]
+kind = "workholding"
+size_mm = [400, 400, 20]
+mass_g = 2500
+places = "sfm"
+support = "visual_only"
+shape = "sheet"
+color = "#9aa0a6"
+variants = [
+  "Honeycomb panel",
+  "Slat bed",
+  "Passthrough supports",
+]
+
+[[family]]
+id = "laser_safety"
+name = "{v}"
+category = "laser"
+subcategory = "safety"
+blurb = "Laser safety equipment."
+tags = ["goggles", "interlock", "key", "extinguisher", "blanket"]
+kind = "accessory"
+size_mm = [150, 100, 60]
+mass_g = 200
+places = "swf"
+support = "rule"
+shape = "box"
+color = "#d9402c"
+variants = [
+  "Safety goggles 445 nm",
+  "Safety goggles 10.6 um",
+  "Enclosure",
+  "Interlock switch",
+  "Key switch",
+  "Fire extinguisher",
+  "Fire blanket",
+]
+
+[[family]]
+id = "laser_consumable"
+name = "{v}"
+category = "laser"
+subcategory = "consumables"
+blurb = "Laser marking supplies. Looks only."
+tags = ["marking spray", "masking film"]
+kind = "consumable"
+size_mm = [120, 80, 30]
+mass_g = 80
+places = "sd"
+support = "visual_only"
+shape = "box"
+color = "#8a8f95"
+variants = [
+  "Marking spray",
+  "Masking film",
+]
+
+[[family]]
+id = "pen"
+name = "{v}"
+category = "plotter"
+subcategory = "pens"
+blurb = "A pen for the plotter, drawn in its own colour and line width. The machine view counts its ink (about 1 km of line)."
+tags = ["pen", "plotter", "draw"]
+kind = "consumable"
+size_mm = [150, 12, 12]
+mass_g = 12
+places = "dwm"
+support = "simulated"
+shape = "rod"
+compat = ["holder:pen"]
+color = "#2a2a2a"
+variants = [
+  { v = "Ballpoint pen", sim_tool = "pen_black_05" },
+  { v = "Fineliner 0.1 mm", sim_tool = "pen_black_01" },
+  { v = "Fineliner 0.3 mm", sim_tool = "pen_black_03" },
+  { v = "Fineliner 0.5 mm", sim_tool = "pen_black_05" },
+  { v = "Fineliner 0.8 mm", sim_tool = "pen_black_08" },
+  { v = "Gel pen", sim_tool = "pen_blue_gel_05" },
+  { v = "Felt marker", sim_tool = "marker_felt_2" },
+  { v = "Brush marker", sim_tool = "marker_brush_3" },
+  { v = "Fountain pen", sim_tool = "pen_fountain_06" },
+  { v = "Technical pen", sim_tool = "pen_technical_025" },
+  { v = "Pencil", sim_tool = "pencil_07" },
+  { v = "Mechanical pencil", sim_tool = "pencil_05" },
+  { v = "Chalk", sim_tool = "chalk_4" },
+  { v = "Paint marker", sim_tool = "marker_paint_3" },
+  { v = "Metallic pen", sim_tool = "pen_metallic_07" },
+  { v = "White pen", sim_tool = "pen_white_08" },
+]
+
+[[family]]
+id = "pen_set"
+name = "{v}"
+category = "plotter"
+subcategory = "pens"
+blurb = "A coloured set of pens."
+tags = ["pens", "set", "colour"]
+kind = "consumable"
+size_mm = [160, 80, 20]
+mass_g = 150
+places = "dw"
+support = "rule"
+shape = "box"
+color = "#4a6fa5"
+variants = [
+  "Fineliner colour set",
+  "Brush marker colour set",
+  "Metallic pen set",
+]
+
+[[family]]
+id = "pen_part"
+name = "{v}"
+category = "plotter"
+subcategory = "parts"
+blurb = "Pen holders and refills."
+tags = ["adapter", "holder", "nib", "ink"]
+kind = "accessory"
+size_mm = [60, 30, 30]
+mass_g = 30
+places = "d"
+support = "rule"
+shape = "box"
+color = "#7c828a"
+variants = [
+  "Pen adapter",
+  "Pen holder",
+  "Spare nibs",
+  "Ink bottle",
+  "Refills",
+]
+
+[[family]]
+id = "knife_part"
+name = "{v}"
+category = "plotter"
+subcategory = "cutter_tools"
+blurb = "Hand tools for vinyl and card."
+tags = ["blade", "scoring", "weeding", "squeegee"]
+kind = "tool"
+size_mm = [160, 20, 20]
+mass_g = 40
+places = "dw"
+support = "partial"
+shape = "handle"
+color = "#7a7f87"
+variants = [
+  "Knife blades",
+  "Creasing tool",
+  "Scoring tool",
+  "Weeding tool",
+  "Transfer squeegee",
+]
+
+[[family]]
+id = "cutting_mat"
+name = "{v}"
+category = "plotter"
+subcategory = "mats"
+blurb = "A cutting mat, for looks."
+tags = ["mat", "grid", "cutting"]
+kind = "workholding"
+size_mm = [450, 300, 3]
+mass_g = 600
+places = "swm"
+support = "visual_only"
+shape = "sheet"
+color = "#2f8f5a"
+variants = [
+  "Cutting mat",
+  "Grid mat",
+]
+
+[[family]]
+id = "pnp_nozzle"
+name = "{v}"
+category = "electronics"
+subcategory = "nozzles"
+blurb = "A vacuum nozzle shown on the pick-and-place head. The simulator uses the nozzle in the machine definition."
+tags = ["nozzle", "vacuum", "pick and place"]
+kind = "accessory"
+size_mm = [20, 20, 40]
+mass_g = 8
+places = "dm"
+support = "visual_only"
+shape = "cone"
+color = "#b8bec6"
+variants = [
+  "Nozzle 501",
+  "Nozzle 502",
+  "Nozzle 503",
+  "Nozzle 504",
+  "Nozzle 505",
+  "Nozzle 506",
+  "Nozzle rack",
+]
+
+[[family]]
+id = "pnp_feeder"
+name = "{v}"
+category = "electronics"
+subcategory = "feeders"
+blurb = "A feeder in a lane. At the next power-on the simulated machine gets it as a feeder holding 20 parts at that lane's pick point."
+tags = ["feeder", "tape", "tray", "tube"]
+kind = "accessory"
+size_mm = [120, 30, 50]
+mass_g = 220
+places = "sm"
+support = "visual_only"
+shape = "box"
+color = "#4a6fa5"
+variants = [
+  "Tape feeder 8 mm",
+  "Tape feeder 12 mm",
+  "Tape feeder 16 mm",
+  "Tape feeder 24 mm",
+  "Drag feeder",
+  "Powered feeder",
+  "Tray feeder",
+  "Tube feeder",
+  "Strip feeder",
+  "Vibratory feeder",
+]
+
+[[family]]
+id = "pnp_reel"
+name = "{v}"
+category = "electronics"
+subcategory = "components"
+blurb = "A reel of parts, for looks. The simulator counts parts in the machine definition's own tray."
+tags = ["reel", "resistor", "capacitor", "led", "diode"]
+kind = "consumable"
+size_mm = [180, 12, 180]
+mass_g = 90
+places = "dwm"
+support = "visual_only"
+shape = "spool"
+color = "#d9c77a"
+variants = [
+  "Resistor reel 0402",
+  "Resistor reel 0603",
+  "Resistor reel 0805",
+  "Resistor reel 1206",
+  "Capacitor reel 0603",
+  "Capacitor reel 0805",
+  "LED reel 0603",
+  "Diode reel SOD-123",
+  "SOT-23 reel",
+  "SOIC reel",
+  "QFN strip",
+  "QFP tray",
+  "Connector strip",
+]
+
+[[family]]
+id = "pcb_board"
+name = "{v}"
+category = "electronics"
+subcategory = "boards"
+blurb = "A bare circuit board, machined as FR4. The copper layer is not modelled."
+tags = ["pcb", "board", "panel", "fr4"]
+kind = "stock"
+size_mm = [100, 80, 1.6]
+mass_g = 20
+places = "sdm"
+material = "fr4"
+support = "simulated"
+shape = "sheet"
+color = "#2c7a4b"
+variants = [
+  { v = "Bare PCB 50 x 50", size_mm = [50, 50, 1.6], mass_g = 8 },
+  { v = "Bare PCB 100 x 80", size_mm = [100, 80, 1.6], mass_g = 20 },
+  { v = "Bare PCB 160 x 100", size_mm = [160, 100, 1.6], mass_g = 40 },
+  { v = "PCB panel 200 x 150", size_mm = [200, 150, 1.6], mass_g = 70 },
+  { v = "Blank FR1 100 x 100", size_mm = [100, 100, 1.6], mass_g = 25, color = "#b98a4a" },
+  { v = "Copper-clad FR4 single sided 100 x 100", size_mm = [100, 100, 1.6], mass_g = 30 },
+  { v = "Copper-clad FR4 double sided 100 x 100", size_mm = [100, 100, 1.6], mass_g = 32 },
+]
+
+[[family]]
+id = "pnp_tool"
+name = "{v}"
+category = "electronics"
+subcategory = "assembly"
+blurb = "Assembly and calibration aids; only the camera and calibration are modelled."
+tags = ["stencil", "squeegee", "paste", "camera", "fiducial"]
+kind = "accessory"
+size_mm = [200, 150, 100]
+mass_g = 500
+places = "sdw"
+support = "partial"
+shape = "box"
+color = "#5b6878"
+variants = [
+  "Stencil",
+  "Stencil frame",
+  "Squeegee",
+  "Solder paste jar",
+  "Paste syringe",
+  "Bottom camera",
+  "Calibration plate",
+  "Fiducial cards",
+]
+
+[[family]]
+id = "solder_gear"
+name = "{v}"
+category = "electronics"
+subcategory = "soldering"
+blurb = "Soldering gear. Reflow is not built."
+tags = ["reflow", "soldering", "iron", "solder", "flux", "esd", "microscope"]
+kind = "accessory"
+size_mm = [250, 200, 120]
+mass_g = 1200
+places = "swd"
+support = "rule"
+shape = "box"
+color = "#6b4f2a"
+variants = [
+  "Reflow oven",
+  "Hot plate",
+  "Soldering iron and station",
+  "Hot-air station",
+  "Solder",
+  "Flux",
+  "Desoldering wick",
+  "Magnifier lamp",
+  "ESD mat",
+  "Wrist strap",
+  "Third hand",
+  "Microscope",
+]
+
+[[family]]
+id = "lathe_machine"
+name = "{v}"
+category = "lathe"
+subcategory = "lathes"
+blurb = "A lathe. It can be placed and dressed but not powered as a lathe yet."
+tags = ["lathe", "turning"]
+kind = "accessory"
+size_mm = [900, 350, 400]
+mass_g = 90000
+places = "s"
+support = "visual_only"
+warning = "WKS_NOT_SIMULATED"
+shape = "box"
+color = "#44546a"
+variants = [
+  { v = "Desktop lathe", size_mm = [800, 350, 400], mass_g = 60000 },
+  { v = "Bench lathe", size_mm = [1100, 400, 450], mass_g = 120000 },
+]
+
+[[family]]
+id = "lathe_tooling"
+name = "{v}"
+category = "lathe"
+subcategory = "tooling"
+blurb = "Lathe tooling. Looks only until turning is simulated."
+tags = ["turning", "insert", "boring", "parting", "threading", "knurling"]
+kind = "tool"
+size_mm = [120, 25, 25]
+mass_g = 150
+places = "dw"
+support = "visual_only"
+warning = "WKS_NOT_SIMULATED"
+shape = "handle"
+color = "#6a7480"
+variants = [
+  "Turning tool holder",
+  "Indexable insert CCMT",
+  "Indexable insert DCMT",
+  "Indexable insert VCMT",
+  "HSS tool blank",
+  "Left-hand tool",
+  "Right-hand tool",
+  "Neutral tool",
+  "Boring bar",
+  "Grooving blade",
+  "Parting blade",
+  "Threading insert",
+  "Knurling tool",
+  "Quick-change tool post",
+  "Centre height gauge",
+  "Centre drill",
+  "Drill chuck on taper",
+  "Die holder",
+  "Tap guide",
+  "Chuck key",
+  "Jaw set",
+  "Change gears",
+  "Belt",
+  "Carriage stop",
+  "Chip guard",
+]
+
+[[family]]
+id = "lathe_bar"
+name = "{v}"
+category = "lathe"
+subcategory = "bar"
+blurb = "Bar stock for the lathe."
+tags = ["bar", "round", "hex", "square"]
+kind = "stock"
+size_mm = [30, 30, 200]
+mass_g = 700
+places = "sf"
+support = "visual_only"
+warning = "WKS_NOT_SIMULATED"
+shape = "cylinder"
+color = "#9aa0a6"
+variants = [
+  "Round bar 30 mm",
+  "Hex bar 24 mm",
+  "Square bar 20 mm",
+]
+
+[[family]]
+id = "pnp_board"
+name = "{v}"
+category = "electronics"
+subcategory = "boards"
+blurb = "A bare circuit board for the pick-and-place table, for looks. Parts placed on it are tracked by position only."
+tags = ["pcb", "circuit board", "pick and place"]
+kind = "accessory"
+size_mm = [100, 80, 2]
+mass_g = 30
+places = "sdm"
+support = "visual_only"
+shape = "sheet"
+color = "#2f7d4f"
+variants = [
+  "Bare board 100 x 80",
+  "Bare board 160 x 100",
+]

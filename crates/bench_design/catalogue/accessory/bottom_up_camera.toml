@@ -1,0 +1,75 @@
+id = "bottom_up_camera"
+category = "accessory"
+family = "pick_place"
+name = "Bottom-up camera"
+summary = "An accessory placed relative to a machine link."
+choose_when = "Choose a fixed camera to inspect parts while they are on the nozzle."
+support = "partial"
+support_note = "A rendered camera view uses the virtual pose and field of view. Sensor electronics and optical distortion are outside the model."
+maps_to = "camera"
+
+[[params]]
+key = "width_mm"
+label = "Envelope width"
+unit = "mm"
+default = 37.0
+min = 9.25
+max = 148.0
+
+[[params]]
+key = "depth_mm"
+label = "Envelope depth"
+unit = "mm"
+default = 42.0
+min = 10.5
+max = 168.0
+
+[[params]]
+key = "height_mm"
+label = "Envelope height"
+unit = "mm"
+default = 39.0
+min = 9.75
+max = 156.0
+
+[[params]]
+key = "vertical_fov_deg"
+label = "Vertical field of view"
+unit = "°"
+default = 55
+min = 5
+max = 160
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 8
+height = 10
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 4 }]
+color = [0.09, 0.12, 0.16, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "params.vertical_fov_deg"]
+estimate = true

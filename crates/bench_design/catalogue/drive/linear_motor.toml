@@ -1,0 +1,45 @@
+id = "linear_motor"
+category = "drive"
+family = "direct_linear"
+name = "Linear motor"
+summary = "A direct linear drive takes configured pulses per unit of travel."
+choose_when = "Choose a direct linear axis with a separate compatible step and direction servo controller."
+support = "visual_only"
+support_note = "Preview and configured pulse ratio are available. The electrical linear motor is outside the simulator."
+maps_to = "unmodelled"
+drive = "linear"
+
+[[params]]
+key = "pulses_per_mm"
+label = "Controller pulses per millimetre"
+unit = "pulses/mm"
+default = 1000
+min = 1
+max = 10000000
+
+[[params]]
+key = "span_mm"
+label = "Stator length"
+unit = "mm"
+default = 430
+min = 107.5
+max = 1720
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+size = [{ param = "span_mm", scale = 1, offset = 0 }, 40, 15]
+center_mm = [0, 0, -8]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives]]
+shape = "box"
+size = [70, 45, 25]
+center_mm = [0, 0, 11]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.pulses_per_mm", "params.span_mm"]
+estimate = true

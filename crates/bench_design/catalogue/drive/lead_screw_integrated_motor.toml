@@ -1,0 +1,94 @@
+id = "lead_screw_integrated_motor"
+category = "drive"
+family = "screw"
+name = "Integrated motor lead screw"
+summary = "The nut moves by the screw lead per output revolution."
+choose_when = "Choose it where a coupling would add too much axial length."
+support = "partial"
+support_note = "Uses linear travel per screw revolution. Efficiency, backlash, durability and critical speed depend on the selected screw and supports."
+maps_to = "unmodelled"
+drive = "screw"
+
+[[params]]
+key = "diameter_mm"
+label = "Screw nominal diameter"
+unit = "mm"
+default = 8
+min = 3
+max = 80
+
+[[params]]
+key = "lead_mm"
+label = "Travel per screw revolution"
+unit = "mm"
+default = 2
+min = 0.25
+max = 60
+
+[[params]]
+key = "reduction"
+label = "Motor rev per screw rev"
+unit = "ratio"
+default = 1
+min = 0.1
+max = 80
+
+[[params]]
+key = "unsupported_mm"
+label = "Unsupported screw length"
+unit = "mm"
+default = 300
+min = 20
+max = 6500
+
+[[params]]
+key = "end_support"
+label = "Screw end support"
+default = "fixed_supported"
+choices = ["fixed_free", "supported_supported", "fixed_supported", "fixed_fixed"]
+
+[[params]]
+key = "preload"
+label = "Nut preload"
+default = "none"
+choices = ["none", "light", "medium", "heavy"]
+
+[visual]
+
+[[visual.primitives]]
+shape = "cylinder"
+center_mm = [0, 0, 0]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[visual.primitives.radius]
+param = "diameter_mm"
+scale = 0.5
+offset = 0
+
+[visual.primitives.height]
+param = "unsupported_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+height = 26
+center_mm = [0, 0, 0]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[visual.primitives.radius]
+param = "diameter_mm"
+scale = 1.25
+offset = 0
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.diameter_mm", "params.lead_mm", "params.reduction", "params.unsupported_mm", "params.end_support", "params.preload"]
+estimate = true
+
+[[presets]]
+name = "8 mm diameter, 2 mm lead"
+
+[presets.values]
+diameter_mm = 8
+lead_mm = 2

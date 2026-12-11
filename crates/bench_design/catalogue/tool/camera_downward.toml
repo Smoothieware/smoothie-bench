@@ -1,0 +1,76 @@
+id = "camera_downward"
+category = "tool"
+family = "inspection"
+name = "Downward-facing camera"
+summary = "Downward-facing camera assembly for the machine head."
+choose_when = "Choose it for a head-relative view of the part."
+support = "partial"
+support_note = "A rendered camera view uses the virtual pose and field of view. Sensor electronics and optical distortion are outside the model."
+maps_to = "camera"
+
+[[params]]
+key = "width_mm"
+label = "Body width"
+unit = "mm"
+default = 32
+min = 8.0
+max = 128
+
+[[params]]
+key = "depth_mm"
+label = "Body depth"
+unit = "mm"
+default = 32
+min = 8.0
+max = 128
+
+[[params]]
+key = "height_mm"
+label = "Body height"
+unit = "mm"
+default = 26
+min = 6.5
+max = 104
+
+[visual]
+
+[[visual.primitives]]
+shape = "box"
+center_mm = [0, 0, { param = "height_mm", scale = 0.5, offset = 0 }]
+color = [0.17, 0.33, 0.52, 1.0]
+
+[[visual.primitives.size]]
+param = "width_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "depth_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives.size]]
+param = "height_mm"
+scale = 1
+offset = 0
+
+[[visual.primitives]]
+shape = "cylinder"
+radius = 5.12
+height = 6.5
+center_mm = [0, 0, -3.2]
+color = [0.53, 0.59, 0.62, 1.0]
+
+[[sources]]
+reference = "smoothie-bench authored schematic and configurable design assumptions. Preview dimensions are representative and identify no purchasable model."
+fields = ["visual", "params.width_mm", "params.depth_mm", "params.height_mm", "head"]
+estimate = true
+
+[head]
+footprint = [0]
+body_profile = [0, 1]
+plate_mount = "bolt_pattern"
+height = "fixed"
+planes = []
+ambient_limits = []
+keep_out = []

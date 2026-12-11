@@ -1,0 +1,212 @@
+# Template delta_spindle (spec 03 3.15): the delta_printer_r120 geometry with a light spindle. One board.
+schema_version = 1
+machine_id = "delta_spindle"
+name = "Delta with spindle"
+description = "Linear delta carrying a light 12000 rpm spindle (the unusual combination case)."
+
+[kinematics]
+type = "delta"
+arm_length = 250.0
+tower_radius = 120.0
+print_radius = 90.0
+
+[[axes]]
+axis_id = "x"
+kind = "linear"
+min = -100.0
+max = 100.0
+home_position = 0.0
+home_direction = "max"
+max_speed = 200.0
+max_acceleration = 2000.0
+
+[[axes]]
+axis_id = "y"
+kind = "linear"
+min = -100.0
+max = 100.0
+home_position = 0.0
+home_direction = "max"
+max_speed = 200.0
+max_acceleration = 2000.0
+
+[[axes]]
+axis_id = "z"
+kind = "linear"
+min = 0.0
+max = 300.0
+home_position = 300.0
+home_direction = "max"
+max_speed = 200.0
+max_acceleration = 2000.0
+
+# Actuators 0 to 2 are the tower carriages (alpha, beta, gamma), 3 (delta) drives the extruder.
+[[actuators]]
+actuator = 0
+role = { coupled = { solver_input = 0 } }
+steps_per_unit = 160.0
+unit = "millimetre"
+
+[[actuators]]
+actuator = 1
+role = { coupled = { solver_input = 1 } }
+steps_per_unit = 160.0
+unit = "millimetre"
+
+[[actuators]]
+actuator = 2
+role = { coupled = { solver_input = 2 } }
+steps_per_unit = 160.0
+unit = "millimetre"
+
+[power_on]
+homed = false
+assumed_firmware_zero = true
+actuator_positions = [[0, 469.317122], [1, 469.317122], [2, 469.317122]]
+
+[tree]
+root = "frame"
+
+[[tree.links]]
+link_id = "frame"
+visual = [{ shape = { box = { size = [320.0, 320.0, 20.0] } }, offset = { translation = [0.0, 0.0, -16.0] }, color = [0.20, 0.20, 0.22, 1.0] }]
+
+[[tree.links]]
+link_id = "bed"
+parent_joint = "joint_bed"
+visual = [{ shape = { box = { size = [180.0, 180.0, 6.0] } }, offset = { translation = [0.0, 0.0, -3.0] }, color = [0.10, 0.10, 0.10, 1.0] }]
+attachments = [{ workpiece_mount = { mount_id = "table_mount" } }]
+
+[[tree.links]]
+link_id = "x_motion"
+parent_joint = "joint_x"
+
+[[tree.links]]
+link_id = "y_motion"
+parent_joint = "joint_y"
+
+[[tree.links]]
+link_id = "effector"
+parent_joint = "joint_z"
+visual = [{ shape = { box = { size = [60.0, 60.0, 12.0] } }, offset = { translation = [0.0, 0.0, 36.0] }, color = [0.80, 0.30, 0.10, 1.0] }]
+attachments = [{ tool_mount = { mount_id = "spindle", offset = { translation = [0.0, 0.0, 0.0] }, tool_axis = [0.0, 0.0, -1.0] } }]
+
+[[tree.joints]]
+joint_id = "joint_bed"
+parent_link = "frame"
+kind = "fixed"
+
+[[tree.joints]]
+joint_id = "joint_x"
+parent_link = "frame"
+kind = "prismatic"
+axis_in_parent = [1.0, 0.0, 0.0]
+value_source = { solver_output = { joint = "x" } }
+limits = [-100.0, 100.0]
+
+[[tree.joints]]
+joint_id = "joint_y"
+parent_link = "x_motion"
+kind = "prismatic"
+axis_in_parent = [0.0, 1.0, 0.0]
+value_source = { solver_output = { joint = "y" } }
+limits = [-100.0, 100.0]
+
+[[tree.joints]]
+joint_id = "joint_z"
+parent_link = "y_motion"
+kind = "prismatic"
+axis_in_parent = [0.0, 0.0, 1.0]
+value_source = { solver_output = { joint = "z" } }
+limits = [0.0, 300.0]
+
+[[tools]]
+mount_id = "spindle"
+attached_to = "effector"
+accepts = ["endmill", "ball_endmill", "v_bit", "engraver"]
+default_tool = "endmill_6mm_2f"
+tool_axis = [0.0, 0.0, -1.0]
+
+[[peripherals]]
+type = "spindle"
+peripheral_id = "spindle"
+name = "Spindle"
+attached_to = "effector"
+enable_pin = "PI4!"
+speed_source = { pwm = { pin = "PWM1_2", rpm_at_full_duty = 12000.0, min_duty = 0.05, curve = "linear" } }
+max_rpm = 12000.0
+min_rpm = 1000.0
+spin_up_time_constant_ms = 300.0
+tool_mount = "spindle"
+power_watts = 100.0
+
+[[inputs]]
+input_id = "x_max"
+pin = "PD0"
+active_level = true
+kind = { endstop = { endstop_id = "x_max" } }
+
+[[inputs]]
+input_id = "y_max"
+pin = "PI1"
+active_level = true
+kind = { endstop = { endstop_id = "y_max" } }
+
+[[inputs]]
+input_id = "z_max"
+pin = "PI0"
+active_level = true
+kind = { endstop = { endstop_id = "z_max" } }
+
+[[endstops]]
+endstop_id = "x_max"
+axis = "x"
+end = "max"
+input = "x_max"
+config_instance = "maxx"
+trigger_position = 519.317122
+position_basis = "actuator"
+actuator = 0
+
+[[endstops]]
+endstop_id = "y_max"
+axis = "y"
+end = "max"
+input = "y_max"
+config_instance = "maxy"
+trigger_position = 519.317122
+position_basis = "actuator"
+actuator = 1
+
+[[endstops]]
+endstop_id = "z_max"
+axis = "z"
+end = "max"
+input = "z_max"
+config_instance = "maxz"
+trigger_position = 519.317122
+position_basis = "actuator"
+actuator = 2
+
+[[workholding]]
+workholding_id = "table"
+kind = "table"
+attached_to = "bed"
+footprint = { box = { size = [180.0, 180.0, 6.0] } }
+
+[[cameras]]
+camera_id = "overview"
+name = "Overview"
+attached_to = "frame"
+offset = { translation = [0.0, -500.0, 300.0], rotation_euler_deg = [60.0, 0.0, 0.0] }
+fov_deg = 50.0
+width = 1280
+height = 720
+
+[environment]
+floor = true
+light_direction = [0.3, -0.5, -0.8]
+
+[[processes]]
+process = "milling"
+tool_mount = "spindle"

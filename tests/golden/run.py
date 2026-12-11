@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Runs the workshop golden scenarios (plan 20.9) in headless Chromium against real firmware.
+
+Each scenario gets a private bench server and UI dev server on free ports with an empty data folder under --out,
+and both are stopped afterwards. Output is JSON Lines. Exit code 1 means a scenario failed.
+"""
+import argparse
+import importlib
+import json
+import os
+import random
+import signal
+import socket
+import subprocess
+import sys
+import time
+import traceback
+import urllib.request
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+from workshop import Workshop, emit
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def free_port() -> int:
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def free_board_base(count: int = 16) -> int:
+    """A run of free ports below the ephemeral range: boards must get the same ports back after a server
+    restart, and any program's outgoing connection could otherwise take one in between."""
+    for _ in range(200):
+        base = random.randrange(20000, 30000, count)
+        sockets = []
+        try:
+            for port in range(base, base + count):
+                sockets.append(socket.socket())
+                sockets[-1].bind(("127.0.0.1", port))
+            return base
+        except OSError:
+            continue
+        finally:
+            for held in sockets:
+                held.close()
+    raise RuntimeError("no free port run for the boards")
+
+
+def wait_for(url: str, process: subprocess.Popen) -> None:
+    for _ in range(180):
+        if process.poll() is not None:
+            raise RuntimeError(f"{process.args[0]} exited with {process.returncode}")
+        try:
+            urllib.request.urlopen(url, timeout=2)
+            return
+        except OSError:
+            time.sleep(1)
+    raise RuntimeError(f"no answer from {url}")
+
+
+def run_scenario(name: str, options: argparse.Namespace) -> bool:
+    folder = options.out / f"{name}-{os.getpid()}"
+    (folder / "data").mkdir(parents=True)
+    api_port, ui_port, board_base = free_port(), free_port(), free_board_base()
+    ui_url = f"http://localhost:{ui_port}"
+    api_url = f"http://127.0.0.1:{api_port}/api/v1"
+    started = []
+
+    def start(command, log, **extra):
+        with open(folder / log, "wb") as sink:
+            started.append(subprocess.Popen(command, stdout=sink, stderr=subprocess.STDOUT, start_new_session=True, **extra))
+        return started[-1]
+
+    try:
+        command = [str(options.bench), "--port", str(api_port), "--data-dir", str(folder / "data"), "--dev-origin", ui_url,
+                   "--render", getattr(importlib.import_module(name), "RENDER", "off"), "--board-port-base", str(board_base), "--allow-unpinned-firmware",
+                   "--firmware", str(options.firmware)]
+        server = start(command, "server.log")
+        vite = start([options.bunx, "vite", "--port", str(ui_port), "--strictPort"], "vite.log", cwd=ROOT / "ui",
+                     env={**os.environ, "BENCH_SERVER_URL": f"http://127.0.0.1:{api_port}"})
+        wait_for(f"{api_url}/shop/catalogue", server)
+        wait_for(ui_url, vite)
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(executable_path=options.chromium,
+                                                 # GOLDEN_GL_ARGS replaces the software renderer, for measurements on a real graphics card.
+                                                 args=os.environ.get("GOLDEN_GL_ARGS", "--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader").split())
+            workshop = Workshop(browser.new_page(viewport={"width": 1280, "height": 800}), api_url, ui_url, folder)
+
+            def restart_server() -> None:
+                """Stops this scenario's own server and starts it again on the same data folder."""
+                nonlocal server
+                os.killpg(server.pid, signal.SIGTERM)
+                server.wait(timeout=60)
+                server = start(command, f"server-{len(started)}.log")
+                wait_for(f"{api_url}/shop/catalogue", server)
+
+            workshop.restart_server = restart_server
+            try:
+                importlib.import_module(name).run(workshop)
+            except Exception:
+                workshop.screenshot("failure")
+                console = workshop.page.locator("[data-testid=control-console]")
+                if console.count():
+                    emit("warning", board_console=console.first.inner_text()[-3000:])
+                emit("warning", items=[(i["item_id"], i["catalogue_id"], i["location"]) for i in workshop.items().values()])
+                raise
+            workshop.check(not workshop.errors, "no console or page errors", errors=workshop.errors)
+            browser.close()
+        emit("result", scenario=name, ok=True, folder=str(folder))
+        return True
+    except Exception as error:  # a failed scenario is a result, and the next one still runs
+        emit("error", scenario=name, message=str(error), trace=traceback.format_exc(), folder=str(folder))
+        return False
+    finally:
+        for process in started:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGTERM)
+                process.wait(timeout=30)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bench", type=Path, required=True, help="the smoothie-bench binary (bench-sim beside it)")
+    parser.add_argument("--firmware", type=Path, default=ROOT / "out/firmware/smoothie-bench-firmware")
+    parser.add_argument("--out", type=Path, required=True, help="scratch folder for data, logs and screenshots")
+    parser.add_argument("--chromium", default="/usr/bin/chromium-browser")
+    parser.add_argument("--bunx", default="bunx")
+    parser.add_argument("scenarios", nargs="*", help="module names; default: every golden*.py here")
+    options = parser.parse_args()
+    options.out = options.out.resolve()
+    names = options.scenarios or sorted(path.stem for path in Path(__file__).parent.glob("golden*.py"))
+    passed = [run_scenario(name, options) for name in names]
+    emit("summary", passed=sum(passed), failed=len(passed) - sum(passed))
+    return 0 if all(passed) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

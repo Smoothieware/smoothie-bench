@@ -1,0 +1,19 @@
+{
+  "events": 1832,
+  "fixture": "fw_heater",
+  "hash": "01e5856141f630dae39dca683b3f1d374e010ed0679056f1252e5fe92de3f505",
+  "keyframes_diverged": 0,
+  "keyframes_uncertain": 0,
+  "keyframes_verified": 12,
+  "kinds": {
+    "ActuatorDeclared": 3,
+    "DeclarationsReset": 1,
+    "FullState": 12,
+    "Hello": 1,
+    "PinDeclared": 19,
+    "PinLevel": 1140,
+    "Temperature": 655,
+    "ThermalChannelDeclared": 1
+  },
+  "warnings": 2
+}
