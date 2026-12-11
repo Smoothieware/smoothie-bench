@@ -1,0 +1,75 @@
+// Ours
+import { WORKSHOP_TUNING } from '../../workshop/tuning';
+import type { FocusLevel } from '../../workshop/tuning';
+import type { BenchFrame, Vec3 } from './workshop_layout';
+import { TABLE_HEADROOM_M, wall_top_y } from './workshop_layout';
+
+/** A camera pose: where the eye is and what it looks at. */
+export interface CameraPose { eye: Vec3; target: Vec3 }
+
+const DEG = Math.PI / 180;
+
+/** Distance at which `extent` metres fill `fraction` of a vertical field of view, for an aspect ratio. */
+export function fit_distance(extent_w: number, extent_h: number, fov_deg: number, aspect: number, fraction: number): number {
+    const half_v = Math.tan((fov_deg * DEG) / 2);
+    const needed_h = extent_h / (2 * half_v * fraction);
+    const needed_w = extent_w / (2 * half_v * aspect * fraction);
+    return Math.max(needed_h, needed_w);
+}
+
+/** The pose for one focus level on one bench (plan 21 section 21.3). A narrow window pulls back instead of cropping. */
+export function pose_for(level: FocusLevel, frame: BenchFrame, fov_deg: number, aspect: number, row: readonly BenchFrame[] = [frame]): CameraPose {
+    const centre_x = frame.left_x + frame.width / 2;
+    const top = wall_top_y(frame);
+    switch (level) {
+        case 'surface': {
+            const target = { x: centre_x, y: frame.height + (frame.leg_m > 0 ? TABLE_HEADROOM_M / 3 : 0), z: 0.05 };
+            const distance = fit_distance(frame.width * 1.05, frame.depth * 1.15, fov_deg, aspect, 0.75);
+            const pitch = WORKSHOP_TUNING.surface_pitch_deg * DEG;
+            return { eye: { x: centre_x, y: target.y + Math.sin(pitch) * distance, z: target.z + Math.cos(pitch) * distance }, target };
+        }
+        case 'wall': {
+            // Aim a little above the board's middle so the top row clears the toolbar.
+            const wall_h = frame.wall_rows * WORKSHOP_TUNING.wall_pitch_m;
+            const target = { x: centre_x, y: top - wall_h / 2 + wall_h * 0.07, z: -frame.depth / 2 };
+            const distance = fit_distance(frame.wall_columns * WORKSHOP_TUNING.wall_pitch_m, wall_h * 1.14, fov_deg, aspect, 0.85);
+            return { eye: { x: centre_x, y: target.y, z: target.z + distance }, target };
+        }
+        case 'drawers': {
+            const unit = WORKSHOP_TUNING.drawer_unit_height_m;
+            const target = { x: centre_x, y: frame.height - unit / 2, z: frame.depth / 2 };
+            const distance = fit_distance(frame.width, unit * 1.6, fov_deg, aspect, 0.85);
+            const pitch = 20 * DEG;
+            return { eye: { x: centre_x, y: target.y + Math.sin(pitch) * distance, z: target.z + Math.cos(pitch) * distance }, target };
+        }
+        case 'row': {
+            // Every bench of the room side by side.
+            const left = Math.min(...row.map(bench => bench.left_x));
+            const right = Math.max(...row.map(bench => bench.left_x + bench.width));
+            const height = Math.max(...row.map(wall_top_y));
+            const target = { x: (left + right) / 2, y: height * 0.55, z: 0 };
+            const distance = fit_distance((right - left) * 1.1, height, fov_deg, aspect, 0.9);
+            const pitch = WORKSHOP_TUNING.overview_pitch_deg * DEG;
+            return { eye: { x: target.x, y: target.y + Math.sin(pitch) * distance, z: target.z + Math.cos(pitch) * distance }, target };
+        }
+        case 'overview': {
+            const height = top - 0;
+            const target = { x: centre_x, y: height * 0.55, z: 0 };
+            const distance = fit_distance(frame.width * 1.15, height, fov_deg, aspect, 0.88);
+            const pitch = WORKSHOP_TUNING.overview_pitch_deg * DEG;
+            return { eye: { x: centre_x, y: Math.max(WORKSHOP_TUNING.overview_eye_m, target.y + Math.sin(pitch) * distance), z: target.z + Math.cos(pitch) * distance }, target };
+        }
+    }
+}
+
+/** Where one level returns to on Escape (plan 21 section 21.2). */
+export function level_above(level: FocusLevel): FocusLevel | null {
+    return level === 'overview' ? null : 'overview';
+}
+
+/** Linear interpolation between two poses with an ease-in-out curve; `t` in 0..1. */
+export function blend(from: CameraPose, to: CameraPose, t: number): CameraPose {
+    const k = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const mix = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k });
+    return { eye: mix(from.eye, to.eye), target: mix(from.target, to.target) };
+}

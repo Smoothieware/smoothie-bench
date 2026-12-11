@@ -1,0 +1,47 @@
+{
+  "name": "smoothie-bench-ui",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "type-check": "vue-tsc --noEmit",
+    "check": "vue-tsc --noEmit && eslint . && bun ../tools/ui_static_checks.ts",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/search": "6.7.3",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.2",
+    "@primeuix/themes": "1.2.5",
+    "@tabler/icons-vue": "3.52.0",
+    "dexie": "4.0.11",
+    "pinia": "2.3.1",
+    "primevue": "4.5.5",
+    "three": "0.170.0",
+    "vue": "3.5.46",
+    "vue-router": "4.6.5"
+  },
+  "devDependencies": {
+    "vite": "6.4.6",
+    "@vitejs/plugin-vue": "5.2.4",
+    "typescript": "5.9.3",
+    "vue-tsc": "2.2.12",
+    "@types/three": "0.170.0",
+    "vitest": "5.1.0",
+    "@vue/test-utils": "2.5.1",
+    "happy-dom": "21.0.4",
+    "fake-indexeddb": "6.0.0",
+    "eslint": "10.14.0",
+    "@eslint/js": "10.0.1",
+    "typescript-eslint": "8.72.2",
+    "eslint-plugin-vue": "10.12.1",
+    "vue-eslint-parser": "10.4.2",
+    "globals": "17.14.0"
+  }
+}
