@@ -1,0 +1,59 @@
+# Kinematics
+
+The kinematics of a machine turn motor positions into positions of the machine's parts. They are part of the [machine definition](machine-definitions.md) (`[kinematics]`), and must describe the same geometry as the `arm_solution` of the board's `config.ini`.
+
+## Supported machines
+
+| `type` | Machine | Board `arm_solution` |
+| --- | --- | --- |
+| `cartesian` | One motor per axis | `cartesian` |
+| `linear_matrix` | CoreXY, CoreXZ, H-bot and other linear couplings | `corexy`, `corexz` or `cartesian`, according to the matrix |
+| `delta` | Linear delta (three towers) | `linear_delta` |
+| `rotary_delta` | Rotary delta (three motor arms) | `rotary_delta` |
+| `scara` | Morgan dual-arm SCARA | `morgan` |
+| `polar` | Radius, turning table, Z | `cartesian` (the board does not know the machine is polar) |
+| `five_axis` | Trunnion, tilting head, or head and table | `cartesian` |
+| `custom` | A linear matrix with its own part tree | simulator only |
+
+CoreXZ limit: the pinned firmware cannot home a CoreXZ machine with endstops (the homing cycle ends in "Homing cycle failed"). The configuration check reports this as `CFG_W043`.
+
+## Parameters and conventions
+
+Lengths are in mm and angles in degrees. Actuators are numbered as the firmware numbers them (0 alpha, 1 beta, 2 gamma, then A, B, C or extruders).
+
+Extruders use actuator `3 + tool_id`. For example, tool 2 and the C axis both use actuator 5. The compatibility checker reports `CFG_E003` when two machine roles share an actuator on one board.
+
+**Linear matrix.** `actuators = matrix_actuator_from_joint x joints`, one row per motor in `inputs`, one column per solver output in `outputs`. The matrix must be square and invertible. CoreXY is alpha = X + Y, beta = X - Y.
+
+**Linear delta.** `arm_length` (rod length), `tower_radius` (horizontal distance between the two ends of a rod with the effector centred), optional `tower_radius_trim` and `tower_angle_trim_deg` per tower (towers sit at 210, 330 and 90 degrees), and `print_radius` (travel limit). `carriage_height_offset` (endstop mounting error) and `effector_offset` (tool off centre) exist only in the simulator: the firmware does not know them, so they appear as position errors, as on a real machine. Actuator positions are carriage heights.
+
+**Rotary delta.** `delta_e` and `delta_f` (effector and base triangle sides), `delta_re` (forearm), `delta_rf` (motor arm), `delta_z_offset`, `delta_ee_offs`, `tool_offset`, `mirror_xy`, `min_angle_deg`, `max_angle_deg`. Defaults are the firmware's. Actuator positions are arm angles.
+
+**Morgan SCARA.** `arm1_length`, `arm2_length`, `offset`, `scaling`, `undefined_limits`. The formulas are the firmware's, including its behaviour for unequal arms (the inverse is then not exact) and the clamping of the elbow near and beyond full reach, where the machine goes somewhere else than asked.
+
+**Polar.** `radius_actuator`, `angle_actuator`, `angle_direction_sign`, `angle_zero_offset_deg`; X = r cos(angle), Y = r sin(angle). The angle is followed continuously over full turns.
+
+**Five axis.** `arrangement` names the two rotary axes and where they are (`table_table`, `head_head`, `head_table`); `pivot_offset` is informative. The rotations themselves come from the part tree: pivot positions, joint axes and tool length. The board treats all axes as independent; there is no tool-centre-point compensation, so the G-code must already contain machine coordinates.
+
+## Motion segments
+
+The tool path handed to the material processes is cut into segments no longer than 0.5 mm that turn at most 1 degree. On every machine a segment also ends before any position passed would be more than 0.03 mm from the straight segment; on curved kinematics the path is subdivided along the true curve.
+
+## Templates and limits
+
+Bundled templates covering these types: `mill_3axis_300`, `router_1300`, `corexy_printer_250`, `laser_corexy_400`, `plotter_corexy_400`, `plotter_a3`, `delta_printer_r120`, `delta_spindle`, `mill_5axis_trunnion`, `mill_5axis_head`, `hybrid_mill_extruder`, `pick_place_scara`.
+
+- The bench firmware is built for six motors. A real board needs a firmware built with `rake axis=5` or `rake axis=6` for the five-axis and hybrid templates.
+- Deltas refuse to move before homing unless `must_be_homed = false` in `config.ini` (firmware behaviour).
+- Delta homing in the simulator rests a fraction of a millimetre high at fast homing speeds, because the firmware reads its endstops every 10 ms.
+- The generated configuration sets `delta_segments_per_second = 100` for rotary delta and SCARA; without it the firmware moves those machines in curves.
+
+## Checking a machine with a recording
+
+Save a template as `<data_dir>/machines/<id>.toml`, then replay a recording of the same machine:
+
+```
+smoothie-bench --data-dir <data_dir> --simulate <id> --replay <recording.sbrec.zst>
+```
+
+The Web UI shows the axis positions the model derives from the recorded motor steps; the firmware's own position is shown beside it. `fixtures/streams/kin_*.sbrec.zst` are recordings of the real firmware for the non-Cartesian types, each with a `provenance.md` giving the machine and the program.

@@ -1,0 +1,16 @@
+docs/
+/target/
+node_modules/
+ui/dist/
+/out/
+/third_party/
+*.sbrec
+*.rawrec
+.cargo
+# local agent settings, secrets, caches and logs
+.claude/
+.serena/
+.env
+.env.*
+__pycache__/
+*.log
