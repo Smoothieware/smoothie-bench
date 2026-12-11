@@ -1,0 +1,72 @@
+{
+ "items": [
+  {
+   "id": "delta_spindle",
+   "name": "delta_spindle",
+   "kinematics": "delta",
+   "board_ids": [
+    "board0"
+   ],
+   "family_tags": [
+    "milling"
+   ],
+   "axis_count": 3,
+   "revision": 1,
+   "updated_at": "2026-11-27T01:46:15Z",
+   "template_of": "delta_spindle",
+   "error": null
+  },
+  {
+   "id": "hybrid_mill_extruder",
+   "name": "hybrid_mill_extruder",
+   "kinematics": "five_axis",
+   "board_ids": [
+    "board0"
+   ],
+   "family_tags": [
+    "milling",
+    "probing",
+    "extrusion"
+   ],
+   "axis_count": 5,
+   "revision": 1,
+   "updated_at": "2026-11-27T01:46:15Z",
+   "template_of": "hybrid_mill_extruder",
+   "error": null
+  },
+  {
+   "id": "laser_source",
+   "name": "laser_source",
+   "kinematics": "linear_matrix",
+   "board_ids": [
+    "board0"
+   ],
+   "family_tags": [
+    "laser"
+   ],
+   "axis_count": 3,
+   "revision": 1,
+   "updated_at": "2026-11-27T01:46:16Z",
+   "template_of": "laser_corexy_400",
+   "error": null
+  },
+  {
+   "id": "mill_3axis_300",
+   "name": "mill_3axis_300",
+   "kinematics": "cartesian",
+   "board_ids": [
+    "board0"
+   ],
+   "family_tags": [
+    "milling",
+    "probing"
+   ],
+   "axis_count": 3,
+   "revision": 2,
+   "updated_at": "2026-11-27T01:46:17Z",
+   "template_of": "mill_3axis_300",
+   "error": null
+  }
+ ],
+ "next_cursor": null
+}

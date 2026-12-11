@@ -1,0 +1,42 @@
+{
+ "written": [
+  "config.ini"
+ ],
+ "definition_revision": null,
+ "is_restart_required": false,
+ "report": {
+  "machine_id": "mill_3axis_300",
+  "boards": [
+   {
+    "board_id": "board0",
+    "config_hash": "c684270d8d504ffb2d2c55377526d2ebdacdd71b4a11f556723671efe67ccca6",
+    "simulation_hash": null,
+    "restart_pending": false,
+    "start_blocked": false
+   }
+  ],
+  "findings": [
+   {
+    "finding_id": "CFG_I001:file:config.ini",
+    "code": "CFG_I001",
+    "severity": "info",
+    "board_id": "board0",
+    "title": "Checked from the files only",
+    "message": "The board has not reported Declare records (stopped or starting); the check uses the files only",
+    "subject": {
+     "kind": "file",
+     "id": "config.ini"
+    },
+    "config_location": null,
+    "suggestions": [],
+    "acknowledgeable": false,
+    "acknowledged": false
+   }
+  ],
+  "summary": {
+   "errors": 0,
+   "warnings": 0,
+   "infos": 1
+  }
+ }
+}

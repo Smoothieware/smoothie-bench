@@ -1,0 +1,177 @@
+{
+ "items": [
+  {
+   "template_id": "mill_3axis_300",
+   "name": "3-axis mill 300 x 300",
+   "description": "Gantry mill with a 24000 rpm spindle.",
+   "kinematics": "cartesian",
+   "axes": [
+    "x",
+    "y",
+    "z"
+   ],
+   "processes": [
+    "milling",
+    "probing"
+   ],
+   "tags": [],
+   "is_user": false
+  },
+  {
+   "template_id": "corexy_printer_250",
+   "name": "CoreXY printer 250",
+   "description": "CoreXY FDM printer with a heated bed, one 0.4 mm extruder and a part fan.",
+   "kinematics": "linear_matrix",
+   "axes": [
+    "x",
+    "y",
+    "z"
+   ],
+   "processes": [
+    "extrusion"
+   ],
+   "tags": [],
+   "is_user": false
+  },
+  {
+   "template_id": "delta_printer_r120",
+   "name": "Delta printer R120",
+   "description": "Linear delta FDM printer with a heated bed, one 0.4 mm extruder and a part fan.",
+   "kinematics": "delta",
+   "axes": [
+    "x",
+    "y",
+    "z"
+   ],
+   "processes": [
+    "extrusion"
+   ],
+   "tags": [],
+   "is_user": false
+  },
+  {
+   "template_id": "router_1300",
+   "name": "Router 1300 x 900",
+   "description": "Large gantry router with a vacuum table and a 24000 rpm spindle.",
+   "kinematics": "cartesian",
+   "axes": [
+    "x",
+    "y",
+    "z"
+   ],
+   "processes": [
+    "milling",
+    "probing"
+   ],
+   "tags": [],
+   "is_user": false
+  },
+  {
+   "template_id": "delta_spindle",
+   "name": "Delta with spindle",
+   "description": "Linear delta carrying a light 12000 rpm spindle (the unusual combination case).",
+   "kinematics": "delta",
+   "axes": [
+    "x",
+    "y",
+    "z"
+   ],
+   "processes": [
+    "milling"
+   ],
+   "tags": [],
+   "is_user": false
+  },
+  {
+   "template_id": "laser_corexy_400",
+   "name": "CoreXY laser 400",
+   "description": "CoreXY laser engraver, 400 x 400 mm, 10 W diode head.",
+   "kinematics": "linear_matrix",
+   "axes": [
+    "x",
+    "y",
+    "z"
+   ],
+   "processes": [
+    "laser"
+   ],
+   "tags": [],
+   "is_user": false
+  },
+  {
+   "template_id": "mill_5axis_trunnion",
+   "name": "5-axis trunnion mill",
+   "description": "Mill with an A tilt and C rotary table.",
+   "kinematics": "five_axis",
+   "axes": [
+    "x",
+    "y",
+    "z",
+    "a",
+    "c"
+   ],
+   "processes": [
+    "milling",
+    "probing"
+   ],
+   "tags": [],
+   "is_user": false
+  },
+  {
+   "template_id": "mill_5axis_head",
+   "name": "5-axis head mill",
+   "description": "Mill with a B and A tilting head.",
+   "kinematics": "five_axis",
+   "axes": [
+    "x",
+    "y",
+    "z",
+    "a",
+    "b"
+   ],
+   "processes": [
+    "milling",
+    "probing"
+   ],
+   "tags": [],
+   "is_user": false
+  },
+  {
+   "template_id": "hybrid_mill_extruder",
+   "name": "5-axis mill with extruder",
+   "description": "5-axis trunnion mill with an added FDM extruder.",
+   "kinematics": "five_axis",
+   "axes": [
+    "x",
+    "y",
+    "z",
+    "a",
+    "c"
+   ],
+   "processes": [
+    "milling",
+    "probing",
+    "extrusion"
+   ],
+   "tags": [],
+   "is_user": false
+  },
+  {
+   "template_id": "pick_place_scara",
+   "name": "SCARA pick and place",
+   "description": "Morgan SCARA with a vacuum nozzle, tray feeder and camera.",
+   "kinematics": "scara",
+   "axes": [
+    "x",
+    "y",
+    "z"
+   ],
+   "processes": [
+    "pick_and_place"
+   ],
+   "tags": [],
+   "is_user": false
+  }
+ ],
+ "next_cursor": null
+}

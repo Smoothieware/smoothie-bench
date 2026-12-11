@@ -1,0 +1,308 @@
+{
+ "root": "frame",
+ "links": [
+  {
+   "link_id": "frame",
+   "parent_joint": null,
+   "origin": {
+    "translation": [
+     0,
+     0,
+     0
+    ],
+    "rotation_euler_deg": [
+     0,
+     0,
+     0
+    ]
+   },
+   "visual": [
+    {
+     "shape": {
+      "box": {
+       "size": [
+        380,
+        380,
+        40
+       ]
+      }
+     },
+     "offset": {
+      "translation": [
+       150,
+       150,
+       -120
+      ],
+      "rotation_euler_deg": [
+       0,
+       0,
+       0
+      ]
+     },
+     "color": [
+      0.25,
+      0.27,
+      0.3,
+      1
+     ],
+     "material_name": null
+    }
+   ],
+   "collision": [],
+   "attachments": []
+  },
+  {
+   "link_id": "y_carriage",
+   "parent_joint": "joint_y",
+   "origin": {
+    "translation": [
+     0,
+     0,
+     0
+    ],
+    "rotation_euler_deg": [
+     0,
+     0,
+     0
+    ]
+   },
+   "visual": [
+    {
+     "shape": {
+      "box": {
+       "size": [
+        300,
+        300,
+        20
+       ]
+      }
+     },
+     "offset": {
+      "translation": [
+       150,
+       150,
+       -110
+      ],
+      "rotation_euler_deg": [
+       0,
+       0,
+       0
+      ]
+     },
+     "color": [
+      0.55,
+      0.57,
+      0.6,
+      1
+     ],
+     "material_name": null
+    }
+   ],
+   "collision": [],
+   "attachments": [
+    {
+     "workpiece_mount": {
+      "mount_id": "table_mount",
+      "offset": {
+       "translation": [
+        0,
+        0,
+        -100
+       ],
+       "rotation_euler_deg": [
+        0,
+        0,
+        0
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "link_id": "x_gantry",
+   "parent_joint": "joint_x",
+   "origin": {
+    "translation": [
+     0,
+     0,
+     0
+    ],
+    "rotation_euler_deg": [
+     0,
+     0,
+     0
+    ]
+   },
+   "visual": [
+    {
+     "shape": {
+      "box": {
+       "size": [
+        60,
+        40,
+        120
+       ]
+      }
+     },
+     "offset": {
+      "translation": [
+       0,
+       0,
+       40
+      ],
+      "rotation_euler_deg": [
+       0,
+       0,
+       0
+      ]
+     },
+     "color": [
+      0.5,
+      0.5,
+      0.5,
+      1
+     ],
+     "material_name": null
+    }
+   ],
+   "collision": [],
+   "attachments": []
+  },
+  {
+   "link_id": "z_slide",
+   "parent_joint": "joint_z",
+   "origin": {
+    "translation": [
+     0,
+     0,
+     0
+    ],
+    "rotation_euler_deg": [
+     0,
+     0,
+     0
+    ]
+   },
+   "visual": [
+    {
+     "shape": {
+      "cylinder": {
+       "radius": 32,
+       "height": 120
+      }
+     },
+     "offset": {
+      "translation": [
+       0,
+       0,
+       30
+      ],
+      "rotation_euler_deg": [
+       0,
+       0,
+       0
+      ]
+     },
+     "color": [
+      0.85,
+      0.85,
+      0.88,
+      1
+     ],
+     "material_name": null
+    }
+   ],
+   "collision": [],
+   "attachments": [
+    {
+     "tool_mount": {
+      "mount_id": "spindle",
+      "offset": {
+       "translation": [
+        0,
+        0,
+        -40
+       ],
+       "rotation_euler_deg": [
+        0,
+        0,
+        0
+       ]
+      },
+      "tool_axis": [
+       0,
+       0,
+       -1
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "joints": [
+  {
+   "joint_id": "joint_y",
+   "parent_link": "frame",
+   "kind": "prismatic",
+   "axis_in_parent": [
+    0,
+    1,
+    0
+   ],
+   "value_source": {
+    "axis": {
+     "axis": "y"
+    }
+   },
+   "limits": [
+    0,
+    300
+   ],
+   "scale": 1,
+   "offset": 0
+  },
+  {
+   "joint_id": "joint_x",
+   "parent_link": "frame",
+   "kind": "prismatic",
+   "axis_in_parent": [
+    1,
+    0,
+    0
+   ],
+   "value_source": {
+    "axis": {
+     "axis": "x"
+    }
+   },
+   "limits": [
+    0,
+    300
+   ],
+   "scale": 1,
+   "offset": 0
+  },
+  {
+   "joint_id": "joint_z",
+   "parent_link": "x_gantry",
+   "kind": "prismatic",
+   "axis_in_parent": [
+    0,
+    0,
+    1
+   ],
+   "value_source": {
+    "axis": {
+     "axis": "z"
+    }
+   },
+   "limits": [
+    -100,
+    0
+   ],
+   "scale": 1,
+   "offset": 0
+  }
+ ]
+}

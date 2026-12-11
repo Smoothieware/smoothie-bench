@@ -1,0 +1,42 @@
+{
+ "config_proposal": {
+  "file": "config.ini",
+  "edits": [
+   {
+    "op": "set_key",
+    "section": "laser",
+    "key": "enable",
+    "value": "true"
+   },
+   {
+    "op": "set_key",
+    "section": "laser",
+    "key": "maximum_power",
+    "value": "1"
+   },
+   {
+    "op": "set_key",
+    "section": "laser",
+    "key": "maximum_s_value",
+    "value": "1"
+   },
+   {
+    "op": "set_key",
+    "section": "laser",
+    "key": "minimum_power",
+    "value": "0"
+   },
+   {
+    "op": "set_key",
+    "section": "laser",
+    "key": "pwm_pin",
+    "value": "PWM2_1"
+   }
+  ],
+  "text": "[general]\ngrbl_mode = true\nconfig-override = false\n\n[motion control]\narm_solution = cartesian\n\n[actuator]\nalpha.steps_per_mm = 400\nalpha.max_rate = 6000\nalpha.acceleration = 1000\nalpha.driver = external\nalpha.step_pin = PD3\nalpha.dir_pin = PD4\nbeta.steps_per_mm = 400\nbeta.max_rate = 6000\nbeta.acceleration = 1000\nbeta.driver = external\nbeta.step_pin = PK2\nbeta.dir_pin = PG2\ngamma.steps_per_mm = 400\ngamma.max_rate = 1800\ngamma.acceleration = 500\ngamma.driver = external\ngamma.step_pin = PG3\ngamma.dir_pin = PG4\n\n[endstops]\nminx.enable = true\nminx.pin = PD0\nminx.axis = X\nminx.homing_direction = home_to_min\nminx.homing_position = 0\nminx.max_travel = 300\nminy.enable = true\nminy.pin = PI1\nminy.axis = Y\nminy.homing_direction = home_to_min\nminy.homing_position = 0\nminy.max_travel = 300\nmaxz.enable = true\nmaxz.pin = PH15\nmaxz.axis = Z\nmaxz.homing_direction = home_to_max\nmaxz.homing_position = 0\nmaxz.max_travel = 100\n\n[zprobe]\nenable = true\nprobe_pin = PB10\n\n[switch]\nspindle.enable = true\nspindle.input_on_command = M3\nspindle.input_off_command = M5\nspindle.output_pin = PI4!\nspindle.output_type = digital\nspindle_pwm.enable = true\nspindle_pwm.input_on_command = M3\nspindle_pwm.input_off_command = M5\nspindle_pwm.output_pin = PWM1_2\nspindle_pwm.output_type = hwpwm\n\n[pwm1]\nfrequency = 10000\n\n[network]\nenable = true\nwebserver_enable = true\nip_address = auto\n\n[laser]\nenable = true\nmaximum_power = 1\nmaximum_s_value = 1\nminimum_power = 0\npwm_pin = PWM2_1\n",
+  "unified_diff": "--- config.ini\n+++ config.ini\n@@ -68,3 +68,10 @@\n enable = true\n webserver_enable = true\n ip_address = auto\n+\n+[laser]\n+enable = true\n+maximum_power = 1\n+maximum_s_value = 1\n+minimum_power = 0\n+pwm_pin = PWM2_1\n",
+  "base_etag": "sha256:b568de505ebf27aac62a26b5ed793a6cd0ecf9b995efad5443f96948d186fe69"
+ },
+ "definition_patch": null,
+ "definition": null
+}

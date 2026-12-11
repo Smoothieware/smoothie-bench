@@ -1,0 +1,93 @@
+{
+ "machine_id": "mill_3axis_300",
+ "boards": [
+  {
+   "board_id": "board0",
+   "config_hash": "b568de505ebf27aac62a26b5ed793a6cd0ecf9b995efad5443f96948d186fe69",
+   "simulation_hash": null,
+   "restart_pending": false,
+   "start_blocked": false
+  }
+ ],
+ "findings": [
+  {
+   "finding_id": "CFG_E001:peripheral:laser",
+   "code": "CFG_E001",
+   "severity": "error",
+   "board_id": "board0",
+   "title": "Peripheral not configured",
+   "message": "The definition's laser: [laser] is not enabled with a pwm_pin",
+   "subject": {
+    "kind": "peripheral",
+    "id": "laser"
+   },
+   "config_location": null,
+   "suggestions": [
+    {
+     "type": "edit_config",
+     "description": "Add the [laser] lines",
+     "base_hash": "b568de505ebf27aac62a26b5ed793a6cd0ecf9b995efad5443f96948d186fe69",
+     "edits": [
+      {
+       "op": "set_key",
+       "section": "laser",
+       "key": "enable",
+       "value": "true"
+      },
+      {
+       "op": "set_key",
+       "section": "laser",
+       "key": "maximum_power",
+       "value": "1"
+      },
+      {
+       "op": "set_key",
+       "section": "laser",
+       "key": "maximum_s_value",
+       "value": "1"
+      },
+      {
+       "op": "set_key",
+       "section": "laser",
+       "key": "minimum_power",
+       "value": "0"
+      },
+      {
+       "op": "set_key",
+       "section": "laser",
+       "key": "pwm_pin",
+       "value": "PWM2_1"
+      }
+     ]
+    },
+    {
+     "type": "remove_peripheral",
+     "id": "laser"
+    }
+   ],
+   "acknowledgeable": false,
+   "acknowledged": false
+  },
+  {
+   "finding_id": "CFG_I001:file:config.ini",
+   "code": "CFG_I001",
+   "severity": "info",
+   "board_id": "board0",
+   "title": "Checked from the files only",
+   "message": "The board has not reported Declare records (stopped or starting); the check uses the files only",
+   "subject": {
+    "kind": "file",
+    "id": "config.ini"
+   },
+   "config_location": null,
+   "suggestions": [],
+   "acknowledgeable": false,
+   "acknowledged": false
+  }
+ ],
+ "summary": {
+  "errors": 1,
+  "warnings": 0,
+  "infos": 1
+ }
+}

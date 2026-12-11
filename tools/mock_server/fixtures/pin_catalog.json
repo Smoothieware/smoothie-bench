@@ -1,0 +1,875 @@
+{
+ "board_id": "board0",
+ "pins": [
+  {
+   "name": "ADC1_0",
+   "gpio": "PA0",
+   "function": "T4 board",
+   "capability": "adc",
+   "uses": []
+  },
+  {
+   "name": "ADC1_1",
+   "gpio": "PF11",
+   "function": "T1",
+   "capability": "adc",
+   "uses": []
+  },
+  {
+   "name": "ADC1_2",
+   "gpio": "PF12",
+   "function": "T2",
+   "capability": "adc",
+   "uses": []
+  },
+  {
+   "name": "ADC1_3",
+   "gpio": "PB0",
+   "function": "T3",
+   "capability": "adc",
+   "uses": []
+  },
+  {
+   "name": "ADC1_4",
+   "gpio": "PC2",
+   "function": "G",
+   "capability": "adc",
+   "uses": []
+  },
+  {
+   "name": "ADC1_5",
+   "gpio": "PC3",
+   "function": "G",
+   "capability": "adc",
+   "uses": []
+  },
+  {
+   "name": "ADC1_6",
+   "gpio": "PA3",
+   "function": "G",
+   "capability": "adc",
+   "uses": []
+  },
+  {
+   "name": "PWM1_1",
+   "gpio": "PE9",
+   "function": "",
+   "capability": "pwm",
+   "uses": []
+  },
+  {
+   "name": "PWM1_2",
+   "gpio": "PE11",
+   "function": "",
+   "capability": "pwm",
+   "uses": [
+    {
+     "section": "switch spindle_pwm",
+     "key": "output_pin"
+    }
+   ]
+  },
+  {
+   "name": "PWM1_3",
+   "gpio": "PE13",
+   "function": "",
+   "capability": "pwm",
+   "uses": []
+  },
+  {
+   "name": "PWM1_4",
+   "gpio": "PE14",
+   "function": "",
+   "capability": "pwm",
+   "uses": []
+  },
+  {
+   "name": "PWM2_1",
+   "gpio": "PI5",
+   "function": "",
+   "capability": "pwm",
+   "uses": []
+  },
+  {
+   "name": "PWM2_2",
+   "gpio": "PI6",
+   "function": "",
+   "capability": "pwm",
+   "uses": []
+  },
+  {
+   "name": "PWM2_3",
+   "gpio": "PI7",
+   "function": "",
+   "capability": "pwm",
+   "uses": []
+  },
+  {
+   "name": "PWM2_4",
+   "gpio": "PI2",
+   "function": "",
+   "capability": "pwm",
+   "uses": []
+  },
+  {
+   "name": "PF13",
+   "gpio": null,
+   "function": "MSC LED",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PJ14",
+   "gpio": null,
+   "function": "BOOT0_DETECT/MSC",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PH9",
+   "gpio": null,
+   "function": "LED1",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PH10",
+   "gpio": null,
+   "function": "LED2",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PH11",
+   "gpio": null,
+   "function": "LED3",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PH12",
+   "gpio": null,
+   "function": "LED4",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PD6",
+   "gpio": null,
+   "function": "UART2_RX",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PD5",
+   "gpio": null,
+   "function": "UART2_TX",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PF14",
+   "gpio": null,
+   "function": "FET NOT Enable",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PD7",
+   "gpio": null,
+   "function": "FET PowerShutoff",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PH13",
+   "gpio": null,
+   "function": "Motor NOT Enable",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PI4",
+   "gpio": null,
+   "function": "SSR1",
+   "capability": "gpio",
+   "uses": [
+    {
+     "section": "switch spindle",
+     "key": "output_pin"
+    }
+   ]
+  },
+  {
+   "name": "PB7",
+   "gpio": null,
+   "function": "SSR2",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PE0",
+   "gpio": null,
+   "function": "Hotend1",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PB8",
+   "gpio": null,
+   "function": "Hotend2",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PE3",
+   "gpio": null,
+   "function": "Bed",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PE1",
+   "gpio": null,
+   "function": "Fan 1",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PI11",
+   "gpio": null,
+   "function": "Fan 2",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PD0",
+   "gpio": null,
+   "function": "Endstop Xmin",
+   "capability": "gpio",
+   "uses": [
+    {
+     "section": "endstops minx",
+     "key": "pin"
+    }
+   ]
+  },
+  {
+   "name": "PI3",
+   "gpio": null,
+   "function": "Endstop Xmax",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PI1",
+   "gpio": null,
+   "function": "Endstop Ymin",
+   "capability": "gpio",
+   "uses": [
+    {
+     "section": "endstops miny",
+     "key": "pin"
+    }
+   ]
+  },
+  {
+   "name": "PA9",
+   "gpio": null,
+   "function": "Endstop Ymax",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PI0",
+   "gpio": null,
+   "function": "Endstop Zmin",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PH15",
+   "gpio": null,
+   "function": "Endstop Zmax",
+   "capability": "gpio",
+   "uses": [
+    {
+     "section": "endstops maxz",
+     "key": "pin"
+    }
+   ]
+  },
+  {
+   "name": "PB10",
+   "gpio": null,
+   "function": "Probe",
+   "capability": "gpio",
+   "uses": [
+    {
+     "section": "zprobe",
+     "key": "probe_pin"
+    }
+   ]
+  },
+  {
+   "name": "PE10",
+   "gpio": null,
+   "function": "board id #3",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PF3",
+   "gpio": null,
+   "function": "board id #2",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PF5",
+   "gpio": null,
+   "function": "board id #1",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PF7",
+   "gpio": null,
+   "function": "board id #0",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PD3",
+   "gpio": null,
+   "function": "X step",
+   "capability": "gpio",
+   "uses": [
+    {
+     "section": "actuator alpha",
+     "key": "step_pin"
+    }
+   ]
+  },
+  {
+   "name": "PD4",
+   "gpio": null,
+   "function": "X dir",
+   "capability": "gpio",
+   "uses": [
+    {
+     "section": "actuator alpha",
+     "key": "dir_pin"
+    }
+   ]
+  },
+  {
+   "name": "PK2",
+   "gpio": null,
+   "function": "Y step",
+   "capability": "gpio",
+   "uses": [
+    {
+     "section": "actuator beta",
+     "key": "step_pin"
+    }
+   ]
+  },
+  {
+   "name": "PG2",
+   "gpio": null,
+   "function": "Y dir",
+   "capability": "gpio",
+   "uses": [
+    {
+     "section": "actuator beta",
+     "key": "dir_pin"
+    }
+   ]
+  },
+  {
+   "name": "PG3",
+   "gpio": null,
+   "function": "Z step",
+   "capability": "gpio",
+   "uses": [
+    {
+     "section": "actuator gamma",
+     "key": "step_pin"
+    }
+   ]
+  },
+  {
+   "name": "PG4",
+   "gpio": null,
+   "function": "Z dir",
+   "capability": "gpio",
+   "uses": [
+    {
+     "section": "actuator gamma",
+     "key": "dir_pin"
+    }
+   ]
+  },
+  {
+   "name": "PC6",
+   "gpio": null,
+   "function": "E step",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PG5",
+   "gpio": null,
+   "function": "E dir",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PJ6",
+   "gpio": null,
+   "function": "GA 3",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PJ9",
+   "gpio": null,
+   "function": "GA 4",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PJ10",
+   "gpio": null,
+   "function": "GA 5 QE CHa",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PJ11",
+   "gpio": null,
+   "function": "GA 6",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PE5",
+   "gpio": null,
+   "function": "GA 7 mot spi MISO",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PE6",
+   "gpio": null,
+   "function": "GA 8 mot spi MOSI",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PE12",
+   "gpio": null,
+   "function": "GA 9 mot spi CLK",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PD9",
+   "gpio": null,
+   "function": "GB 3",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PB9",
+   "gpio": null,
+   "function": "GB 4 UART1 TX",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PH14",
+   "gpio": null,
+   "function": "GB 5 UART1 RX",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PK0",
+   "gpio": null,
+   "function": "GB 6",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PK1",
+   "gpio": null,
+   "function": "GB 7",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PH8",
+   "gpio": null,
+   "function": "GB 8 I2C3_SDA",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PA8",
+   "gpio": null,
+   "function": "GB 9 I2C3_SCL",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PD14",
+   "gpio": null,
+   "function": "GC 3",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PD12",
+   "gpio": null,
+   "function": "GC 4",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PD10",
+   "gpio": null,
+   "function": "GC 5",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PI5",
+   "gpio": null,
+   "function": "GC 6 PWM2_1",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PI6",
+   "gpio": null,
+   "function": "GC 7 PWM2_2",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PI7",
+   "gpio": null,
+   "function": "GC 8 PWM2_3",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PI2",
+   "gpio": null,
+   "function": "GC 9 PWM2_4",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PE7",
+   "gpio": null,
+   "function": "GD 3",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PD8",
+   "gpio": null,
+   "function": "GD 4 UART0 TX",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PB11",
+   "gpio": null,
+   "function": "GD 5 UART0 RX",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PE9",
+   "gpio": null,
+   "function": "GD 6 PWM1_1",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PE11",
+   "gpio": null,
+   "function": "GD 7 PWM1_2",
+   "capability": "gpio",
+   "uses": [
+    {
+     "section": "switch spindle_pwm",
+     "key": "output_pin"
+    }
+   ]
+  },
+  {
+   "name": "PE13",
+   "gpio": null,
+   "function": "GD 8 PWM1_3",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PE14",
+   "gpio": null,
+   "function": "GD 9 PWM1_4",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PE8",
+   "gpio": null,
+   "function": "GE 3",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PJ7",
+   "gpio": null,
+   "function": "GE 4",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PJ8",
+   "gpio": null,
+   "function": "GE 5 QE CHb",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PD15",
+   "gpio": null,
+   "function": "GE 6",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PB5",
+   "gpio": null,
+   "function": "GE 7 SPI1_MOSI",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PA6",
+   "gpio": null,
+   "function": "GE 8 SPI1_MISO",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PA5",
+   "gpio": null,
+   "function": "GE 9 SPI1_SCK",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PB1",
+   "gpio": null,
+   "function": "GF 3",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PJ4",
+   "gpio": null,
+   "function": "GF 4",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PA4",
+   "gpio": null,
+   "function": "GF 5",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PG0",
+   "gpio": null,
+   "function": "GF 6",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PJ3",
+   "gpio": null,
+   "function": "GF 7",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PG1",
+   "gpio": null,
+   "function": "GF 8",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PJ2",
+   "gpio": null,
+   "function": "GF 9",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PH2",
+   "gpio": null,
+   "function": "GG 3",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PH4",
+   "gpio": null,
+   "function": "GG 4",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PC0",
+   "gpio": null,
+   "function": "GG 5",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PF15",
+   "gpio": null,
+   "function": "GG 6",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PH3",
+   "gpio": null,
+   "function": "GG 7",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PF0",
+   "gpio": null,
+   "function": "GG 8 I2C2_SDA",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PF1",
+   "gpio": null,
+   "function": "GG 9 I2C2_SCL",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PC3",
+   "gpio": null,
+   "function": "GH 3 ADC1_5",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PA3",
+   "gpio": null,
+   "function": "GH 4 ADC1_6",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PC2",
+   "gpio": null,
+   "function": "GH 5 ADC1_4",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PF2",
+   "gpio": null,
+   "function": "GH 6",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PI10",
+   "gpio": null,
+   "function": "GH 7",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PH7",
+   "gpio": null,
+   "function": "GH 8",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PB12",
+   "gpio": null,
+   "function": "GH 9",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PF10",
+   "gpio": null,
+   "function": "GI 3 ADC3_1",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PF6",
+   "gpio": null,
+   "function": "GI 4 ADC3_3",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PF4",
+   "gpio": null,
+   "function": "GI 5 ADC3_4",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PI8",
+   "gpio": null,
+   "function": "GI 6",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PE4",
+   "gpio": null,
+   "function": "GI 7",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PI9",
+   "gpio": null,
+   "function": "GI 8",
+   "capability": "gpio",
+   "uses": []
+  },
+  {
+   "name": "PC13",
+   "gpio": null,
+   "function": "GI 9",
+   "capability": "gpio",
+   "uses": []
+  }
+ ]
+}

@@ -1,0 +1,622 @@
+{
+ "schema_version": 1,
+ "machine_id": "delta_spindle",
+ "name": "delta_spindle",
+ "description": "Linear delta carrying a light 12000 rpm spindle (the unusual combination case).",
+ "kinematics": {
+  "type": "delta",
+  "arm_length": 250,
+  "tower_radius": 120,
+  "tower_radius_trim": [
+   0,
+   0,
+   0
+  ],
+  "tower_angle_trim_deg": [
+   0,
+   0,
+   0
+  ],
+  "carriage_height_offset": [
+   0,
+   0,
+   0
+  ],
+  "print_radius": 90,
+  "effector_offset": [
+   0,
+   0
+  ]
+ },
+ "axes": [
+  {
+   "axis_id": "x",
+   "kind": "linear",
+   "min": -100,
+   "max": 100,
+   "home_position": 0,
+   "home_direction": "max",
+   "max_speed": 200,
+   "max_acceleration": 2000,
+   "rotary_wraps": false
+  },
+  {
+   "axis_id": "y",
+   "kind": "linear",
+   "min": -100,
+   "max": 100,
+   "home_position": 0,
+   "home_direction": "max",
+   "max_speed": 200,
+   "max_acceleration": 2000,
+   "rotary_wraps": false
+  },
+  {
+   "axis_id": "z",
+   "kind": "linear",
+   "min": 0,
+   "max": 300,
+   "home_position": 300,
+   "home_direction": "max",
+   "max_speed": 200,
+   "max_acceleration": 2000,
+   "rotary_wraps": false
+  }
+ ],
+ "actuators": [
+  {
+   "board": null,
+   "actuator": 0,
+   "role": {
+    "coupled": {
+     "solver_input": 0
+    }
+   },
+   "steps_per_unit": 160,
+   "direction_sign": 1,
+   "unit": "millimetre",
+   "gear_ratio": 1
+  },
+  {
+   "board": null,
+   "actuator": 1,
+   "role": {
+    "coupled": {
+     "solver_input": 1
+    }
+   },
+   "steps_per_unit": 160,
+   "direction_sign": 1,
+   "unit": "millimetre",
+   "gear_ratio": 1
+  },
+  {
+   "board": null,
+   "actuator": 2,
+   "role": {
+    "coupled": {
+     "solver_input": 2
+    }
+   },
+   "steps_per_unit": 160,
+   "direction_sign": 1,
+   "unit": "millimetre",
+   "gear_ratio": 1
+  }
+ ],
+ "tree": {
+  "root": "frame",
+  "links": [
+   {
+    "link_id": "frame",
+    "parent_joint": null,
+    "origin": {
+     "translation": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "visual": [
+     {
+      "shape": {
+       "box": {
+        "size": [
+         320,
+         320,
+         20
+        ]
+       }
+      },
+      "offset": {
+       "translation": [
+        0,
+        0,
+        -16
+       ],
+       "rotation_euler_deg": [
+        0,
+        0,
+        0
+       ]
+      },
+      "color": [
+       0.2,
+       0.2,
+       0.22,
+       1
+      ],
+      "material_name": null
+     }
+    ],
+    "collision": [],
+    "attachments": []
+   },
+   {
+    "link_id": "bed",
+    "parent_joint": "joint_bed",
+    "origin": {
+     "translation": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "visual": [
+     {
+      "shape": {
+       "box": {
+        "size": [
+         180,
+         180,
+         6
+        ]
+       }
+      },
+      "offset": {
+       "translation": [
+        0,
+        0,
+        -3
+       ],
+       "rotation_euler_deg": [
+        0,
+        0,
+        0
+       ]
+      },
+      "color": [
+       0.1,
+       0.1,
+       0.1,
+       1
+      ],
+      "material_name": null
+     }
+    ],
+    "collision": [],
+    "attachments": [
+     {
+      "workpiece_mount": {
+       "mount_id": "table_mount",
+       "offset": {
+        "translation": [
+         0,
+         0,
+         0
+        ],
+        "rotation_euler_deg": [
+         0,
+         0,
+         0
+        ]
+       }
+      }
+     }
+    ]
+   },
+   {
+    "link_id": "x_motion",
+    "parent_joint": "joint_x",
+    "origin": {
+     "translation": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "visual": [],
+    "collision": [],
+    "attachments": []
+   },
+   {
+    "link_id": "y_motion",
+    "parent_joint": "joint_y",
+    "origin": {
+     "translation": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "visual": [],
+    "collision": [],
+    "attachments": []
+   },
+   {
+    "link_id": "effector",
+    "parent_joint": "joint_z",
+    "origin": {
+     "translation": [
+      0,
+      0,
+      0
+     ],
+     "rotation_euler_deg": [
+      0,
+      0,
+      0
+     ]
+    },
+    "visual": [
+     {
+      "shape": {
+       "box": {
+        "size": [
+         60,
+         60,
+         12
+        ]
+       }
+      },
+      "offset": {
+       "translation": [
+        0,
+        0,
+        36
+       ],
+       "rotation_euler_deg": [
+        0,
+        0,
+        0
+       ]
+      },
+      "color": [
+       0.8,
+       0.3,
+       0.1,
+       1
+      ],
+      "material_name": null
+     }
+    ],
+    "collision": [],
+    "attachments": [
+     {
+      "tool_mount": {
+       "mount_id": "spindle",
+       "offset": {
+        "translation": [
+         0,
+         0,
+         0
+        ],
+        "rotation_euler_deg": [
+         0,
+         0,
+         0
+        ]
+       },
+       "tool_axis": [
+        0,
+        0,
+        -1
+       ]
+      }
+     }
+    ]
+   }
+  ],
+  "joints": [
+   {
+    "joint_id": "joint_bed",
+    "parent_link": "frame",
+    "kind": "fixed",
+    "axis_in_parent": [
+     0,
+     0,
+     1
+    ],
+    "value_source": {
+     "constant": {
+      "value": 0
+     }
+    },
+    "limits": null,
+    "scale": 1,
+    "offset": 0
+   },
+   {
+    "joint_id": "joint_x",
+    "parent_link": "frame",
+    "kind": "prismatic",
+    "axis_in_parent": [
+     1,
+     0,
+     0
+    ],
+    "value_source": {
+     "solver_output": {
+      "joint": "x"
+     }
+    },
+    "limits": [
+     -100,
+     100
+    ],
+    "scale": 1,
+    "offset": 0
+   },
+   {
+    "joint_id": "joint_y",
+    "parent_link": "x_motion",
+    "kind": "prismatic",
+    "axis_in_parent": [
+     0,
+     1,
+     0
+    ],
+    "value_source": {
+     "solver_output": {
+      "joint": "y"
+     }
+    },
+    "limits": [
+     -100,
+     100
+    ],
+    "scale": 1,
+    "offset": 0
+   },
+   {
+    "joint_id": "joint_z",
+    "parent_link": "y_motion",
+    "kind": "prismatic",
+    "axis_in_parent": [
+     0,
+     0,
+     1
+    ],
+    "value_source": {
+     "solver_output": {
+      "joint": "z"
+     }
+    },
+    "limits": [
+     0,
+     300
+    ],
+    "scale": 1,
+    "offset": 0
+   }
+  ]
+ },
+ "tools": [
+  {
+   "mount_id": "spindle",
+   "attached_to": "effector",
+   "accepts": [
+    "endmill",
+    "ball_endmill",
+    "v_bit",
+    "engraver"
+   ],
+   "default_tool": "endmill_6mm_2f",
+   "tool_axis": [
+    0,
+    0,
+    -1
+   ],
+   "selected_when": null
+  }
+ ],
+ "peripherals": [
+  {
+   "type": "spindle",
+   "peripheral_id": "spindle",
+   "name": "Spindle",
+   "attached_to": "effector",
+   "enable_pin": "PI4!",
+   "direction_pin": null,
+   "speed_source": {
+    "pwm": {
+     "pin": "PWM1_2",
+     "rpm_at_full_duty": 12000,
+     "min_duty": 0.05,
+     "curve": "linear"
+    }
+   },
+   "max_rpm": 12000,
+   "min_rpm": 1000,
+   "spin_up_time_constant_ms": 300,
+   "tool_mount": "spindle",
+   "power_watts": 100
+  }
+ ],
+ "endstops": [
+  {
+   "endstop_id": "x_max",
+   "axis": "x",
+   "end": "max",
+   "input": "x_max",
+   "config_instance": "maxx",
+   "trigger_position": 519.317122,
+   "hysteresis": 0.05,
+   "position_basis": "actuator",
+   "actuator": 0
+  },
+  {
+   "endstop_id": "y_max",
+   "axis": "y",
+   "end": "max",
+   "input": "y_max",
+   "config_instance": "maxy",
+   "trigger_position": 519.317122,
+   "hysteresis": 0.05,
+   "position_basis": "actuator",
+   "actuator": 1
+  },
+  {
+   "endstop_id": "z_max",
+   "axis": "z",
+   "end": "max",
+   "input": "z_max",
+   "config_instance": "maxz",
+   "trigger_position": 519.317122,
+   "hysteresis": 0.05,
+   "position_basis": "actuator",
+   "actuator": 2
+  }
+ ],
+ "probes": [],
+ "workholding": [
+  {
+   "workholding_id": "table",
+   "kind": "table",
+   "attached_to": "bed",
+   "footprint": {
+    "box": {
+     "size": [
+      180,
+      180,
+      6
+     ]
+    }
+   },
+   "mount_offset": {
+    "translation": [
+     0,
+     0,
+     0
+    ],
+    "rotation_euler_deg": [
+     0,
+     0,
+     0
+    ]
+   }
+  }
+ ],
+ "cameras": [
+  {
+   "camera_id": "overview",
+   "name": "Overview",
+   "attached_to": "frame",
+   "offset": {
+    "translation": [
+     0,
+     -500,
+     300
+    ],
+    "rotation_euler_deg": [
+     -60,
+     0,
+     0
+    ]
+   },
+   "fov_deg": 50,
+   "width": 1280,
+   "height": 720
+  }
+ ],
+ "environment": {
+  "floor": true,
+  "enclosure": null,
+  "light_direction": [
+   0.3,
+   -0.5,
+   -0.8
+  ]
+ },
+ "power_on": {
+  "actuator_positions": [
+   [
+    0,
+    469.317122
+   ],
+   [
+    1,
+    469.317122
+   ],
+   [
+    2,
+    469.317122
+   ]
+  ],
+  "homed": false,
+  "assumed_firmware_zero": true
+ },
+ "processes": [
+  {
+   "process": "milling",
+   "tool_mount": "spindle"
+  }
+ ],
+ "inputs": [
+  {
+   "input_id": "x_max",
+   "pin": "PD0",
+   "active_level": true,
+   "latency_us": null,
+   "kind": {
+    "endstop": {
+     "endstop_id": "x_max"
+    }
+   }
+  },
+  {
+   "input_id": "y_max",
+   "pin": "PI1",
+   "active_level": true,
+   "latency_us": null,
+   "kind": {
+    "endstop": {
+     "endstop_id": "y_max"
+    }
+   }
+  },
+  {
+   "input_id": "z_max",
+   "pin": "PI0",
+   "active_level": true,
+   "latency_us": null,
+   "kind": {
+    "endstop": {
+     "endstop_id": "z_max"
+    }
+   }
+  }
+ ],
+ "pin_bindings": [],
+ "field_notes": []
+}

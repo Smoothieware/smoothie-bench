@@ -1,0 +1,366 @@
+{
+ "fields": [
+  {
+   "path": "/name",
+   "unit": null,
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": null,
+   "help": "Name shown in the machine list."
+  },
+  {
+   "path": "/description",
+   "unit": null,
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": "",
+   "help": "Free text about the machine."
+  },
+  {
+   "path": "/axes/*/min",
+   "unit": "mm or deg",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": null,
+   "help": "Lower travel limit; must be below the upper limit."
+  },
+  {
+   "path": "/axes/*/max",
+   "unit": "mm or deg",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": null,
+   "help": "Upper travel limit."
+  },
+  {
+   "path": "/axes/*/home_position",
+   "unit": "mm or deg",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": null,
+   "help": "Axis value when its endstop triggers."
+  },
+  {
+   "path": "/axes/*/max_speed",
+   "unit": "mm/s or deg/s",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": null,
+   "help": "Used for display and warnings; the firmware decides the real speed."
+  },
+  {
+   "path": "/axes/*/max_acceleration",
+   "unit": "mm/s² or deg/s²",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": null,
+   "help": "Used for display and warnings only."
+  },
+  {
+   "path": "/axes/*/rotary_wraps",
+   "unit": null,
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": false,
+   "help": "A rotary axis that turns without end stops."
+  },
+  {
+   "path": "/actuators/*/steps_per_unit",
+   "unit": "steps per mm or deg",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": null,
+   "help": "Design value; empty means only the firmware value is known."
+  },
+  {
+   "path": "/actuators/*/direction_sign",
+   "unit": null,
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": 1,
+   "help": "+1, or -1 for a mirrored mechanism."
+  },
+  {
+   "path": "/actuators/*/gear_ratio",
+   "unit": null,
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": 1,
+   "help": "Extra reduction of a rotary drive."
+  },
+  {
+   "path": "/endstops/*/trigger_position",
+   "unit": "mm or deg",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": null,
+   "help": "Position at which the switch closes."
+  },
+  {
+   "path": "/endstops/*/hysteresis",
+   "unit": "mm or deg",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": 0.05,
+   "help": "Travel back before the switch opens again."
+  },
+  {
+   "path": "/probes/*/trigger_travel_mm",
+   "unit": "mm",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": null,
+   "help": "Travel between touch and signal."
+  },
+  {
+   "path": "/probes/*/overtravel_mm",
+   "unit": "mm",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": 2,
+   "help": "Further travel the probe survives."
+  },
+  {
+   "path": "/probes/*/repeatability_mm",
+   "unit": "mm",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": null,
+   "help": "Spread of the trigger position."
+  },
+  {
+   "path": "/peripherals/*/filament_diameter_mm",
+   "unit": "mm",
+   "minimum": 0,
+   "is_minimum_exclusive": true,
+   "default": null,
+   "help": "Filament the extruder pushes."
+  },
+  {
+   "path": "/peripherals/*/nozzle_diameter_mm",
+   "unit": "mm",
+   "minimum": 0,
+   "is_minimum_exclusive": true,
+   "default": null,
+   "help": "Nozzle bore."
+  },
+  {
+   "path": "/peripherals/*/min_extrusion_temp_c",
+   "unit": "°C",
+   "minimum": 0,
+   "is_minimum_exclusive": false,
+   "default": 170,
+   "help": "No material flows below this temperature."
+  },
+  {
+   "path": "/peripherals/*/retraction_detection_mm",
+   "unit": "mm",
+   "minimum": 0,
+   "is_minimum_exclusive": false,
+   "default": 0.3,
+   "help": "Backward travel counted as a retraction."
+  },
+  {
+   "path": "/peripherals/*/spool/length_mm",
+   "unit": "mm",
+   "minimum": 0,
+   "is_minimum_exclusive": true,
+   "default": null,
+   "help": "Filament on the spool at the start."
+  },
+  {
+   "path": "/peripherals/*/spool/density_g_cm3",
+   "unit": "g/cm³",
+   "minimum": 0,
+   "is_minimum_exclusive": true,
+   "default": null,
+   "help": "Used for the mass of deposited material."
+  },
+  {
+   "path": "/peripherals/*/max_temp_c",
+   "unit": "°C",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": null,
+   "help": "Highest allowed temperature of the heater."
+  },
+  {
+   "path": "/peripherals/*/thermal/ambient_c",
+   "unit": "°C",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": 25,
+   "help": "Temperature of the surroundings."
+  },
+  {
+   "path": "/peripherals/*/thermal/initial_c",
+   "unit": "°C",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": 25,
+   "help": "Temperature at the start."
+  },
+  {
+   "path": "/peripherals/*/thermal/time_constant_seconds",
+   "unit": "s",
+   "minimum": 0,
+   "is_minimum_exclusive": true,
+   "default": null,
+   "help": "Time constant of the simulated heater."
+  },
+  {
+   "path": "/peripherals/*/thermal/full_power_rise_c",
+   "unit": "°C",
+   "minimum": 0,
+   "is_minimum_exclusive": true,
+   "default": null,
+   "help": "Rise above ambient at full power."
+  },
+  {
+   "path": "/peripherals/*/thermal/reference_ohms",
+   "unit": "ohm",
+   "minimum": 0,
+   "is_minimum_exclusive": true,
+   "default": 100000,
+   "help": "Thermistor resistance at the reference temperature."
+  },
+  {
+   "path": "/peripherals/*/thermal/beta_kelvin",
+   "unit": "K",
+   "minimum": 0,
+   "is_minimum_exclusive": true,
+   "default": 4066,
+   "help": "Thermistor beta."
+  },
+  {
+   "path": "/peripherals/*/thermal/pullup_ohms",
+   "unit": "ohm",
+   "minimum": 0,
+   "is_minimum_exclusive": true,
+   "default": 4700,
+   "help": "Pull-up resistor of the sensor input."
+  },
+  {
+   "path": "/peripherals/*/max_rpm",
+   "unit": "rpm",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": null,
+   "help": "Highest spindle speed."
+  },
+  {
+   "path": "/peripherals/*/min_rpm",
+   "unit": "rpm",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": 0,
+   "help": "Lowest spindle speed."
+  },
+  {
+   "path": "/peripherals/*/spin_up_time_constant_ms",
+   "unit": "ms",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": 0,
+   "help": "Spindle response time; 0 is instant."
+  },
+  {
+   "path": "/peripherals/*/max_power_w",
+   "unit": "W",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": null,
+   "help": "Optical power of the laser at full command."
+  },
+  {
+   "path": "/peripherals/*/spot_diameter_mm",
+   "unit": "mm",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": null,
+   "help": "Spot size at focus."
+  },
+  {
+   "path": "/peripherals/*/wavelength_nm",
+   "unit": "nm",
+   "minimum": null,
+   "is_minimum_exclusive": false,
+   "default": null,
+   "help": "Laser wavelength."
+  }
+ ],
+ "heater_defaults": [
+  {
+   "kind": "hotend",
+   "thermal": {
+    "active_level": true,
+    "ambient_c": 25,
+    "time_constant_seconds": 150,
+    "full_power_rise_c": 500,
+    "initial_c": 25,
+    "reference_ohms": 100000,
+    "reference_c": 25,
+    "beta_kelvin": 4066,
+    "parallel_ohms": 0,
+    "pullup_ohms": 4700,
+    "sensor_lag_seconds": null,
+    "heater_fault": "normal",
+    "sensor_fault": "normal"
+   }
+  },
+  {
+   "kind": "bed",
+   "thermal": {
+    "active_level": true,
+    "ambient_c": 25,
+    "time_constant_seconds": 90,
+    "full_power_rise_c": 100,
+    "initial_c": 25,
+    "reference_ohms": 100000,
+    "reference_c": 25,
+    "beta_kelvin": 4066,
+    "parallel_ohms": 0,
+    "pullup_ohms": 4700,
+    "sensor_lag_seconds": null,
+    "heater_fault": "normal",
+    "sensor_fault": "normal"
+   }
+  },
+  {
+   "kind": "chamber",
+   "thermal": {
+    "active_level": true,
+    "ambient_c": 25,
+    "time_constant_seconds": 300,
+    "full_power_rise_c": 60,
+    "initial_c": 25,
+    "reference_ohms": 100000,
+    "reference_c": 25,
+    "beta_kelvin": 4066,
+    "parallel_ohms": 0,
+    "pullup_ohms": 4700,
+    "sensor_lag_seconds": null,
+    "heater_fault": "normal",
+    "sensor_fault": "normal"
+   }
+  },
+  {
+   "kind": "other",
+   "thermal": {
+    "active_level": true,
+    "ambient_c": 25,
+    "time_constant_seconds": 150,
+    "full_power_rise_c": 500,
+    "initial_c": 25,
+    "reference_ohms": 100000,
+    "reference_c": 25,
+    "beta_kelvin": 4066,
+    "parallel_ohms": 0,
+    "pullup_ohms": 4700,
+    "sensor_lag_seconds": null,
+    "heater_fault": "normal",
+    "sensor_fault": "normal"
+   }
+  }
+ ]
+}

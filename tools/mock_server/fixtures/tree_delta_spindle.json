@@ -1,0 +1,317 @@
+{
+ "root": "frame",
+ "links": [
+  {
+   "link_id": "frame",
+   "parent_joint": null,
+   "origin": {
+    "translation": [
+     0,
+     0,
+     0
+    ],
+    "rotation_euler_deg": [
+     0,
+     0,
+     0
+    ]
+   },
+   "visual": [
+    {
+     "shape": {
+      "box": {
+       "size": [
+        320,
+        320,
+        20
+       ]
+      }
+     },
+     "offset": {
+      "translation": [
+       0,
+       0,
+       -16
+      ],
+      "rotation_euler_deg": [
+       0,
+       0,
+       0
+      ]
+     },
+     "color": [
+      0.2,
+      0.2,
+      0.22,
+      1
+     ],
+     "material_name": null
+    }
+   ],
+   "collision": [],
+   "attachments": []
+  },
+  {
+   "link_id": "bed",
+   "parent_joint": "joint_bed",
+   "origin": {
+    "translation": [
+     0,
+     0,
+     0
+    ],
+    "rotation_euler_deg": [
+     0,
+     0,
+     0
+    ]
+   },
+   "visual": [
+    {
+     "shape": {
+      "box": {
+       "size": [
+        180,
+        180,
+        6
+       ]
+      }
+     },
+     "offset": {
+      "translation": [
+       0,
+       0,
+       -3
+      ],
+      "rotation_euler_deg": [
+       0,
+       0,
+       0
+      ]
+     },
+     "color": [
+      0.1,
+      0.1,
+      0.1,
+      1
+     ],
+     "material_name": null
+    }
+   ],
+   "collision": [],
+   "attachments": [
+    {
+     "workpiece_mount": {
+      "mount_id": "table_mount",
+      "offset": {
+       "translation": [
+        0,
+        0,
+        0
+       ],
+       "rotation_euler_deg": [
+        0,
+        0,
+        0
+       ]
+      }
+     }
+    }
+   ]
+  },
+  {
+   "link_id": "x_motion",
+   "parent_joint": "joint_x",
+   "origin": {
+    "translation": [
+     0,
+     0,
+     0
+    ],
+    "rotation_euler_deg": [
+     0,
+     0,
+     0
+    ]
+   },
+   "visual": [],
+   "collision": [],
+   "attachments": []
+  },
+  {
+   "link_id": "y_motion",
+   "parent_joint": "joint_y",
+   "origin": {
+    "translation": [
+     0,
+     0,
+     0
+    ],
+    "rotation_euler_deg": [
+     0,
+     0,
+     0
+    ]
+   },
+   "visual": [],
+   "collision": [],
+   "attachments": []
+  },
+  {
+   "link_id": "effector",
+   "parent_joint": "joint_z",
+   "origin": {
+    "translation": [
+     0,
+     0,
+     0
+    ],
+    "rotation_euler_deg": [
+     0,
+     0,
+     0
+    ]
+   },
+   "visual": [
+    {
+     "shape": {
+      "box": {
+       "size": [
+        60,
+        60,
+        12
+       ]
+      }
+     },
+     "offset": {
+      "translation": [
+       0,
+       0,
+       36
+      ],
+      "rotation_euler_deg": [
+       0,
+       0,
+       0
+      ]
+     },
+     "color": [
+      0.8,
+      0.3,
+      0.1,
+      1
+     ],
+     "material_name": null
+    }
+   ],
+   "collision": [],
+   "attachments": [
+    {
+     "tool_mount": {
+      "mount_id": "spindle",
+      "offset": {
+       "translation": [
+        0,
+        0,
+        0
+       ],
+       "rotation_euler_deg": [
+        0,
+        0,
+        0
+       ]
+      },
+      "tool_axis": [
+       0,
+       0,
+       -1
+      ]
+     }
+    }
+   ]
+  }
+ ],
+ "joints": [
+  {
+   "joint_id": "joint_bed",
+   "parent_link": "frame",
+   "kind": "fixed",
+   "axis_in_parent": [
+    0,
+    0,
+    1
+   ],
+   "value_source": {
+    "constant": {
+     "value": 0
+    }
+   },
+   "limits": null,
+   "scale": 1,
+   "offset": 0
+  },
+  {
+   "joint_id": "joint_x",
+   "parent_link": "frame",
+   "kind": "prismatic",
+   "axis_in_parent": [
+    1,
+    0,
+    0
+   ],
+   "value_source": {
+    "solver_output": {
+     "joint": "x"
+    }
+   },
+   "limits": [
+    -100,
+    100
+   ],
+   "scale": 1,
+   "offset": 0
+  },
+  {
+   "joint_id": "joint_y",
+   "parent_link": "x_motion",
+   "kind": "prismatic",
+   "axis_in_parent": [
+    0,
+    1,
+    0
+   ],
+   "value_source": {
+    "solver_output": {
+     "joint": "y"
+    }
+   },
+   "limits": [
+    -100,
+    100
+   ],
+   "scale": 1,
+   "offset": 0
+  },
+  {
+   "joint_id": "joint_z",
+   "parent_link": "y_motion",
+   "kind": "prismatic",
+   "axis_in_parent": [
+    0,
+    0,
+    1
+   ],
+   "value_source": {
+    "solver_output": {
+     "joint": "z"
+    }
+   },
+   "limits": [
+    0,
+    300
+   ],
+   "scale": 1,
+   "offset": 0
+  }
+ ]
+}

@@ -1,0 +1,68 @@
+{
+ "items": [
+  {
+   "definition": {
+    "autostart": false,
+    "board_id": "board0",
+    "mac": null,
+    "machine_id": "mill_3axis_300",
+    "name": "mill_3axis_300",
+    "ports": {
+     "bind": "127.0.0.1",
+     "redirects": [
+      {
+       "guest_port": 80,
+       "host_port": 23609,
+       "name": "http"
+      },
+      {
+       "guest_port": 80,
+       "host_port": 23610,
+       "name": "ws"
+      }
+     ]
+    },
+    "sd": {
+     "kind": "folder"
+    }
+   },
+   "is_lan_exposed": false,
+   "session_id": null,
+   "status": {
+    "board_id": "board0",
+    "last_exit": null,
+    "pid": null,
+    "ports": {
+     "bind": "127.0.0.1",
+     "redirects": [
+      {
+       "guest_port": 80,
+       "host_port": 23609,
+       "name": "http"
+      },
+      {
+       "guest_port": 80,
+       "host_port": 23610,
+       "name": "ws"
+      }
+     ]
+    },
+    "restarts": 0,
+    "started_at": null,
+    "state": "stopped"
+   },
+   "urls": [
+    {
+     "is_lan": false,
+     "name": "http",
+     "url": "http://127.0.0.1:23609/"
+    },
+    {
+     "is_lan": false,
+     "name": "ws",
+     "url": "ws://127.0.0.1:23610/"
+    }
+   ]
+  }
+ ]
+}

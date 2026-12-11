@@ -1,0 +1,400 @@
+{
+ "items": [
+  {
+   "id": "aluminum_6061",
+   "name": "aluminum_6061",
+   "category": "metal",
+   "color_srgb": [
+    190,
+    196,
+    204
+   ],
+   "density_g_cm3": 2.7,
+   "is_conductive": true,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.1,
+    "recommended_surface_speed_m_min": [
+     150,
+     300
+    ]
+   },
+   "print": null,
+   "material_index": 1,
+   "is_builtin": true
+  },
+  {
+   "id": "aluminum_7075",
+   "name": "aluminum_7075",
+   "category": "metal",
+   "color_srgb": [
+    180,
+    186,
+    196
+   ],
+   "density_g_cm3": 2.81,
+   "is_conductive": true,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.08,
+    "recommended_surface_speed_m_min": [
+     150,
+     250
+    ]
+   },
+   "print": null,
+   "material_index": 2,
+   "is_builtin": true
+  },
+  {
+   "id": "steel_mild",
+   "name": "steel_mild",
+   "category": "metal",
+   "color_srgb": [
+    130,
+    134,
+    140
+   ],
+   "density_g_cm3": 7.85,
+   "is_conductive": true,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.04,
+    "recommended_surface_speed_m_min": [
+     60,
+     120
+    ]
+   },
+   "print": null,
+   "material_index": 3,
+   "is_builtin": true
+  },
+  {
+   "id": "stainless_304",
+   "name": "stainless_304",
+   "category": "metal",
+   "color_srgb": [
+    160,
+    164,
+    170
+   ],
+   "density_g_cm3": 8,
+   "is_conductive": true,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.03,
+    "recommended_surface_speed_m_min": [
+     40,
+     90
+    ]
+   },
+   "print": null,
+   "material_index": 4,
+   "is_builtin": true
+  },
+  {
+   "id": "brass",
+   "name": "brass",
+   "category": "metal",
+   "color_srgb": [
+    205,
+    170,
+    90
+   ],
+   "density_g_cm3": 8.5,
+   "is_conductive": true,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.06,
+    "recommended_surface_speed_m_min": [
+     90,
+     200
+    ]
+   },
+   "print": null,
+   "material_index": 5,
+   "is_builtin": true
+  },
+  {
+   "id": "copper",
+   "name": "copper",
+   "category": "metal",
+   "color_srgb": [
+    200,
+    120,
+    80
+   ],
+   "density_g_cm3": 8.96,
+   "is_conductive": true,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.05,
+    "recommended_surface_speed_m_min": [
+     90,
+     180
+    ]
+   },
+   "print": null,
+   "material_index": 6,
+   "is_builtin": true
+  },
+  {
+   "id": "acrylic",
+   "name": "acrylic",
+   "category": "plastic",
+   "color_srgb": [
+    220,
+    235,
+    240
+   ],
+   "density_g_cm3": 1.18,
+   "is_conductive": false,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.12,
+    "recommended_surface_speed_m_min": [
+     150,
+     300
+    ]
+   },
+   "print": null,
+   "material_index": 7,
+   "is_builtin": true
+  },
+  {
+   "id": "abs",
+   "name": "abs",
+   "category": "plastic",
+   "color_srgb": [
+    235,
+    235,
+    225
+   ],
+   "density_g_cm3": 1.04,
+   "is_conductive": false,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.12,
+    "recommended_surface_speed_m_min": [
+     150,
+     300
+    ]
+   },
+   "print": {
+    "min_extrude_temp_c": 220,
+    "recommended_temp_c": [
+     230,
+     250
+    ],
+    "bed_temp_min_c": 90
+   },
+   "material_index": 8,
+   "is_builtin": true
+  },
+  {
+   "id": "pla",
+   "name": "pla",
+   "category": "plastic",
+   "color_srgb": [
+    240,
+    240,
+    240
+   ],
+   "density_g_cm3": 1.24,
+   "is_conductive": false,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.1,
+    "recommended_surface_speed_m_min": [
+     100,
+     250
+    ]
+   },
+   "print": {
+    "min_extrude_temp_c": 170,
+    "recommended_temp_c": [
+     190,
+     220
+    ],
+    "bed_temp_min_c": 50
+   },
+   "material_index": 9,
+   "is_builtin": true
+  },
+  {
+   "id": "petg",
+   "name": "petg",
+   "category": "plastic",
+   "color_srgb": [
+    210,
+    230,
+    235
+   ],
+   "density_g_cm3": 1.27,
+   "is_conductive": false,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.1,
+    "recommended_surface_speed_m_min": [
+     100,
+     250
+    ]
+   },
+   "print": {
+    "min_extrude_temp_c": 200,
+    "recommended_temp_c": [
+     230,
+     250
+    ],
+    "bed_temp_min_c": 70
+   },
+   "material_index": 10,
+   "is_builtin": true
+  },
+  {
+   "id": "mdf",
+   "name": "mdf",
+   "category": "wood",
+   "color_srgb": [
+    170,
+    130,
+    90
+   ],
+   "density_g_cm3": 0.75,
+   "is_conductive": false,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.25,
+    "recommended_surface_speed_m_min": [
+     300,
+     900
+    ]
+   },
+   "print": null,
+   "material_index": 11,
+   "is_builtin": true
+  },
+  {
+   "id": "plywood",
+   "name": "plywood",
+   "category": "wood",
+   "color_srgb": [
+    200,
+    165,
+    115
+   ],
+   "density_g_cm3": 0.6,
+   "is_conductive": false,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.25,
+    "recommended_surface_speed_m_min": [
+     300,
+     900
+    ]
+   },
+   "print": null,
+   "material_index": 12,
+   "is_builtin": true
+  },
+  {
+   "id": "hardwood_oak",
+   "name": "hardwood_oak",
+   "category": "wood",
+   "color_srgb": [
+    160,
+    115,
+    70
+   ],
+   "density_g_cm3": 0.75,
+   "is_conductive": false,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.2,
+    "recommended_surface_speed_m_min": [
+     300,
+     800
+    ]
+   },
+   "print": null,
+   "material_index": 13,
+   "is_builtin": true
+  },
+  {
+   "id": "foam_xps",
+   "name": "foam_xps",
+   "category": "foam",
+   "color_srgb": [
+    150,
+    200,
+    230
+   ],
+   "density_g_cm3": 0.035,
+   "is_conductive": false,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.5,
+    "recommended_surface_speed_m_min": [
+     300,
+     1500
+    ]
+   },
+   "print": null,
+   "material_index": 14,
+   "is_builtin": true
+  },
+  {
+   "id": "machining_wax",
+   "name": "machining_wax",
+   "category": "wax",
+   "color_srgb": [
+    60,
+    120,
+    200
+   ],
+   "density_g_cm3": 0.95,
+   "is_conductive": false,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.2,
+    "recommended_surface_speed_m_min": [
+     150,
+     600
+    ]
+   },
+   "print": null,
+   "material_index": 15,
+   "is_builtin": true
+  },
+  {
+   "id": "cardboard",
+   "name": "cardboard",
+   "category": "paper",
+   "color_srgb": [
+    190,
+    160,
+    120
+   ],
+   "density_g_cm3": 0.7,
+   "is_conductive": false,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.3,
+    "recommended_surface_speed_m_min": [
+     200,
+     900
+    ]
+   },
+   "print": null,
+   "material_index": 16,
+   "is_builtin": true
+  },
+  {
+   "id": "paper",
+   "name": "paper",
+   "category": "paper",
+   "color_srgb": [
+    245,
+    245,
+    240
+   ],
+   "density_g_cm3": 0.8,
+   "is_conductive": false,
+   "machinability": {
+    "max_chip_load_mm_per_tooth": 0.3,
+    "recommended_surface_speed_m_min": [
+     200,
+     900
+    ]
+   },
+   "print": null,
+   "material_index": 17,
+   "is_builtin": true
+  }
+ ],
+ "next_cursor": null
+}
