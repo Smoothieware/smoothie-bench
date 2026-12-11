@@ -1,0 +1,25 @@
+# Pinned firmware inputs. Changed only by a plan step whose gate passed.
+format = 1
+
+[smoothiev2]
+url = "https://github.com/Smoothieware/SmoothieV2.git"
+commit = "e9eef522aa4bae253027f2ac36e247e20b4e362c"
+subdir = "Firmware"
+patches = []
+staged_inventory_sha256 = "24f0348ed5ad367f1aa67c51eee0ec5090b8b60b84e54362d0ab36be28c0c40b"
+
+[freertos_kernel]
+url = "https://github.com/FreeRTOS/FreeRTOS-Kernel.git"
+commit = "9c048e0c71ee43630394981a86f5265bc57131e4"
+port_dir = "portable/ThirdParty/GCC/Posix"
+
+[inputs]
+closure_sha256 = "ca8b66dc1442ea9ef381b9d8d9dc930156a9496210994051c25ae94b7fca1c5d"
+recipe_sha256 = "a38d5cc76fb8f836e73cf2b18560baea7c80ceb8a0909523c9108c71e9586073"
+copied_sha256 = "5483c9033b2536b4d06d8195188aed65384f576ff723240db797297eb4efd775"
+
+[gate]
+# Candidate A (staged smoothie-server and lib-smoothie overlays on the pinned commit, plus the AB-13 edits, trimmed to the derived closure) compiled through ni-build job d0be375e6b93441f88fc91c49b8e2317 and booted: a one-board fleet-check answered HTTP on its redirected port (2026-11-21 16:50:00).
+binary_sha256 = "1b3e88a5342bb46c508c78d28fe6174a05715f7f278c5437f18e09a1f1babed5"
+toolchain = "g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0; GNU Make 4.4.1"
+boot_check = "2026-12-01: native build 719ddcd7cf8c43c79c5f4c36a11b8657 booted pinned SmoothieV2. Seeded Cartesian, CoreXY with 13 ms debounce, and linear delta homing each matched all nine return edges in strict replay. Backlogged input releases and a replacement-generation probe passed."

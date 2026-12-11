@@ -1,0 +1,5 @@
+CXX ?= g++
+all:
+	mkdir -p output
+	$(CXX) -std=c++17 -Wall -Wextra -Werror -pthread -I. -Iport -Ikernel/include -Inetwork/include -Inetwork/portable/Compiler/GCC v2_host_startup_link_test.cpp v2_host_startup.cpp -Wl,--wrap=ioctl -o output/startup-link-test
+	output/startup-link-test

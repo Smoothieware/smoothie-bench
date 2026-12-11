@@ -1,0 +1,45 @@
+# Experimental host build using isolated, pre-staged inputs.
+# Source lists derived from smoothie-sim Makefile.v2.
+BUILD ?= output
+V2 := ../firmware
+CXX ?= g++
+BOARD ?= PRIME
+SHARED := ../smoothie-sim/shared
+INCLUDES := -I$(SHARED)/include -I../pool -I../firmware_host -I../storage -I../network -I../network/include -I../firmware/Hal/network/services -I../network/portable/Compiler/GCC -I../firmware/Hal/sdmmc/fatfs -I../firmware/Hal/sdmmc/src -I../firmware/Hal/usb -Isim -I../host-rtos/kernel/include -I../host-rtos/port -Isim/v2/hal -Isim/v2 -Ishim -I$(V2)/src -I$(V2)/src/libs -I$(V2)/src/robot -I$(V2)/src/robot/arm_solutions -I$(V2)/src/modules/tools/temperaturecontrol -I$(V2)/src/modules/tools/temperatureswitch -I$(V2)/src/modules/tools/switch -I$(V2)/src/modules/tools/laser -I$(V2)/src/modules/tools/extruder -I$(V2)/src/modules/tools/endstops -I$(V2)/src/modules/tools/zprobe -I$(V2)/src/modules/utils/killbutton -I$(V2)/Hal/src
+INCLUDES += $(shell find $(V2)/src -type d -printf ' -I%p')
+INCLUDES += -I$(V2)/src/modules/tools/filamentdetector -I$(V2)/src/modules/utils/player -I$(V2)/src/modules/utils/currentcontrol -I$(V2)/src/robot/drivers
+CXXFLAGS := -Werror=format -fno-builtin-printf -D__GITVERSIONSTRING__=\"native-experimental\" -include ../firmware_host/v2_host_platform.h -std=gnu++17 -O1 -g -ffunction-sections -fdata-sections -Dinfinityf=__builtin_inff -DDRIVER_TMC -DMAX_ROBOT_ACTUATORS=6 $(if $(filter PRIME,$(BOARD)),-DBOARD_PRIME) $(INCLUDES)
+THERMAL := $(SHARED)/src/models/thermal_model.cpp $(SHARED)/src/v2/model_ini.cpp $(SHARED)/src/v2/thermal_config.cpp $(SHARED)/src/v2/thermal_runtime.cpp
+CORE := ../firmware_host/v2_module_support.cpp ../firmware_host/v2_simulation_ini.cpp ../firmware_host/v2_thermal_startup.cpp ../firmware_host/v2_thermal_config.cpp ../firmware_host/v2_thermal_runtime.cpp ../firmware_host/v2_host_timer_driver.cpp ../firmware_host/v2_host_printf.cpp ../firmware_host/v2_host_board_state.cpp ../firmware_host/v2_host_sd_setup.cpp ../firmware_host/v2_uart_unsupported.cpp ../firmware_host/v2_adc3_unsupported.cpp $(V2)/Hal/src/leds.cpp
+CORE += $(addprefix $(V2)/src/,ConfigReader.cpp Module.cpp Dispatcher.cpp GCode.cpp GCodeProcessor.cpp libs/StringUtils.cpp libs/Vector3.cpp libs/nist_float.cpp libs/OutputStream.cpp robot/Block.cpp robot/Planner.cpp robot/Conveyor.cpp robot/StepTicker.cpp robot/StepperMotor.cpp robot/Robot.cpp)
+CORE += $(V2)/Hal/network/src/request_parser.cpp $(V2)/Hal/network/src/web_socket.cpp $(V2)/Hal/network/src/netstat.cpp
+CORE += $(addprefix $(V2)/src/,modules/utils/network/Shell.cpp modules/utils/network/ntpclient.cpp modules/utils/network/wget/wget.cpp version.cpp ConfigWriter.cpp libs/md5.cpp libs/LineEditor.cpp libs/ecce.cpp libs/ymodem.cpp)
+CORE += $(addprefix $(V2)/src/,main.cpp CommandShell.cpp Consoles.cpp libs/MemoryPool.cpp libs/MessageQueue.cpp modules/utils/network/Network.cpp) ../firmware_host/v2_module_registry.cpp ../firmware_host/v2_host_identity.cpp ../firmware_host/v2_memory_pool_bootstrap.cpp ../firmware_host/v2_rtc.cpp ../firmware_host/v2_rtos_heap.cpp ../firmware_host/v2_host_startup.cpp ../storage/sd_open.cpp ../storage/v2_sd_volume.cpp ../storage/v2_fatfs_paths.cpp ../storage/v2_fatfs_directory.cpp ../storage/v2_fatfs_enumeration.cpp ../storage/v2_fatfs_file.cpp ../storage/v2_sd_stdio.cpp ../storage/v2_sd_stream.cpp ../network/v2_network_address.cpp ../network/v2_network_entropy.cpp ../network/v2_freertos_network.cpp ../network/v2_network_identity.cpp ../network/tap_frame_io.cpp ../firmware_host/v2_network_report.cpp ../firmware_host/v2_bench_stream.cpp ../network/network_status_codec.cpp ../network/network_status_transport.cpp ../network/network_status_snapshot.cpp
+SOLUTIONS := $(addprefix $(V2)/src/robot/arm_solutions/,CartesianSolution.cpp CoreXZSolution.cpp HBotSolution.cpp LinearDeltaSolution.cpp MorganSCARASolution.cpp RotaryDeltaSolution.cpp)
+MODULES := $(addprefix $(V2)/src/,libs/FastTicker.cpp libs/SlowTicker.cpp libs/SigmaDeltaPwm.cpp modules/tools/temperaturecontrol/TemperatureControl.cpp modules/tools/temperaturecontrol/Thermistor.cpp modules/tools/temperaturecontrol/max31855.cpp modules/tools/temperaturecontrol/PID_Autotuner.cpp modules/tools/temperatureswitch/TemperatureSwitch.cpp modules/tools/switch/Switch.cpp modules/tools/laser/Laser.cpp modules/tools/extruder/Extruder.cpp modules/tools/endstops/Endstops.cpp modules/tools/zprobe/ZProbe.cpp modules/tools/zprobe/ThreePointStrategy.cpp modules/tools/zprobe/DeltaCalibrationStrategy.cpp modules/tools/zprobe/DeltaGridStrategy.cpp modules/tools/zprobe/CartGridStrategy.cpp modules/tools/zprobe/Plane3D.cpp)
+MODULES += $(V2)/src/modules/utils/killbutton/KillButton.cpp
+MODULES += $(V2)/src/modules/tools/filamentdetector/FilamentDetector.cpp $(V2)/src/modules/utils/player/Player.cpp
+MODULES += $(V2)/src/modules/utils/currentcontrol/CurrentControl.cpp $(V2)/src/robot/drivers/TMC2590.cpp $(V2)/src/robot/drivers/TMC26X.cpp
+
+C_SOURCES := ../firmware/src/libs/xformatc.c ../host-rtos/kernel/src/tasks.c ../host-rtos/kernel/src/queue.c ../host-rtos/kernel/src/list.c ../host-rtos/kernel/src/timers.c ../host-rtos/kernel/src/event_groups.c ../firmware/Hal/network/src/api.c ../firmware/Hal/network/src/http.c ../firmware/Hal/network/src/llhttp.c ../firmware/Hal/network/src/ff_stdio_helpers.c ../firmware/Hal/network/src/base64.c ../firmware/Hal/network/src/sha1.c ../firmware/Hal/network/services/FreeRTOS_TCP_server.c ../firmware/Hal/network/services/FreeRTOS_HTTP_server.c ../firmware/Hal/network/services/FreeRTOS_HTTP_commands.c ../firmware/Hal/network/services/FreeRTOS_FTP_server.c ../firmware/Hal/network/services/FreeRTOS_FTP_commands.c ../firmware/src/modules/utils/network/wget/http.c ../firmware/src/modules/utils/network/wget/chunk.c ../firmware/src/modules/utils/network/wget/header.c ../network/FreeRTOS_ARP.c ../network/FreeRTOS_DHCP.c ../network/FreeRTOS_DNS.c ../network/FreeRTOS_IP.c ../network/FreeRTOS_Sockets.c ../network/FreeRTOS_Stream_Buffer.c ../network/FreeRTOS_TCP_IP.c ../network/FreeRTOS_TCP_WIN.c ../network/FreeRTOS_UDP_IP.c ../network/portable/BufferManagement/BufferAllocation_2.c ../host-rtos/port/port.c ../host-rtos/port/utils/wait_for_event.c
+C_OBJECTS := $(foreach f,$(C_SOURCES),$(BUILD)/host-objects/$(subst /,_,$(f)).o)
+
+# bench adaptation (AB-02): per-object compiles with dependency files so the build parallelizes and the closure can be derived.
+CXX_SOURCES := ../firmware_host/v2_sim_state.cpp sim/v2/v2_step_timer.cpp sim/v2/v2_scheduler.cpp sim/v2/tmr_setup.cpp sim/v2/sim_v2_capture.cpp sim/sim_output.cpp $(CORE) $(SOLUTIONS) $(MODULES) $(THERMAL)
+CXX_OBJECTS := $(foreach f,$(CXX_SOURCES),$(BUILD)/cxx-objects/$(subst /,_,$(f)).o)
+CFLAGS_HOST := -fno-builtin-printf -include stdint.h -std=gnu11 -D_GNU_SOURCE -pthread -I../host-rtos/kernel/include -I../host-rtos/port -I../network/include -I../network/portable/Compiler/GCC -I../firmware/Hal/network/services -I../firmware/Hal/network/src -I../storage -I../firmware/Hal/sdmmc/fatfs -I../firmware/Hal/sdmmc/src -I../firmware/src/usb -I../firmware/src -I../firmware/src/libs
+all: $(BUILD)/smoothie-sim-v2
+define C_RULE
+$(BUILD)/host-objects/$(subst /,_,$(1)).o: $(1)
+	@mkdir -p $(BUILD)/host-objects
+	$(CC) $(CFLAGS_HOST) -MMD -MP -c $(1) -o $$@
+endef
+define CXX_RULE
+$(BUILD)/cxx-objects/$(subst /,_,$(1)).o: $(1)
+	@mkdir -p $(BUILD)/cxx-objects
+	$(CXX) $(CXXFLAGS) -MMD -MP -c $(1) -o $$@
+endef
+$(foreach f,$(C_SOURCES),$(eval $(call C_RULE,$(f))))
+$(foreach f,$(CXX_SOURCES),$(eval $(call CXX_RULE,$(f))))
+$(BUILD)/smoothie-sim-v2: $(C_OBJECTS) $(CXX_OBJECTS)
+	$(CXX) $(CXXFLAGS) -pthread $^ -Wl,--gc-sections -Wl,--wrap=printf -o $@

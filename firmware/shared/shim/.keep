@@ -1,0 +1,1 @@
+Kept so the staging tools (which snapshot sim/ and shim/) find the directory; no shim header is read by the build (AB-02).

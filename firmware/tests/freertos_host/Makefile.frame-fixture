@@ -1,0 +1,4 @@
+# Isolated test build only. The production Makefile has no simulated TAP path.
+include Makefile.v2
+CORE += ../test-fixtures/frame_tap_ioctl_fixture.cpp
+CXXFLAGS += -Wl,--wrap=ioctl

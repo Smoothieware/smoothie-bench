@@ -1,0 +1,16 @@
+CC ?= gcc
+CXX ?= g++
+CFLAGS = -std=gnu11 -D_GNU_SOURCE -pthread -Iport -Ikernel/include -I. -Ifatfs
+CXXFLAGS = -std=c++17 -Wall -Wextra -Werror -pthread -Iport -Ikernel/include -I. -Ifatfs
+SOURCES = sd_volume_test.c kernel/src/tasks.c kernel/src/queue.c kernel/src/list.c kernel/src/timers.c port/port.c port/utils/wait_for_event.c
+OBJECTS = $(patsubst %.c,output/%.o,$(SOURCES)) output/v2_sd_volume.o output/v2_fatfs_directory.o output/v2_fatfs_enumeration.o output/v2_fatfs_file.o output/v2_sd_stdio.o output/v2_sd_stream.o output/sd_stream_test.o output/sd_open.o output/v2_fatfs_paths.o output/v2_rtos_heap.o
+all: output/volume-test
+	timeout 120s output/volume-test
+output/volume-test: $(OBJECTS)
+	$(CXX) -pthread $(OBJECTS) -o $@
+output/%.o: %.c
+	mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+output/%.o: %.cpp
+	mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -c $< -o $@

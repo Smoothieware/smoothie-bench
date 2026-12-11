@@ -1,0 +1,16 @@
+CC ?= gcc
+CXX ?= g++
+CFLAGS = -std=gnu11 -D_GNU_SOURCE -pthread -Iport -Ikernel/include -Inetwork/include -Inetwork/portable/Compiler/GCC
+NET = network/FreeRTOS_ARP.c network/FreeRTOS_DHCP.c network/FreeRTOS_DNS.c network/FreeRTOS_IP.c network/FreeRTOS_Sockets.c network/FreeRTOS_Stream_Buffer.c network/FreeRTOS_TCP_IP.c network/FreeRTOS_TCP_WIN.c network/FreeRTOS_UDP_IP.c network/portable/BufferManagement/BufferAllocation_2.c
+SOURCES = network_test.c kernel/src/tasks.c kernel/src/queue.c kernel/src/list.c kernel/src/timers.c kernel/src/event_groups.c port/port.c port/utils/wait_for_event.c $(NET)
+OBJECTS = $(patsubst %.c,output/%.o,$(SOURCES)) output/v2_network_address.o output/v2_network_entropy.o output/v2_freertos_network.o output/tap_frame_io.o output/v2_network_identity.o output/v2_host_startup.o output/v2_network_report.o output/network_status_codec.o output/network_status_transport.o output/network_status_snapshot.o output/v2_rtos_heap.o output/network_start_test.o
+all: output/network-test
+	timeout --signal=KILL 12s output/network-test
+output/network-test: $(OBJECTS)
+	$(CXX) -pthread $(OBJECTS) -Wl,--wrap=ioctl -o $@
+output/%.o: %.c
+	mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -c $< -o $@
+output/%.o: %.cpp
+	mkdir -p $(dir $@)
+	$(CXX) -std=c++17 -pthread -I. -Iport -Ikernel/include -Inetwork/include -Inetwork/portable/Compiler/GCC -c $< -o $@

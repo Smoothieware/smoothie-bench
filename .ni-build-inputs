@@ -1,0 +1,22 @@
+# Ignored-by-git inputs the build needs, one project-relative path per line.
+# From plan 13 AB-16 on, real-firmware test jobs list target/firmware/smoothie-bench-firmware and target/firmware/build-record.json here.
+out/firmware/smoothie-bench-firmware
+out/firmware/build.json
+# Plan 03 step 3.4 parity harness (bench_firmware_parity, feature `firmware`): the firmware's own arm solutions.
+third_party/SmoothieV2/Firmware/src/AxisDefns.h
+third_party/SmoothieV2/Firmware/src/robot/ActuatorCoordinates.h
+third_party/SmoothieV2/Firmware/src/robot/arm_solutions/BaseSolution.h
+third_party/SmoothieV2/Firmware/src/robot/arm_solutions/CartesianSolution.h
+third_party/SmoothieV2/Firmware/src/robot/arm_solutions/CartesianSolution.cpp
+third_party/SmoothieV2/Firmware/src/robot/arm_solutions/HBotSolution.h
+third_party/SmoothieV2/Firmware/src/robot/arm_solutions/HBotSolution.cpp
+third_party/SmoothieV2/Firmware/src/robot/arm_solutions/CoreXZSolution.h
+third_party/SmoothieV2/Firmware/src/robot/arm_solutions/CoreXZSolution.cpp
+third_party/SmoothieV2/Firmware/src/robot/arm_solutions/LinearDeltaSolution.h
+third_party/SmoothieV2/Firmware/src/robot/arm_solutions/LinearDeltaSolution.cpp
+third_party/SmoothieV2/Firmware/src/robot/arm_solutions/RotaryDeltaSolution.h
+third_party/SmoothieV2/Firmware/src/robot/arm_solutions/RotaryDeltaSolution.cpp
+third_party/SmoothieV2/Firmware/src/robot/arm_solutions/MorganSCARASolution.h
+third_party/SmoothieV2/Firmware/src/robot/arm_solutions/MorganSCARASolution.cpp
+third_party/SmoothieV2/Firmware/src/libs/Vector3.h
+third_party/SmoothieV2/Firmware/src/libs/Vector3.cpp
