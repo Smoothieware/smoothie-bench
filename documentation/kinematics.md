@@ -41,7 +41,29 @@ The tool path handed to the material processes is cut into segments no longer th
 
 ## Templates and limits
 
-Bundled templates covering these types: `mill_3axis_300`, `router_1300`, `corexy_printer_250`, `laser_corexy_400`, `plotter_corexy_400`, `plotter_a3`, `delta_printer_r120`, `delta_spindle`, `mill_5axis_trunnion`, `mill_5axis_head`, `hybrid_mill_extruder`, `pick_place_scara`.
+Bundled templates covering these types: `mill_3axis_300`, `router_1300`, `corexy_printer_250`, `laser_corexy_400`, `plotter_corexy_400`, `plotter_a3`, `delta_printer_r120`, `delta_spindle`, `mill_5axis_trunnion`, `mill_5axis_head`, `hybrid_mill_extruder`, `pick_place_scara`, `bedslinger_220`, `laser_co2_600`, `mill_atc_300`, `pick_place_gantry`, and thirteen machines of real makes and models (below).
+
+### Named machines
+
+Besides the generic templates, the bench ships templates for thirteen real, widely sold machines. Each is a generic template with the published travels, table, spindle or laser power and speed limits of the real machine, and a detailed model built from its published dimensions. The Smoothie axis speeds are limited to what a Smoothieboard can step, not the machine's full rapids.
+
+| Template | Machine | Work area (X x Y x Z, mm) | Built on |
+| --- | --- | --- | --- |
+| `prusa_mk4s` | Prusa MK4S, FDM | 250 x 210 x 220 | `bedslinger_220` |
+| `prusa_core_one` | Prusa Core One, FDM, enclosed | 250 x 220 x 270 | `corexy_printer_250` |
+| `ultimaker_s5` | Ultimaker S5, FDM, 2.85 mm filament | 330 x 240 x 300 | `corexy_printer_250` |
+| `glowforge_pro` | Glowforge Pro, 45 W CO2 laser | 495 x 279 | `laser_co2_600` |
+| `epilog_zing_24` | Epilog Zing 24, 60 W CO2 laser | 610 x 305 | `laser_co2_600` |
+| `universal_vls660` | Universal VLS6.60, 60 W CO2 laser | 813 x 457 | `laser_co2_600` |
+| `trotec_speedy_400` | Trotec Speedy 400, 100 W CO2 laser | 1016 x 610 | `laser_co2_600` |
+| `haas_vf2` | Haas VF-2, vertical machining centre | 762 x 406 x 508 | `mill_atc_300` |
+| `haas_mini_mill` | Haas Mini Mill, vertical machining centre | 406 x 356 x 381 | `mill_atc_300` |
+| `tormach_pcnc_1100` | Tormach PCNC 1100 Series 3, knee mill | 457 x 241 x 413 | `mill_3axis_300` |
+| `shapeoko_5_pro` | Carbide 3D Shapeoko 5 Pro (2 x 2 ft), router | 623 x 623 x 155 | `router_1300` |
+| `onefinity_journeyman` | Onefinity Journeyman, router | 1222 x 816 x 133 | `router_1300` |
+| `shopbot_prsalpha` | ShopBot PRSalpha 96-48, router | 2667 x 1245 x 203 | `router_1300` |
+
+The three vertical mills are built like the real machines: the head only moves in Z, the saddle carries the table in Y and the table slides on the saddle in X. The ShopBot's gantry runs along the long X axis. A few published figures could not be confirmed (the Universal VLS6.60 work area, the Epilog Zing 24 and Universal outer sizes, and some Z travels); each model's source file says which.
 
 - The bench firmware is built for six motors. A real board needs a firmware built with `rake axis=5` or `rake axis=6` for the five-axis and hybrid templates.
 - Deltas refuse to move before homing unless `must_be_homed = false` in `config.ini` (firmware behaviour).

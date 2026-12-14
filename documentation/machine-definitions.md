@@ -46,7 +46,7 @@ The full `mill_3axis_300` definition is `crates/bench_config/templates/mill_3axi
 ```toml
 schema_version = 1
 machine_id = "mill_3axis_300"
-name = "3-axis mill 300 x 300"
+name = "Generic 3-axis mill 300 x 300"
 
 [kinematics]
 type = "cartesian"

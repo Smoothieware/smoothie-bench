@@ -4,14 +4,16 @@
 
 ## What works
 
-- Move items by dragging; illegal drops snap back with a reason. Pointing at an item shows its name and small controls (move, turn left or right, info, more); double-click goes to it. Right-click opens a menu (open, move, turn, info, rename, order another, put away, pin this as its home, trash). Put away returns a thing to its pinned home when that is free, otherwise to free wall or drawer space. The trash keeps items until you restore them.
+- Move items by dragging: the thing itself follows the pointer and a light outline shows where it will come to rest. It lies on whatever is under it (a block on a closed laptop, boards on a pile), slides beside things that cannot carry it (machines, pointed or much smaller things), and what lies on it travels with it and falls when its support leaves. A red outline means it cannot go there and a release puts it back with the reason; Esc or a right click puts it back too. Switch a machine or computer off before moving it. Pointing at an item shows its name and small controls (move, turn left or right, info, more); double-click goes to it. Right-click opens a menu (open, move, turn, info, rename, order another, put away, pin this as its home, trash). Put away returns a thing to its pinned home when that is free, otherwise to free wall or drawer space. The trash keeps items until you restore them.
 - A machine standing on its own table has an editable table (automatic height, or a typed height 300 to 1200 mm and profile 20 to 100 mm).
 - Taking a part off a running machine, or switching the machine off, saves its shape; fitting it to a running machine again restores it. If saving fails, the part stays where it is. A shape is not saved when the server or the board dies first.
 - Stock put on a running machine goes on the table under where the tool stood at power-on, or just beside it when the tool rests lower than the stock is tall, so homing does not start inside the material. "Check tool height" reads the gap to it from the simulator's model; there are no bed levelling knobs.
 - After a server restart every machine shows as switched off.
-- Order from the laptop's shop, open the parcel by dragging the tape cutter, unpack, switch the machine on (a board starts).
+- In the room, clicking the frame of a thing selects it; clicking the part you work with goes into it. A click opens a shut laptop; then the screen takes you to the computer and the rest of the laptop shuts it.
+- Click a machine's work area (or "Open the machine view" in its panel) to look closely at it in the same room. Esc or Leave goes back. Drag blanks and workholding from the front tray to the bed, slide them where you want, drag them back to take them off. Keys: N and P pick a thing, arrows move it by 10 mm (Shift 1 mm), [ and ] turn it, Enter puts it on or takes it off. Ctrl+X halts every machine. The machine drawn there is the same detailed model as in the Simulation tab and moves with it.
+- Order from the laptop's shop, open the parcel on the box itself (slide the cutter along the tape, click the screws or straps; Enter opens it at once), switch the machine on (a board starts).
 - The cutting tool fitted to a running mill is the one the simulator cuts with. Taking it off empties the spindle, and a running spindle refuses the change. Flat, ball, bull-nose, V, drill and face cutters are modelled from synthetic typical dimensions (special flute geometries cut as their plain shape). Cutters sold as visual only (tapered ball, taps, reamers, profile bits, knives, abrasives) leave the spindle empty and say so. A mill powered on with no cutter fitted has an empty spindle.
-- The machine view of a machine that a pendant controls has a "Pendant" button; the pendant opens beside the 3D machine, which stays usable.
+- The Simulation page of a machine that a pendant controls has a "Pendant" button; the pendant opens beside the 3D machine, which stays usable.
 - "Your designs" in the shop lists machines made in the wizard that are not in the workshop yet; "Have it delivered" sends one in a parcel. In the room it takes a desktop (up to 550 x 550 x 700 mm) or standalone (up to 2000 x 1500 mm) size class, from an estimate of its axis travel plus 150 mm of frame.
 - "Put away" hangs or files the loose things on the bench in view; what finds no free place stays, and Undo brings everything back.
 - Fit stock, a vise or clamps, a tool, or a filament spool to a machine from the item panel (Put on a machine). Rules: one workpiece per work area, one tool per spindle, one spool per holder, a spool's diameter must match the printer. Holds: resting, glued and taped always; vised and clamped need the holder on the table; magnetic needs steel or iron; screwed, vacuum and chucked are refused for now.
@@ -29,7 +31,7 @@
 - Every shop machine unboxes into a machine definition and a board from its template. Outside control software connects to that board's WebSocket port and uses `/command` like on a real Smoothieboard.
 
 - Parcels go to the floor when the benches are full; the basket can deliver to a chosen bench.
-- One drawer per bench is pulled out at a time (Drawer buttons, or click a drawer front). Benches can be moved left and right.
+- A workbench is a closed cabinet: solid sides and full-width drawers across the whole front, thin ones high up and taller ones near the bottom. A drawer takes things of any height. Every drawer starts shut. Click a shut drawer front to slide it out (the view looks down into it), click the front of the open drawer, press its Drawer button again, or press Escape at the drawer level to push it back in; a thing you put away or move into a drawer pulls it out. One drawer per bench is out at a time, and what lies in a shut drawer is hidden until it opens. Drag things from the bench top into an open drawer and out again, as on the pegboard. Machine tables keep their open legs. Benches can be moved left and right.
 - Work can be held by glue, tape, clamps, a vise, a magnet (steel or iron), a spoilboard (screwed), or vacuum pods with a pump.
 
 - A powered printer gets an empty build plate the size of its travel, and the plate is saved across power cycles. "Remove the print" turns what was printed into a part item on the bench, with its measured size, which fits other machines (for example a mill) with its real shape. If its shape cannot be saved, the print stays on the plate.
@@ -37,7 +39,7 @@
 - While dragging, rest at the top or bottom of the view to switch surface, or at a side to reach the next bench.
 - Shift+click, or drag a box over a bench top, to select several items and put them away or trash them together.
 - H hides the on-screen controls.
-- While dragging, the wheel turns the item (Shift: 1 degree). G snaps drops to a 50 mm grid.
+- While dragging, the wheel turns the item (Shift: 1 degree). G snaps drops on bench tops to a 50 mm grid.
 - "Whole row", or M with nothing selected, shows every bench side by side; click a bench or press Escape to return.
 - The pencil button beside the bench name renames the bench; the name is shown on a plate above its pegboard.
 - A wireless pendant has a battery. It loses one percent for every 30 seconds its window is open (a synthetic rate); empty, it shows nothing and sends nothing until you press "Replace battery". Its radio receiver is not modelled.
@@ -56,7 +58,7 @@
 - The Camera viewer program on the computer shows live renders from machines whose definition declares a camera; the machine must be switched on and the bench renderer running.
 - "Stop all machines" in the top bar sends Ctrl+X to every switched-on board. It is a software halt, not a wired emergency stop; unlock each machine in the machine control program afterwards.
 - The machine control program sets the work zero of the first coordinate system (G54) and rapids back to X0 Y0 at the present height. Any item can be renamed in its side panel.
-- Stock set to "resting" is loose: the first cut into it raises `WKS_PART_NOT_HELD`. The part does not move; the warning marks what a real one would risk. A vise or clamp counts as holding as soon as it is chosen (tightness is not modelled).
+- Stock set to "resting" is loose: the first cut into it raises `WKS_PART_NOT_HELD`. The part does not move; the warning marks what a real one would risk. A vise or clamp holds only once it is tightened: stock held that way but not yet tightened (use the wrench on it in the machine view) raises `WKS_LOOSE_WORK`. A vise has a named jaw width (for example 100 mm) and refuses stock wider than that.
 - A long press on a touch screen opens the item menu. [ and ] switch benches, I lists everything you own, and while moving with M, Page Up and Page Down carry the item between drawer, bench top and pegboard.
 - Settings include high-contrast outlines and the size of panels and text.
 - Keyboard: Menu key or Shift+F10 for an item's actions; M then arrows to move it, Enter to keep, Escape to put it back.
@@ -73,14 +75,36 @@
 - When nothing moves, the room redraws only a few times a second.
 - Programs on the board's card can be edited in place (Edit, then Save replaces the file).
 - Settings has a Room light choice: follow the clock (full day 08:00 to 17:00, full night 21:00 to 05:00, smooth in between), always day or always night. Each machine has a stack light: green when switched on, amber with a warning, dark when off. Particles are not built.
-- A laser switched on without an air-assist pump or compressor warns (WKS_NO_AIR); the pump does not change the simulated cut.
+- A laser switched on without an air-assist pump or compressor warns (WKS_NO_AIR); the pump does not change the simulated cut. It also warns without a key switch (`WKS_NO_KEY`) and, in an enclosure, without an interlock switch on the lid (`WKS_NO_INTERLOCK`); both are catalogue items only, the firmware has no input for them.
 - Select a USB stick or SD card to copy a program file from your computer into the `gcode` folder of a machine's card.
 - A flood coolant tank can be filled from an owned bottle of coolant concentrate (five fills per bottle, a made-up figure). Coolant is not simulated.
 - The computer's desktop also has a Calculator (type a sum; Enter keeps it in a short log).
+- The computer's desktop looks like an old pixel-art computer. Click an icon (or Tab to it and press Enter) to open its app in a window. Drag a window by its title bar, resize it from the bottom-right corner, and double-click the title bar or use the square button to fill the screen. The underscore button sends a window to the taskbar. A taskbar button brings its window to the front, or minimises it when it is already in front. Desktop minimises every window. The Bench button opens a start menu listing the same apps. Escape folds the menu first; inside a window it minimises that window; anywhere else it closes the computer.
 - Drawers have a Tidy button (drawer level, key 3) that packs their contents. Items hung on the pegboard show a hanger drawn behind them (hook, shelf bracket, tool clip, bin, spool peg, magnetic strip or cable loop); the pegboard view leaves room under the toolbar.
 - The control app's example list also offers a printing example (a 20 mm line, printers) and a pick-and-place example (pick here, place 20 mm along X; plays without an alarm in a browser, but it places no part unless the head is first moved over the feeder). When a played file finishes, the room shows a notice that it has ended; a refused play or an alarm never shows it.
 - Switching on a plotter with no pen, a printer with no filament spool, or a mill or router with no cutter in the holder shows a warning in the item panel (WKS_NO_PEN, WKS_NO_FILAMENT, WKS_NO_TOOL); it clears when the missing item is fitted and returns if it is taken off. Whether the simulated machine still runs with a built-in default is only checked for the plotter's pen.
 - Aluminium tube stock (25 mm outside, 19 mm bore, 100 mm long) is sold, drawn hollow (unit test checks the bore ring of the geometry; no screenshot), and becomes a tube-shaped workpiece (measured volume 6 % under the ideal, from the 0.1 mm grid).
+
+## The room
+
+- The first steps are the to-do note on the wall: click it (or press T) to read the list.
+- To rename a thing, select it and press F2 (or choose Rename in its menu): a tag appears on it. Enter writes the name, Escape leaves it.
+- Click the cat and it moves to another favourite place; click the mug for a sip. The trophy shelf on the left holds a cup for each achievement; click it to read them.
+
+- Light switch: day or night. Radio: sound on or off. Red button: stops every running machine. Bin: opens the trash; drag a thing onto it to throw it away. To-do note: shows the first steps.
+- Machines and the computer: the switch on the front powers them on and off. The side panel button does the same from the keyboard.
+- Click a thing to select it; click it a second time (a machine on its frame) or use its info button to read its card; walking with N and P shows the card too.
+- In the machine view the rail beside the machine holds tools. Click one to pick it up, click the block to hold it (again to release it), or click with the wrench to tighten the collet. Right click puts the tool back. The card's "Held by" list does the same from the keyboard. On a running machine the rail also holds the height gauge and, when you own them, the calipers and IR thermometer (printers also get a spatula to lift the print): pick one up and click the machine or the part. From the keyboard, U takes the next tool and Enter uses it; X presses the machine's red emergency stop. A laser's lid lifts with a click (no door interlock is simulated). The Simulation page is a developer tool: its tab appears with developer mode on.
+- A running machine's head and gantry follow the simulator's positions (read four times a second). The drawing is schematic: positions are placed over the drawn bed and kept inside it.
+- The header and the workshop menu are hidden until the pointer or keyboard focus reaches them.
+
+## Sound
+
+Every sound is synthesized in the browser; there are no audio files.
+
+- Handling things, the computer, buttons, the shop, parcels, the pendant, warnings and finished jobs make short sounds. The Simulation page also plays running machines (motion, spindle, laser, fan, extruder, vacuum) and endstop, probe, tool change and relay events. There is no separate lamp item: the light on and off sounds play when the room lighting goes between day and night.
+- The speaker button in the header mutes everything. Settings in the workshop turn workshop sounds off, set a volume for each group, and offer "Try every sound". All of this is kept per browser.
+- A browser plays nothing until the page has been clicked or a key pressed once.
 
 ## Not built yet
 
@@ -102,8 +126,8 @@ Select a webcam on its stand to see a rendered picture of the nearest running ma
 
 ## Shop browser, collets, wear and ink
 
-- The shop has a browser bar: back, forward, home, an address bar with in-game addresses, and bookmarks. Product pages show a 3D preview you can turn. Any other address shows a page saying the workshop has no internet.
-- A cutter fitted in a mill starts loose. Tighten it from the machine panel; starting the spindle from the workshop's control app while it is loose shows `WKS_TOOL_LOOSE`. A program file or external software starting the spindle gives no warning.
-- The machine view counts the material each cutter has removed and the ink each pen has drawn. Pen ink capacities are invented (about 1 km of line).
+- The shop on the laptop (robosprout) is a plain storefront: search, category chips, a grid of product cards each with a pre-rendered studio picture, a product page with an Add to basket and Order button, the basket, Orders, Your designs and the machine wizard. It has no browser bar.
+- A cutter fitted in a mill starts loose. Tighten it with the wrench of the machine view; starting the spindle from the workshop's control app while it is loose shows `WKS_TOOL_LOOSE`. A cutter whose collet size differs from the spindle's (the desktop mill takes ER11) is refused when you mount it. A program file or external software starting the spindle gives no warning.
+- The Simulation page counts the material each cutter has removed and the ink each pen has drawn. Pen ink capacities are invented (about 1 km of line).
 - Drag a bench's name sideways to move the bench along the row.
-- The shop's browser has a Help bookmark and a Reload button.
+- Machines in the shop: desktop and tool-changing 3-axis mills, two 5-axis mills (trunnion and head), a 1300 x 900 router, a mill with an extruder, a delta with a spindle, CoreXY, bed-slinger and delta filament printers, diode and CO2 lasers, two pen plotters, and SCARA and gantry pick and place.
