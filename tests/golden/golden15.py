@@ -1,4 +1,4 @@
-"""Golden scenario 15: the room itself: rename a bench; its name plate and task lamp are drawn."""
+"""Golden scenario 15: the room itself: rename a bench; its name plate is drawn."""
 
 
 def run(w) -> None:
@@ -18,7 +18,8 @@ def run(w) -> None:
         return next((item["location"]["surface"] for item in w.items().values() if "surface" in item["location"]), {})
 
     before = laptop()
-    w.page.mouse.move(465, 477)
+    lx, ly, _ = w._canvas_xy(next(iter(w.items())))
+    w.page.mouse.move(lx, ly)
     w.page.mouse.down()
     w.page.mouse.move(700, 480, steps=8)
     w.page.mouse.wheel(0, 100)

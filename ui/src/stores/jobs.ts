@@ -5,6 +5,7 @@ import { computed, onScopeDispose, shallowRef } from 'vue';
 // Ours
 import type { JobView } from '@shared-types/generated';
 import { use_services } from '../services';
+import { bench_sound } from '../sound';
 
 /** Tracks running jobs globally, including jobs started in another client. */
 export const use_jobs_store = defineStore('jobs', () => {
@@ -45,6 +46,7 @@ export const use_jobs_store = defineStore('jobs', () => {
             on_job: job => {
                 if (readback !== null) updates_during_read.set(job.job_id, job);
                 const jobs = new Map(active.value);
+                if (jobs.has(job.job_id) && (job.state === 'done' || job.state === 'failed')) bench_sound.play(job.state === 'done' ? 'success' : 'error');
                 apply(jobs, job);
                 active.value = jobs;
             },

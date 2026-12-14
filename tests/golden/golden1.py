@@ -5,18 +5,18 @@ def run(w) -> None:
     mill_id = next(e["id"] for e in w.catalogue if e["id"].startswith("mill_desktop_3axis"))
     stock_id = "stock_aluminum_6061_block_100_x_100_x_20"
     vbit_id = next(e["id"] for e in w.catalogue if e.get("sim_tool") == "vbit_90deg")
-    wanted = [mill_id, "vise_machine_75_mm", stock_id, "endmill_3mm", vbit_id]
+    wanted = [mill_id, "vise_machine_100_mm", stock_id, "endmill_3mm", vbit_id]
     w.order(wanted)
     w.open_parcels()
     mill, vise, stock, tool, vbit = (w.item(i) for i in wanted)
     for part in (vise, stock, tool):
         w.put_on(part, mill)
+    w.hold(mill, stock, "resting")
     w.select(mill)
-    w.page.select_option(f"[data-testid=hold-{stock}]", "resting")
     w.wait("resting stock on a mill to be marked loose", lambda: w.page.is_visible(f"[data-testid=loose-{stock}]"), 120)
     w.screenshot("loose")
-    w.page.select_option(f"[data-testid=hold-{stock}]", "vised")
-    w.page.wait_for_timeout(1500)
+    w.hold(mill, stock, "vised")
+    w.select(mill)
     w.check(w.items()[stock]["state"]["hold"] == "vised", "the stock is held in the vise")
     w.wait("held stock to lose the mark", lambda: not w.page.is_visible(f"[data-testid=loose-{stock}]"), 120)
     w.page.click("[data-testid=item-power]")
@@ -80,8 +80,8 @@ def run(w) -> None:
     w.send("G10 L20 P1 Z0")
     w.settle()
     w.run_program("slot.gcode", "G21\nG90\nG0 Z5\nG0 X-8 Y0\nM3 S10000\nG4 S3\nG1 Z-1 F600\nG1 X30 F600\nG0 Z5\nM5\n", 5)
-    w.wait("the cut to start", lambda: w.pieces()[0]["removed_mm3"] > 0, 600)
-    w.steady("the cut to finish", lambda: w.pieces()[0]["removed_mm3"])
+    w.wait("the cut to start", lambda: (w.pieces() or [{}])[0].get("removed_mm3", 0) > 0, 600)
+    w.steady("the cut to finish", lambda: (w.pieces() or [{}])[0].get("removed_mm3", 0))
     removed = w.pieces()[0]["removed_mm3"]
     # A 3 mm cutter, 1 mm deep, 30 mm into the block: about 91 mm3.
     w.check(75 < removed < 110, "the slot was cut with the fitted 3 mm cutter", removed_mm3=removed)
@@ -95,12 +95,13 @@ def run(w) -> None:
     w.put_on(vbit, mill)
     w.wait("the V-bit in the spindle", lambda: w.get(f"/sessions/{w.session()}/state")["machine"]["tool"]["active_tool"] == "vbit_90deg")
     w.select(mill)
-    w.page.select_option(f"[data-testid=hold-{stock}]", "resting")
+    w.hold(mill, stock, "resting")
+    w.select(mill)
     w.page.wait_for_timeout(1500)
     w.connect_control()
     w.run_program("groove.gcode", "G21\nG90\nG0 Z5\nG0 X-8 Y15\nM3 S10000\nG4 S3\nG1 Z-1 F600\nG1 X30 F600\nG0 Z5\nM5\n", 5)
-    w.wait("the groove to start", lambda: w.pieces()[0]["removed_mm3"] > removed + 1, 600)
-    total = w.steady("the groove to finish", lambda: w.pieces()[0]["removed_mm3"])
+    w.wait("the groove to start", lambda: (w.pieces() or [{}])[0].get("removed_mm3", 0) > removed + 1, 600)
+    total = w.steady("the groove to finish", lambda: (w.pieces() or [{}])[0].get("removed_mm3", 0))
     # A 90 degree V with a 0.2 mm flat, 1 mm deep, 30 mm into the block: about 36 mm3, far less than the flat cutter.
     codes = [warning.get("code") for warning in w.get(f"/sessions/{w.session()}/state").get("warnings", [])]
     w.check("WKS_PART_NOT_HELD" in codes, "cutting after the part was loosened warns that nothing holds it", warnings=codes)

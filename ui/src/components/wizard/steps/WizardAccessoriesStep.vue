@@ -1,6 +1,6 @@
 <template>
   <section class="accessories" aria-label="Accessories">
-    <p>Accessories without a device model are drawn as shapes on a link of the machine. Others are listed but cannot be written yet.</p>
+    <p>Fans and relay loads are wired to a board output. Most other accessories are only drawn on a link of the machine.</p>
     <ul class="accessories__placed" aria-label="Placed accessories">
       <li v-for="row in placed" :key="row.instance_id">
         <strong>{{ name_of(row.catalogue_id) }}</strong>
@@ -8,6 +8,11 @@
           @change="emit('move', row.instance_id, ($event.target as HTMLSelectElement).value)">
           <option v-for="link in links" :key="link" :value="link">{{ link }}</option>
         </select>
+        <label v-for="(axis, index) in AXES" :key="axis">{{ axis }} mm
+          <input type="number" class="accessories__position" :aria-label="`${axis} position of ${row.instance_id}`" step="5"
+            :value="row.transform.translation[index]" :disabled="disabled"
+            @change="place(row.instance_id, index as 0 | 1 | 2, $event)">
+        </label>
         <Button size="small" text :label="`Remove ${row.instance_id}`" :disabled="disabled" @click="emit('remove', row.instance_id)" />
       </li>
       <li v-if="placed.length === 0">No accessories placed.</li>
@@ -20,9 +25,9 @@
             <strong>{{ entry.name }}</strong>
             <span class="accessories__support">{{ entry.support }}</span>
             <p>{{ entry.summary }}</p>
-            <p v-if="!is_shape_only(entry)">Not written by the generator yet.</p>
+            <p>{{ accessory_note(entry.maps_to) }}</p>
           </div>
-          <Button size="small" outlined :label="`Add ${entry.name}`" :disabled="disabled || !is_shape_only(entry)"
+          <Button size="small" outlined :label="`Add ${entry.name}`" :disabled="disabled"
             @click="emit('add', entry.id, links[0] ?? 'frame')" />
         </li>
       </ul>
@@ -37,15 +42,19 @@ import { computed } from 'vue';
 
 // Ours
 import type { AccessoryPlacement, CatalogueEntry } from '@shared-types/generated';
-import { ACCESSORY_LINKS, SHAPE_ONLY_MAPPING } from '../../../composables/use_accessories';
+import { ACCESSORY_LINKS, accessory_note } from '../../../composables/use_accessories';
 
 const props = defineProps<{ entries: CatalogueEntry[]; placed: AccessoryPlacement[]; disabled: boolean }>();
-const emit = defineEmits<{ add: [id: string, link: string]; remove: [instance: string]; move: [instance: string, link: string] }>();
+const emit = defineEmits<{ add: [id: string, link: string]; remove: [instance: string]; move: [instance: string, link: string];
+    place: [instance: string, axis: 0 | 1 | 2, value_mm: number] }>();
 const links = [...ACCESSORY_LINKS];
 
-/** True for an accessory the generator can draw on a link. */
-function is_shape_only(entry: CatalogueEntry): boolean {
-    return entry.maps_to === SHAPE_ONLY_MAPPING;
+const AXES = ['X', 'Y', 'Z'] as const;
+
+/** Reports an edited coordinate; an empty or invalid field changes nothing. */
+function place(instance: string, axis: 0 | 1 | 2, event: Event): void {
+    const value = (event.target as HTMLInputElement).valueAsNumber;
+    if (Number.isFinite(value)) emit('place', instance, axis, value);
 }
 
 /** Display name of a catalogue id. */
@@ -66,5 +75,6 @@ const groups = computed(() => {
 .accessories ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
 .accessories li { display: flex; justify-content: space-between; gap: 1rem; align-items: start; }
 .accessories p { margin: .15rem 0 0; font-size: .88rem; color: var(--p-text-muted-color); }
+.accessories__position { width: 5rem; }
 .accessories__support { margin-left: .5rem; font-size: .8rem; color: var(--p-text-muted-color); }
 </style>

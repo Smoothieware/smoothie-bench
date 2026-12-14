@@ -66,7 +66,10 @@ class Workshop:
 
     def wait(self, what: str, probe, seconds: int = 300):
         for _ in range(seconds):
-            value = probe()
+            try:
+                value = probe()
+            except (IndexError, KeyError, TypeError):
+                value = None  # the state it reads is not there yet (a slow machine); the timeout below still ends a real failure
             if value:
                 return value
             self.page.wait_for_timeout(1000)
@@ -136,7 +139,7 @@ class Workshop:
             sealed = self.sealed_parcels()
             if not sealed:
                 return
-            unbox = self.page.locator("[data-testid=open-all-parcels], [data-testid=unbox-skip]")
+            unbox = self.page.locator("[data-testid=open-all-parcels], [data-testid=unbox]")
             # On a loaded machine the camera may still be gliding when the click lands, so look again and click again.
             for _ in range(6):
                 if "floor" in self.items()[sealed[0]]["location"]:
@@ -153,7 +156,11 @@ class Workshop:
             else:
                 raise AssertionError(f"clicking parcel {sealed[0]} never offered to open it")
             every = self.page.locator("[data-testid=open-all-parcels]")
-            self.page.click(f"[data-testid={'open-all-parcels' if every.count() else 'unbox-skip'}]")
+            if every.count():
+                self.page.click("[data-testid=open-all-parcels]")
+            else:
+                # Enter opens the parcel in view at once.
+                self.page.keyboard.press("Enter")
             self.wait("a parcel to open", lambda: len(self.sealed_parcels()) < len(sealed))
             # Unpacking a machine goes on to create its board and definition.
             self.steady("the unpacking to finish", lambda: len(self.items()), quiet_s=8)
@@ -169,6 +176,135 @@ class Workshop:
         # Saving can take longer than any fixed pause on a software renderer.
         self.wait(f"{item_id} to be on the machine", lambda: "on_machine" in self.items()[item_id]["location"], 120)
         self.page.wait_for_timeout(1000)
+
+    def enter_machine(self, machine_id: str) -> None:
+        """Go into a machine the way a player does: select it, then click its core (the work area) in the room."""
+        self.page.keyboard.press("Escape")  # step back to the room first, as a player would
+        self.page.wait_for_timeout(2500)
+        self.select(machine_id)
+        x, y, box = self._canvas_xy(machine_id)
+        self.page.mouse.click(x, y)
+        self.page.wait_for_timeout(1200)
+
+    # The order of the tools along the rail of the machine view.
+    RAIL = ("taped", "glued", "screwed", "vised", "clamped", "vacuum", "magnetic", "wrench")
+
+    def rail_do(self, machine_id: str, tool: str, done, what: str, aim: str | None = None) -> None:
+        """Go into the machine, take a tool from the rail by keyboard and use it on things until `done`."""
+        rail_in_view = lambda: self.page.evaluate("name => window.__workshop.where(name)", f"rail:{tool}") is not None
+        self.enter_machine(machine_id)
+        self.page.wait_for_timeout(800)
+        if not rail_in_view():
+            # The click on the machine's middle can land on a tool mounted there; the panel's button is the other way in.
+            self.select(machine_id)
+            self.page.get_by_role("button", name="Open the machine view").click()
+            self.page.wait_for_timeout(1500)
+        self.page.evaluate("document.activeElement && document.activeElement.blur()")
+        self.wait("the tool rail to be in view", rail_in_view, 120)
+        for _ in range(self.RAIL.index(tool) + 1):
+            self.page.keyboard.press("u")
+        for _ in range(8):
+            if done():
+                break
+            if aim is not None:
+                ax, ay, _ = self._canvas_xy(aim)
+                self.page.mouse.move(ax, ay)
+            if tool != "wrench":
+                self.page.keyboard.press("n")
+            self.page.keyboard.press("Enter")
+            self.page.wait_for_timeout(1500)
+        self.wait(what, done, 120)
+        self.page.keyboard.press("Escape")
+        self.page.keyboard.press("Escape")
+        self.page.wait_for_timeout(800)
+
+    def _canvas_xy(self, item_id: str):
+        box = self.page.locator("canvas").first.bounding_box()
+        spot = self.page.evaluate("id => window.__workshop.screen_position(id)", item_id)
+        return box["x"] + spot["x"], box["y"] + spot["y"], box
+
+    def mount_by_pointer(self, item_id: str, machine_id: str, row: bool = False) -> None:
+        """Set a thing on a machine with the pointer alone; things hanging on the wall are carried down to the bench first."""
+        page = self.page
+        seen = len(self.errors)
+        page.keyboard.press("Escape")
+        page.focus("[data-testid=workshop-page]")
+        location = self.items()[item_id]["location"]
+        hung = "wall" in location
+        drawer = "drawer" in location
+        self.check(True, "mounting by pointer", item=item_id, location=location)
+        page.keyboard.press("2" if hung else "3" if drawer else "m" if row else "1")
+        page.wait_for_timeout(4000)
+        if drawer:
+            # Pull the drawer open by clicking its front (the fronts fill the lower part of this view).
+            box = page.locator("canvas").first.bounding_box()
+            self.screenshot("drawers-level")
+            opened = False
+            for fy in (0.26, 0.285, 0.32, 0.405, 0.59, 0.21, 0.3, 0.55, 0.75):
+                page.mouse.click(box["x"] + box["width"] / 2, box["y"] + box["height"] * fy)
+                page.wait_for_timeout(3000)
+                if page.evaluate("id => window.__workshop.screen_position(id)", item_id) is not None:
+                    opened = True
+                    break
+                # Wrong drawer: step back to the drawers level, so the next front is in view again.
+                page.keyboard.press("Escape")
+                page.focus("[data-testid=workshop-page]")
+                page.keyboard.press("3")
+                page.wait_for_timeout(2500)
+            self.check(opened, "the drawer was pulled open by clicking its front")
+        x, y, box = self._canvas_xy(item_id)
+        page.mouse.move(x, y)
+        page.mouse.down()
+        if hung or drawer:
+            edge = box["y"] + 12 if drawer else box["y"] + box["height"] - 12  # a drawer's view comes up to the bench at the top edge
+            page.mouse.move(box["x"] + 640, edge, steps=14)
+            page.wait_for_timeout(4000)
+        mx, my, _ = self._canvas_xy(machine_id)
+        for dx, dy in ((0, 0), (60, 100), (0, 60), (-40, 20), (40, -60)):
+            page.mouse.move(mx + dx, my + dy, steps=10)
+            page.wait_for_timeout(900)
+            page.mouse.up()
+            page.wait_for_timeout(1500)
+            if "on_machine" in self.items()[item_id]["location"]:
+                return
+            x, y, _ = self._canvas_xy(item_id)
+            page.mouse.move(x, y)
+            page.mouse.down()
+        page.mouse.up()
+        self.wait(f"{item_id} on the machine", lambda: "on_machine" in self.items()[item_id]["location"], 20)
+        # A drop the server refuses (outside the work area) is part of trying places: it is a 409, not a fault.
+        self.errors[seen:] = [e for e in self.errors[seen:] if "status of 409" not in e]
+
+    def rocker_click(self, machine_id: str) -> None:
+        """Press the machine's own power rocker."""
+        page = self.page
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(4000)
+        box = page.locator("canvas").first.bounding_box()
+        spot = page.evaluate("id => window.__workshop.where('power', id)", machine_id)
+        self.check(spot is not None, "the power rocker can be found on screen")
+        page.mouse.click(box["x"] + spot["x"], box["y"] + spot["y"])
+
+    def instrument(self, machine_id: str, back: int) -> None:
+        """Use an instrument of the rail, counted from its far end (1 is the last one laid out)."""
+        self.select(machine_id)
+        self.page.click("[data-testid=item-machine-view]")  # still a card button: entering by pointer from inside the machine view hangs here
+        self.page.wait_for_timeout(800)
+        self.page.evaluate("document.activeElement && document.activeElement.blur()")
+        for _ in range(back):
+            self.page.keyboard.press("Shift+U")
+        self.page.keyboard.press("Enter")
+        self.page.wait_for_timeout(1500)
+        self.page.keyboard.press("Escape")
+        self.page.keyboard.press("Escape")
+        self.select(machine_id)
+
+    def hold(self, machine_id: str, stock_id: str, hold: str) -> None:
+        """Set how a blank is held; using the tool that holds it again takes it off."""
+        now = self.items()[stock_id]["state"]["hold"]
+        if now == hold:
+            return
+        self.rail_do(machine_id, now if hold == "resting" else hold, lambda: self.items()[stock_id]["state"]["hold"] == hold, f"{stock_id} to be {hold}")
 
     def connect_control(self) -> None:
         self.computer("control")

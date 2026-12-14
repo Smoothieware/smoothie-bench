@@ -22,6 +22,15 @@ export class SystemService {
         return this.api.request({ method: 'GET', path: '/setup_status', guard: is_setup_status });
     }
 
+    /** Whether the bench serves the staged smoothie-control web app under `/control/` (see `tools/stage_control.sh`). */
+    public async is_control_app_staged(): Promise<boolean> {
+        try {
+            return (await fetch('/control/', { method: 'HEAD' })).ok;
+        } catch {
+            return false;
+        }
+    }
+
     /** Version and network exposure reported by the running bench. */
     public version(signal?: AbortSignal): Promise<ServiceResult<VersionInfo>> {
         return this.api.request({ method: 'GET', path: '/version', guard: is_version_info, is_version_discovery: true, signal });

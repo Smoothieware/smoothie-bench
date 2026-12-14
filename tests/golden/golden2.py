@@ -52,7 +52,7 @@ def run(w) -> None:
     w.screenshot("printing")
     w.close_computer()
     w.select(printer)
-    w.page.click("[data-testid=remove-print]")
+    w.instrument(printer, 1)
     part = w.wait("the part item", lambda: next((i for i in w.items().values() if i["catalogue_id"] == "printed_part"), None))
     w.wait("an empty plate", lambda: [p for p in w.pieces()[:1] if p["volume_mm3"] == 0])
     size = part["size_mm"]

@@ -6,7 +6,7 @@ from golden7 import program
 def run(w) -> None:
     mill_id = next(e["id"] for e in w.catalogue if e["id"].startswith("mill_desktop_3axis"))
     stock_id = "stock_aluminum_6061_block_100_x_100_x_20"
-    wanted = [mill_id, mill_id, "vise_machine_75_mm", "vise_machine_75_mm", stock_id, "endmill_3mm", "endmill_3mm"]
+    wanted = [mill_id, mill_id, "vise_machine_100_mm", "vise_machine_100_mm", stock_id, "endmill_3mm", "endmill_3mm"]
     w.page.click("[data-testid=workshop-add-right]")
     w.page.wait_for_timeout(1500)
     w.order(wanted)
@@ -15,7 +15,7 @@ def run(w) -> None:
     def all_of(catalogue_id: str) -> list:
         return sorted(i["item_id"] for i in w.items().values() if i["catalogue_id"] == catalogue_id)
 
-    mills, vises, tools, stock = all_of(mill_id), all_of("vise_machine_75_mm"), all_of("endmill_3mm"), w.item(stock_id)
+    mills, vises, tools, stock = all_of(mill_id), all_of("vise_machine_100_mm"), all_of("endmill_3mm"), w.item(stock_id)
     w.check(len(mills) == len(vises) == len(tools) == 2, "two mills, vises and cutters", mills=mills)
     first, second = mills
     for mill, vise, tool in zip(mills, vises, tools):
@@ -25,7 +25,8 @@ def run(w) -> None:
     def load(mill: str) -> None:
         w.put_on(stock, mill)
         w.select(mill)
-        w.page.select_option(f"[data-testid=hold-{stock}]", "vised")
+        w.hold(mill, stock, "vised")
+        w.select(mill)
         w.page.wait_for_timeout(1500)
 
     def unload(mill: str) -> None:

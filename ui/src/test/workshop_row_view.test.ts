@@ -3,7 +3,7 @@ import { level_above, pose_for } from '../three/workshop/camera_levels';
 import { bench_frames } from '../three/workshop/workshop_layout';
 import type { Slot } from '@shared-types/generated';
 
-const bench = (id: string): Slot => ({ slot_id: id, label: id, kind: { workbench: { width_mm: 1200, depth_mm: 700, height_mm: 900, wall_columns: 40, wall_rows: 30, drawers: 3, leg_mm: 0 } } }) as unknown as Slot;
+const bench = (id: string): Slot => ({ slot_id: id, label: id, kind: { workbench: { width_mm: 1200, depth_mm: 700, height_mm: 900, wall_columns: 40, wall_rows: 30, drawers: [{ inner_x_mm: 600, inner_y_mm: 500, inner_z_mm: 120, mass_limit_g: 15000 }], leg_mm: 0 } } }) as unknown as Slot;
 
 describe('row view', () => {
     it('centres on the whole row and stands further back than one bench', () => {

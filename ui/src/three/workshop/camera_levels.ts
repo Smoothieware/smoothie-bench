@@ -2,7 +2,7 @@
 import { WORKSHOP_TUNING } from '../../workshop/tuning';
 import type { FocusLevel } from '../../workshop/tuning';
 import type { BenchFrame, Vec3 } from './workshop_layout';
-import { TABLE_HEADROOM_M, wall_top_y } from './workshop_layout';
+import { drawer_rows, drawer_travel_m, TABLE_HEADROOM_M, wall_top_y } from './workshop_layout';
 
 /** A camera pose: where the eye is and what it looks at. */
 export interface CameraPose { eye: Vec3; target: Vec3 }
@@ -18,7 +18,7 @@ export function fit_distance(extent_w: number, extent_h: number, fov_deg: number
 }
 
 /** The pose for one focus level on one bench (plan 21 section 21.3). A narrow window pulls back instead of cropping. */
-export function pose_for(level: FocusLevel, frame: BenchFrame, fov_deg: number, aspect: number, row: readonly BenchFrame[] = [frame]): CameraPose {
+export function pose_for(level: FocusLevel, frame: BenchFrame, fov_deg: number, aspect: number, row: readonly BenchFrame[] = [frame], open_drawer = -1): CameraPose {
     const centre_x = frame.left_x + frame.width / 2;
     const top = wall_top_y(frame);
     switch (level) {
@@ -36,9 +36,19 @@ export function pose_for(level: FocusLevel, frame: BenchFrame, fov_deg: number, 
             return { eye: { x: centre_x, y: target.y, z: target.z + distance }, target };
         }
         case 'drawers': {
-            const unit = WORKSHOP_TUNING.drawer_unit_height_m;
-            const target = { x: centre_x, y: frame.height - unit / 2, z: frame.depth / 2 };
-            const distance = fit_distance(frame.width, unit * 1.6, fov_deg, aspect, 0.85);
+            const inner = frame.drawer_inner_mm[open_drawer];
+            if (inner !== undefined) {
+                // A drawer is out: look down into its tray from the front (plan 21 section 21.3).
+                const travel = drawer_travel_m(frame, open_drawer);
+                const rows = drawer_rows(frame)[open_drawer] ?? { top: frame.height, bottom: frame.height - 0.15 };
+                const target = { x: frame.left_x + frame.width / 2, y: (rows.top + rows.bottom) / 2, z: frame.depth / 2 + travel / 2 };
+                const distance = fit_distance(frame.width + 0.1, travel + 0.5, fov_deg, aspect, 0.7);
+                const pitch = 65 * DEG;
+                return { eye: { x: target.x, y: target.y + Math.sin(pitch) * distance, z: target.z + Math.cos(pitch) * distance }, target };
+            }
+            const unit = frame.height - WORKSHOP_TUNING.top_thickness_m;
+            const target = { x: centre_x, y: frame.height - WORKSHOP_TUNING.top_thickness_m - unit / 2, z: frame.depth / 2 };
+            const distance = fit_distance(frame.width, unit * 1.3, fov_deg, aspect, 0.85);
             const pitch = 20 * DEG;
             return { eye: { x: centre_x, y: target.y + Math.sin(pitch) * distance, z: target.z + Math.cos(pitch) * distance }, target };
         }

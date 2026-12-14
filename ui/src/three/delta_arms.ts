@@ -84,9 +84,29 @@ function rotary_rods(g: Required<Rotary>, effector: Vector3): Rod[] {
     return rods;
 }
 
+type Scara = Extract<KinematicsDefinition, { type: 'scara' }>;
+
+/** Height of the SCARA's upper arm above the table plane; the forearm runs just under it. */
+const SCARA_ARM_MM = 112;
+const SCARA_FOREARM_MM = 92;
+
+/** Upper arm and forearm of a Morgan SCARA reaching `effector` (the same solve as `bench_machine`'s). */
+function scara_rods(g: Required<Scara>, effector: Vector3): Rod[] {
+    const [ox, oy] = g.offset as [number, number];
+    const [x, y] = [effector.x - ox, effector.y - oy];
+    const [l1, l2] = [g.arm1_length, g.arm2_length];
+    const c2 = Math.max(-0.95, Math.min(0.95, (x * x + y * y - l1 * l1 - l2 * l2) / (2 * l1 * l1)));
+    const theta = -(Math.atan2(x, y) - Math.atan2(l1 + l2 * c2, l2 * Math.sqrt(1 - c2 * c2)));
+    const elbow = [ox + l1 * Math.cos(theta), oy + l1 * Math.sin(theta)] as const;
+    return [
+        { from: new Vector3(ox, oy, SCARA_ARM_MM), to: new Vector3(elbow[0], elbow[1], SCARA_ARM_MM) },
+        { from: new Vector3(elbow[0], elbow[1], SCARA_FOREARM_MM), to: new Vector3(effector.x, effector.y, SCARA_FOREARM_MM) },
+    ];
+}
+
 /** How many rods the machine draws (0 for machines without parallel arms). */
 export function rod_count(kinematics: KinematicsDefinition): number {
-    return kinematics.type === 'delta' ? 3 : kinematics.type === 'rotary_delta' ? 6 : 0;
+    return kinematics.type === 'delta' ? 3 : kinematics.type === 'rotary_delta' ? 6 : kinematics.type === 'scara' ? 2 : 0;
 }
 
 /** The rods with the effector at `effector`. */
@@ -95,5 +115,6 @@ export function delta_rods(kinematics: KinematicsDefinition, effector: Vector3):
         return linear_rods(kinematics, effector);
     }
     // The server sends every field of the geometry (serde fills the firmware defaults).
+    if (kinematics.type === 'scara') return scara_rods(kinematics as Required<Scara>, effector);
     return kinematics.type === 'rotary_delta' ? rotary_rods(kinematics as Required<Rotary>, effector) : [];
 }

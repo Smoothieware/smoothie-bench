@@ -3,6 +3,9 @@
     <ErrorBoundary v-if="session_store.session?.kind === 'live'" label="Pendant">
       <MachinePendant :key="session_store.session.id" :machine_id="session_store.session.machine_id" />
     </ErrorBoundary>
+    <ErrorBoundary v-if="session_store.session?.kind === 'live'" label="Control screen">
+      <ControlScreenDock :key="session_store.session.id" :machine_id="session_store.session.machine_id" />
+    </ErrorBoundary>
     <ErrorBoundary label="Status strip">
       <StatusStrip
         :connection_state="session_store.connection_state"
@@ -164,6 +167,7 @@
           :pin_corner="pin_corner"
           @camera="on_camera"
           @pin_corner="on_pin_corner"
+          @panel_button="on_panel_button"
           @cancel_pin="pin_corner = undefined"
           @restore_context="workpiece_store.refresh_tiles()"
         />
@@ -249,6 +253,9 @@ import { useRoute } from 'vue-router';
 // Ours
 import DockLayout from '../components/simulation/DockLayout.vue';
 import MachinePendant from '../components/workshop/MachinePendant.vue';
+import { use_control_screen_store } from '../stores/control_screen';
+import { use_workshop_store } from '../stores/workshop';
+import ControlScreenDock from '../components/workshop/ControlScreenDock.vue';
 import ErrorBoundary from '../components/ErrorBoundary.vue';
 import CameraPanel from '../components/CameraPanel.vue';
 import BoardTransport from '../components/BoardTransport.vue';
@@ -287,6 +294,8 @@ import type { ViewCamera, ViewportPx } from '@shared-types/generated';
 const services = use_services();
 const route = useRoute();
 const session_store = use_session_store();
+const workshop_store = use_workshop_store();
+const control_screen = use_control_screen_store();
 const preferences = use_ui_preferences_store();
 const dialogs = use_dialog_host();
 const lifetime = new AbortController();
@@ -376,6 +385,15 @@ function start_pin_selection(): void {
 }
 
 /** Returns the selected footprint to the bounding-box fields. */
+/** The POWER button on the machine's front panel switches the machine on or off, like the one in the shop. */
+function on_panel_button(name: string): void {
+    if (session_store.session === null) return;
+    const machine_id = session_store.session.machine_id;
+    const item = workshop_store.items.find(candidate => candidate.location !== 'trash' && typeof candidate.kind !== 'string' && 'machine' in candidate.kind && candidate.kind.machine.machine_id === machine_id);
+    if (item === undefined) return;
+    if (name === 'power') void workshop_store.set_power(item.item_id, !item.state.powered); else control_screen.press_button(name, item.item_id);
+}
+
 function on_pin_corner(xy: [number, number]): void {
     if (pin_corner.value === 1) {
         first_pin_corner.value = xy;

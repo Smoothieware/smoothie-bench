@@ -1,0 +1,47 @@
+/**
+ * The bed of a machine as the room draws it, in the machine's own frame: offsets in millimetres from the bed centre,
+ * +x to the right and +y to the back. An offset is stored as the item's `table_placement` and the simulator gets the
+ * same number, so the room and the cut agree.
+ */
+
+/** A place on a bed, from its centre. */
+export interface Offset { x_mm: number; y_mm: number }
+
+/** The bed of a drawn model: half extents, top above the item's centre (m) and centre from the item's centre. */
+export interface BedPlace { half: Offset; top_m: number; centre: Offset }
+
+type Size = readonly [number, number, number];
+const MM = 0.001;
+
+/** Half width and half depth of the bed (the bed mesh of `item_visual`). */
+export function bed_half_mm(host_size_mm: Size): Offset { return { x_mm: host_size_mm[0] * 0.35, y_mm: host_size_mm[1] * 0.35 }; }
+
+/** Height of the bed surface above the machine's feet, metres. */
+export function bed_top_m(host_size_mm: Size): number { return host_size_mm[2] * 0.17 * MM; }
+
+/** Whether a point lies over the bed. */
+export function is_over_bed(offset: Offset, host_size_mm: Size, half = bed_half_mm(host_size_mm)): boolean {
+    return Math.abs(offset.x_mm) <= half.x_mm && Math.abs(offset.y_mm) <= half.y_mm;
+}
+
+/** Keeps a thing of the given footprint on the bed (one too big for it stays centred), rounded to 0.1 mm. */
+export function clamp_to_bed(offset: Offset, host_size_mm: Size, item_size_mm: Size, half = bed_half_mm(host_size_mm)): Offset {
+    const keep = (value: number, limit: number): number => Math.round(Math.max(-limit, Math.min(limit, value)) * 10) / 10 + 0;
+    return { x_mm: keep(offset.x_mm, Math.max(0, half.x_mm - item_size_mm[0] / 2)), y_mm: keep(offset.y_mm, Math.max(0, half.y_mm - item_size_mm[1] / 2)) };
+}
+
+/** A world point seen from a machine standing at `host` and turned by `rotation_y` radians. */
+export function offset_of(point: { x: number; z: number }, host: { x: number; z: number }, rotation_y: number): Offset {
+    const dx = point.x - host.x;
+    const dz = point.z - host.z;
+    const [cos, sin] = [Math.cos(rotation_y), Math.sin(rotation_y)];
+    return { x_mm: (dx * cos - dz * sin) / MM, y_mm: -(dx * sin + dz * cos) / MM };
+}
+
+/** The world x and z of a bed offset; the inverse of [`offset_of`]. */
+export function point_of(offset: Offset, host: { x: number; z: number }, rotation_y: number): { x: number; z: number } {
+    const x = offset.x_mm * MM;
+    const z = -offset.y_mm * MM;
+    const [cos, sin] = [Math.cos(rotation_y), Math.sin(rotation_y)];
+    return { x: host.x + x * cos + z * sin, z: host.z - x * sin + z * cos };
+}

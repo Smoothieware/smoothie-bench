@@ -1,130 +1,126 @@
 // External
 import * as THREE from 'three';
-
 // Ours
-import type { ShopEntry, Item, Location, Workshop } from '@shared-types/generated';
-import { WORKSHOP_TUNING } from '../../workshop/tuning';
+import type { ShopEntry, Item, Workshop } from '@shared-types/generated';
+import type { MachineDefinition } from '@shared-types/generated';
 import type { FocusLevel } from '../../workshop/tuning';
-import { blend, pose_for } from './camera_levels';
+import { pose_for } from './camera_levels';
 import { install_lights } from './daylight';
-import { build_stack_light, stack_light_state } from './stack_light';
+import { build_item_group } from './item_group';
+import { RoomWorld } from './room_world';
+import { CURSORS } from './cursors';
+import { MachineModels } from './machine_models';
+import { ToolRail } from './tool_rail';
+import { ESTOP, ROCKER } from './power_rocker';
 import type { DaylightMode } from './daylight';
-import type { CameraPose } from './camera_levels';
-import { build_item_visual, dispose_visual } from './item_visual';
-import { build_outline } from './outline';
+import { dispose_visual } from './item_visual';
 import { watch_long_press } from './long_press';
 import { OpenFrames } from './open_frames';
-import { DRAWER_TRAY_M, bench_frames, item_centre, on_machine_centre, visible_items, wall_top_y } from './workshop_layout';
+import { bench_frames, visible_items } from './workshop_layout';
+import { item_world_centre } from './item_world_centre';
+import { ViewShift, panel_tag_at } from '../panel_pick';
 import type { BenchFrame } from './workshop_layout';
 import type { CableLink } from '../../workshop/links';
 import { bench_dressing } from './bench_dressing';
+import { plate_slot_under } from './plate_pick';
+import { build_lamp, lamp_model_of, saved_pose } from './task_lamp';
+import { show_grips } from './task_lamp_grips';
+import { LampHand, lamp_head_screen, relight_lamp, rig_of } from './task_lamp_hand';
 import { Dwell, dwell_zone } from './drag_dwell';
 import type { DwellAction } from './drag_dwell';
 import { drag_box, ids_in_box } from './box_select';
-import { cable_visual } from './cable_visual';
+import { lay_cables } from './cable_visual';
+import { item_hint } from '../../workshop/item_hint';
 import { RenderGate } from './render_gate';
-import { drop_target } from './drop_target';
-import { build_hanger, hanger_for } from './hanger_visual';
+import { Hand } from './hand';
+import { Glide } from './glide';
+import { build_bench, make_pegboard_texture } from './bench_build';
+import { item_screen_position } from './item_screen';
+import { ListenerSet } from './listener_set';
+import { wheel_intent } from './wheel_intent';
+import { bench_part_click, DrawerControl, first_bench_part } from './drawer_control';
+import { HOOD, HOOD_WORDS, Lids } from './laptop_lid';
+import { Mechanisms } from './mechanisms';
+import { RoomCamera } from './room_camera';
+import { RoomMarks } from './room_marks';
+import { parcel_pose, tray_items } from './machine_view';
+import { MachineStage } from './machine_stage';
+import { StageFocus } from './stage_focus';
+import { WorkBeds } from './work_beds';
+import { ParcelOpening } from './parcel_opening';
+import type { PropState } from './room_props';
+import type { UnboxPlan } from '../../workshop/unbox_plan';
+import type { WorkshopSceneEvents } from './scene_events';
 
-/** What the scene reports to the page; the scene never calls the server. */
-export interface WorkshopSceneEvents {
-    /** An item was clicked without dragging. */
-    on_item_click: (item_id: string, is_added: boolean) => void;
-    /** A box dragged over a bench top selected these items. */
-    on_box_select: (item_ids: string[]) => void;
-    /** An item was dropped at a place (the server validates it). */
-    on_item_drop: (item_id: string, to: Location) => void;
-    /** A drag ended on nothing legal: the item springs back. */
-    on_cancel: () => void;
-    /** A bench part was clicked: focus that bench and level. */
-    on_focus_request: (bench_index: number, level: FocusLevel) => void;
-    /** An item was right-clicked at a screen position. */
-    on_item_context?: (item_id: string, client_x: number, client_y: number) => void;
-    /** The pointer entered an item, or left them all. */
-    on_item_hover?: (item_id: string | null) => void;
-    on_item_double?: (item_id: string) => void;
-    /** Whether a dragged item can be fitted to a machine, and the drop that does it. */
-    can_mount?: (item_id: string) => boolean; on_item_mount?: (item_id: string, machine_id: string) => void;
-}
+export type { WorkshopSceneEvents } from './scene_events';
 
 const DRAG_THRESHOLD_PX = 5;
 
-/** Whether a scene node belongs to an item's group. */
-/** The hanger a dragged item would hang on. */
-const hung_on = (entry: Parameters<typeof hanger_for>[0] | undefined) => (entry === undefined ? undefined : hanger_for(entry));
-
-function inside_item(node: THREE.Object3D | null): boolean {
-    for (let current = node; current !== null; current = current.parent) {
-        if (current.name.startsWith('item:')) return true;
-    }
+/** Whether a mesh is part of a machine's drawn model (the holder the model is mounted in is named `model`). */
+function is_in_model(node: THREE.Object3D | undefined): boolean {
+    for (let at = node ?? null; at !== null; at = at.parent) if (at.name === 'model') return true;
     return false;
 }
 
-/** A text sprite floating over an item. */
-function label_sprite(text: string): THREE.Sprite {
-    const canvas = document.createElement('canvas');
-    canvas.width = 256; canvas.height = 64;
-    const context = canvas.getContext('2d');
-    if (context !== null) {
-        context.fillStyle = 'rgba(20,22,26,0.75)'; context.fillRect(0, 0, 256, 64);
-        context.fillStyle = '#e9ecf1'; context.font = '24px sans-serif'; context.textAlign = 'center'; context.textBaseline = 'middle';
-        context.fillText(text.slice(0, 22), 128, 32);
-    }
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthTest: false }));
-    sprite.scale.set(0.24, 0.06, 1);
-    return sprite;
-}
-
-
 export class WorkshopScene {
     private readonly renderer: THREE.WebGLRenderer;
+    private readonly stage_focus: StageFocus;
+    private readonly stage = new MachineStage();
+    private orbit_from: { x: number; y: number } | null = null;
     private readonly scene = new THREE.Scene();
-    private readonly camera = new THREE.PerspectiveCamera(40, 1, 0.05, 40);
+    public readonly eye = new RoomCamera(() => this.view?.item_id ?? `${this.frames[this.bench_index]?.slot_id ?? ''}:${this.level}`);
     private readonly raycaster = new THREE.Raycaster();
-    private readonly room = new THREE.Group();
+    public readonly room = new THREE.Group();
     private readonly item_meshes = new Map<string, THREE.Group>();
     private frames: BenchFrame[] = [];
+    private readonly shift = new ViewShift(() => this.eye.camera); private panel_tag = (): string | null => panel_tag_at(this.raycaster, [...this.item_meshes.values()]);
     private catalogue = new Map<string, ShopEntry>();
     private level: FocusLevel = 'overview';
     private bench_index = 0;
-    private pose: CameraPose | null = null;
-    private from_pose: CameraPose | null = null;
-    private to_pose: CameraPose | null = null;
-    private transition_start = 0;
-    private is_reduced_motion = false;
     private is_high_contrast = false;
     private readonly open_frames = new OpenFrames();
-    private readonly outlines: THREE.Group[] = [];
+    private readonly lids = new Lids();
+    private readonly mechanisms = new Mechanisms();
+    private readonly marks: RoomMarks;
     private hovered: string | null = null;
     private mount_id: string | null = null;
     private selected: string | null = null;
     private group_ids: ReadonlySet<string> = new Set();
-    /** Which drawer of each bench is pulled out; one at a time, the top one by default. */
-    private readonly open_drawers = new Map<string, number>();
+    /** Which drawer of each bench is pulled out (one at a time, all shut at first) and how far. */
+    private readonly drawers = new DrawerControl({
+        room: this.room, is_reduced_motion: () => this.eye.is_reduced_motion, frames: () => this.frames, resync: () => this.resync(), on_change: (slot_id, drawer) => this.events.on_drawer_change?.(slot_id, drawer),
+        reaim: slot_id => { if (this.level === 'drawers' && this.view === null && this.frames[this.bench_index]?.slot_id === slot_id) this.focus_on(this.bench_index, 'drawers'); },
+        wake: () => this.gate.wake(),
+    });
     private last_sync: { workshop: Workshop; catalogue: readonly ShopEntry[]; cables: readonly CableLink[] } | null = null;
-    private held: { item_id: string; group: THREE.Group; start_x: number; start_y: number; is_dragging: boolean; yaw_deg: number; turn_deg: number } | null = null;
+    private readonly hand: Hand;
+    public readonly rail = new ToolRail();
+    private readonly glide = new Glide();
+    private readonly lamp_hand = new LampHand();
+    public readonly models = new MachineModels(); // Machines drawn from their definitions.
+    private readonly bound_abort = (event: Event): void => { this.orbit_from = null; this.hand.abort(event); if (event.type !== 'keydown') this.lamp_hand.release(); };
+    /** The one thing the camera is close in on: a machine, or a parcel being opened. */
+    public view: { kind: 'machine' | 'parcel'; item_id: string } | null = null;
+    private opening: ParcelOpening | null = null;
+    private readonly beds = new WorkBeds(this.item_meshes, id => this.catalogue.get(this.host_catalogue_id(id)), id => this.workshop_items[id]);
     private frame_handle = 0;
+    public readonly world: RoomWorld;
     private readonly gate = new RenderGate(window);
     private readonly pegboard_texture: THREE.CanvasTexture;
+    private readonly listeners = new ListenerSet();
     private readonly bound_down = (event: PointerEvent): void => this.pointer_down(event);
     private readonly bound_move = (event: PointerEvent): void => this.pointer_move(event);
     private readonly bound_wheel = (event: WheelEvent): void => this.wheel(event);
     /** Whether dropped items land on a 50 mm grid (key G). */
     private is_grid_on = false;
     private readonly dwell = new Dwell(action => this.dwelled(action));
-    /** The user's zoom of a bench view, per bench and level. */
-    private readonly zooms = new Map<string, number>();
     private readonly bound_up = (event: PointerEvent): void => this.pointer_up(event);
     private readonly bound_hover = (event: PointerEvent): void => this.hover(event);
     private readonly bound_context = (event: MouseEvent): void => this.context(event);
-    private readonly bound_double = (event: MouseEvent): void => {
-        const item_id = this.item_at(event);
-        if (item_id !== null) this.events.on_item_double?.(item_id);
-    };
-    /** Green marker under a dragged item showing where it would land. */
-    private marker: THREE.Mesh | null = null;
+    private readonly bound_double = (event: MouseEvent): void => { this.set_ray(event); const slot_id = plate_slot_under(this.raycaster, this.room); if (slot_id !== null) { this.events.on_plate_double?.(slot_id); return; } const item_id = this.item_at(event); if (item_id !== null) this.events.on_item_double?.(item_id); };
     /** Leaving the canvas, for instance onto the hover controls, forgets what was under the pointer. */
     private readonly bound_leave = (): void => {
+        this.events.on_hint?.(null);
         if (this.hovered === null) return;
         this.hovered = null;
         this.refresh_labels();
@@ -132,114 +128,194 @@ export class WorkshopScene {
     };
     private stop_long_press: () => void = () => undefined;
     /** Creates the scene on a canvas. */
-    public constructor(private readonly canvas: HTMLCanvasElement, private readonly events: WorkshopSceneEvents) {
+    public constructor(public readonly canvas: HTMLCanvasElement, private readonly events: WorkshopSceneEvents) {
         this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        this.set_daylight = install_lights(this.scene);
+        this.stage_focus = new StageFocus(this.renderer);
+        const light = install_lights(this.scene);
+        this.world = new RoomWorld(this.scene, this.renderer);
+        this.set_daylight = mode => { light(mode); this.world.tick(mode); this.gate.wake(); };
         this.scene.add(this.room);
-        const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 20), new THREE.MeshStandardMaterial({ color: 0x2a2c33, roughness: 0.95 }));
-        floor.rotation.x = -Math.PI / 2;
-        this.scene.add(floor);
-        this.pegboard_texture = this.make_pegboard_texture();
+        this.marks = new RoomMarks(this.room, this.item_meshes);
+        this.hand = new Hand({
+            canvas, events,
+            room: this.room,
+            meshes: this.item_meshes,
+            frames: () => this.frames,
+            workshop: () => this.last_sync?.workshop,
+            entry_of: id => this.catalogue.get(id),
+            is_lid_open: id => this.lids.is_open(id),
+            is_grid_on: () => this.is_grid_on,
+            stage: () => this.view?.item_id ?? null,
+            // A drawer front under the pointer wins over mounting. A wall does not: seen from the front, a machine's open
+            // frame always has the wall behind it, so the wall would otherwise make mounting impossible.
+            mount_under: (item_id, ray, is_wall_or_drawer, is_on_tray) => {
+                const is_fittable = events.can_mount?.(item_id) === true;
+                const stage = this.view?.item_id;
+                if (stage !== undefined) return !is_on_tray && is_fittable && this.beds.is_over_machine(stage, ray) ? stage : null;
+                return is_wall_or_drawer ? null : this.open_frames.mount_under(ray, item_id, is_fittable);
+            },
+            beds: () => this.beds,
+            cables_moved: () => lay_cables(this.room, this.item_meshes, this.last_sync?.cables ?? []),
+            is_over_bin: ray => this.world.props.pick(ray) === 'bin',
+            glide: this.glide,
+            group_ids: () => this.group_ids,
+            aim: event => { this.set_ray(event); return this.raycaster; },
+            picked_up: group => { this.refresh_labels(); this.world.juice.squash(group, 0.12); },
+            set_mount: id => this.set_mount(id),
+            dragged: (event, ray) => this.drawer_dwell(event, ray),
+            put_down: id => { this.dwell.stop(); this.refresh_labels(); if (id !== null) this.world.landed(id); },
+            bin_lid: () => this.world.press('bin'),
+        });
+        this.pegboard_texture = make_pegboard_texture();
         canvas.style.touchAction = 'none'; // else the browser takes finger drags to scroll
-        canvas.addEventListener('pointerdown', this.bound_down);
-        window.addEventListener('wheel', this.bound_wheel, { passive: false });
-        window.addEventListener('pointermove', this.bound_move);
-        window.addEventListener('pointerup', this.bound_up);
-        canvas.addEventListener('pointermove', this.bound_hover);
-        canvas.addEventListener('contextmenu', this.bound_context);
-        canvas.addEventListener('dblclick', this.bound_double);
-        canvas.addEventListener('pointerleave', this.bound_leave);
+        this.listeners.add(canvas, 'pointerdown', this.bound_down as EventListener);
+        this.listeners.add(window, 'wheel', this.bound_wheel as EventListener, { passive: false });
+        this.listeners.add(window, 'pointermove', this.bound_move as EventListener);
+        this.listeners.add(window, 'pointerup', this.bound_up as EventListener);
+        this.listeners.add(canvas, 'pointermove', this.bound_hover as EventListener);
+        this.listeners.add(canvas, 'contextmenu', this.bound_context as EventListener);
+        this.listeners.add(canvas, 'dblclick', this.bound_double as EventListener);
+        this.listeners.add(canvas, 'pointerleave', this.bound_leave);
         // A resting finger is a right click; the item it was about to drag is let go.
-        this.stop_long_press = watch_long_press(canvas, event => { this.held = null; this.show_marker(null); this.context(event); });
+        this.stop_long_press = watch_long_press(canvas, event => { this.hand.forget(); this.context(event); });
+        this.listeners.add(window, 'keydown', this.bound_abort, { capture: true });
+        this.listeners.add(window, 'pointercancel', this.bound_abort);
+        this.listeners.add(window, 'blur', this.bound_abort);
         this.resize();
         this.loop();
     }
-
     /** Respects the reduced-motion setting: camera moves become instant. */
-    public set_reduced_motion(value: boolean): void { this.is_reduced_motion = value; }
-
-    /** Chooses between the thin and the high-contrast outline. */
+    public set_reduced_motion(value: boolean): void { this.eye.is_reduced_motion = value; this.world.juice.is_reduced_motion = value; }
     /** Lights the room for a mode (the clock, always day or always night). */
     public set_daylight: (mode: DaylightMode) => void;
     public set_high_contrast(value: boolean): void { this.is_high_contrast = value; this.refresh_labels(); }
-
     /** The level and bench the camera frames. */
     public get focus(): { level: FocusLevel; bench_index: number } { return { level: this.level, bench_index: this.bench_index }; }
-
     /** Moves the camera to a bench and level (smoothly, or at once with reduced motion). */
     public focus_on(bench_index: number, level: FocusLevel): void {
         const frame = this.frames[Math.max(0, Math.min(bench_index, this.frames.length - 1))];
         if (frame === undefined) return;
         this.bench_index = this.frames.indexOf(frame);
         this.level = level;
-        const aspect = this.camera.aspect;
-        this.from_pose = this.pose;
-        this.to_pose = pose_for(level, frame, this.camera.fov, aspect, this.frames);
-        this.transition_start = performance.now();
-        if (this.is_reduced_motion || this.from_pose === null) { this.pose = this.to_pose; this.from_pose = null; this.apply_pose(); }
+        const was_close = this.view !== null;
+        this.leave_close_view();
+        this.eye.go(pose_for(level, frame, this.eye.camera.fov, this.eye.camera.aspect, this.frames, this.drawers.wanted(frame.slot_id)));
+        if (was_close) this.resync();
     }
 
+    /** Aims the camera again at whatever it is looking at, after the room or the window changed. */
+    private aim(): void {
+        if (this.view === null) { this.focus_on(this.bench_index, this.level); return; }
+        const group = this.item_meshes.get(this.view.item_id);
+        const entry = this.catalogue.get(this.host_catalogue_id(this.view.item_id));
+        if (group === undefined || entry === undefined) { this.leave_close_view(); this.focus_on(this.bench_index, this.level); return; }
+        const { fov, aspect } = this.eye.camera;
+        if (this.view.kind === 'machine') {
+            this.stage.prepare(this.view.item_id, this.item_meshes, this.workshop_items, id => this.catalogue.get(this.host_catalogue_id(id))?.kind === 'machine');
+            this.eye.go(this.stage.pose(fov, aspect));
+        } else this.eye.go(parcel_pose(group.position, entry.size_mm, fov, aspect));
+    }
+
+    private leave_close_view(): void { this.view = null; this.opening = null; this.canvas.style.cursor = ''; }
+
+    private resync(): void { if (this.last_sync !== null) this.sync(this.last_sync.workshop, this.last_sync.catalogue, this.last_sync.cables); }
+
+    /** Moves the camera in on a machine: the same room, with its loose blanks and workholding laid out in front. */
+    public enter_machine(item_id: string): void {
+        this.leave_close_view();
+        this.stage.reset();
+        this.view = { kind: 'machine', item_id }; this.lids.set(item_id, true);
+        this.selected = null;
+        this.resync();
+    }
+
+    /** Takes up the tool for a parcel and moves in on it. */
+    public start_unbox(item_id: string, plan: UnboxPlan): void {
+        const entry = this.catalogue.get(this.host_catalogue_id(item_id));
+        if (entry === undefined) return;
+        const [w, d, h] = entry.size_mm.map(v => v / 1000) as [number, number, number];
+        this.leave_close_view();
+        this.view = { kind: 'parcel', item_id };
+        this.opening = new ParcelOpening(item_id, plan, [w, d, h], sound => this.events.on_part_sound?.(sound));
+        this.canvas.style.cursor = this.opening.cursor;
+        this.resync();
+    }
+
+    /** Back from a close view to the bench. */
+    public leave_view(): void {
+        if (this.view === null) return;
+        this.leave_close_view();
+        this.resync();
+        this.focus_on(this.bench_index, this.level);
+    }
+
+    /** Test aid: the first few things under a screen point, each as its chain of node names up to the room. */
+    public hit_chain(x: number, y: number): string[] {
+        const ray = new THREE.Raycaster();
+        ray.setFromCamera(new THREE.Vector2((x / this.canvas.clientWidth) * 2 - 1, 1 - (y / this.canvas.clientHeight) * 2), this.eye.camera);
+        return ray.intersectObjects(this.room.children, true).slice(0, 4).map(hit => { const chain: string[] = []; let node: THREE.Object3D | null = hit.object; while (node !== null && chain.length < 6) { chain.push(node.name); node = node.parent; } return chain.join('<'); });
+    }
+
+    public is_lid_open(item_id: string): boolean { return this.lids.is_open(item_id); }
+
+    public set_lid(item_id: string, is_open: boolean): void { this.lids.set(item_id, is_open); }
+    public plate_looks: ReadonlyMap<string, import('../../workshop/plate_style').PlateLook> = new Map(); // by slot id, used at the next `sync`
     /** Rebuilds the room and items from the server state. */
     public sync(workshop: Workshop, catalogue: readonly ShopEntry[], cables: readonly CableLink[] = []): void {
         this.last_sync = { workshop, catalogue, cables };
         this.catalogue = new Map(catalogue.map(entry => [entry.id, entry]));
         this.frames = bench_frames(workshop.slots);
+        const before = this.glide.remember(this.item_meshes);
+        this.models.detach();
         for (const child of [...this.room.children]) {
             this.room.remove(child);
-            if (child !== this.held?.group || !this.held.is_dragging) dispose_visual(child);
+            if (!this.hand.holds(child)) dispose_visual(child);
         }
         this.item_meshes.clear();
         this.open_frames.clear();
         this.workshop_items = workshop.items;
+        this.drawers.reveal(this.selected === null ? undefined : workshop.items[this.selected]);
         this.hovered = null;
-        this.frames.forEach((frame, index) => {
-            const bench = this.build_bench(frame);
-            bench.add(bench_dressing(frame, workshop.slots[index]?.label ?? ''));
-            this.room.add(bench);
-        });
+        this.events.on_hint?.(null);
+        this.frames.forEach((frame, index) => this.room.add(build_bench(frame, this.pegboard_texture, this.drawers.pose(frame.slot_id)).add(bench_dressing(frame, workshop.slots[index]?.label ?? '', this.plate_looks.get(frame.slot_id)))));
         // Items fitted to a machine are placed relative to it, so machines are added first.
+        const host = this.view?.kind === 'machine' ? this.view.item_id : null;
+        const host_entry = host === null ? undefined : this.catalogue.get(this.host_catalogue_id(host));
+        const loose = host_entry === undefined ? [] : tray_items(visible_items(workshop), this.catalogue, host_entry.size_mm);
         const shown = visible_items(workshop).filter(item => typeof item.location === 'string' || !('drawer' in item.location)
-            || item.location.drawer.drawer === this.drawer_open(item.location.drawer.slot));
+            || loose.includes(item) || this.drawers.shows_items(item.location.drawer.slot, item.location.drawer.drawer));
         for (const item of shown.filter(candidate => typeof candidate.location === 'string' || !('on_machine' in candidate.location))) this.add_item(item);
+        this.models.dress(this.item_meshes, id => this.catalogue.get(this.host_catalogue_id(id))?.size_mm);
         for (const item of shown.filter(candidate => typeof candidate.location !== 'string' && 'on_machine' in candidate.location)) this.add_item(item);
-        for (const cable of cables) this.add_cable(cable);
-        // A rebuild during a drag (a drawer opening, a server update) keeps the item in the hand.
-        const held = this.held;
-        if (held?.is_dragging === true) {
-            const fresh = this.item_meshes.get(held.item_id);
-            if (fresh !== undefined) { this.room.remove(fresh); dispose_visual(fresh); }
-            this.room.add(held.group);
-            this.item_meshes.set(held.item_id, held.group);
-        }
-        this.outlines.length = 0; // Their meshes left with the rest of the room above.
+        lay_cables(this.room, this.item_meshes, cables);
+        if (host !== null) this.beds.lay_tray(this.room, host, loose);
+        this.rail.lay(this.room, host === null ? undefined : this.item_meshes.get(host), host_entry?.size_mm, host === null ? [] : this.events.instruments?.(host), this.events.absent_tools?.());
+        this.marks.forget(); // Their meshes left with the rest of the room above.
+        this.relight_lamps(true);
         this.refresh_labels();
+        if (this.view?.kind === 'parcel') {
+            const parcel = this.item_meshes.get(this.view.item_id);
+            if (parcel === undefined) this.leave_close_view(); else this.opening?.attach(parcel);
+        }
+        this.world.after_sync(this.frames, this.room, this.item_meshes, workshop);
+        // A rebuild during a drag (a drawer opening, a server update) keeps the things in the hand.
+        if (!this.hand.reattach()) this.glide.start(this.item_meshes, before, this.eye.is_reduced_motion);
         // Benches move when one is added or removed, so the camera is aimed again.
-        if (this.frames.length > 0) this.focus_on(this.bench_index, this.level);
+        if (this.frames.length > 0) this.aim();
     }
 
-    private add_cable(cable: CableLink): void {
-        const from = this.item_meshes.get(cable.pendant_id);
-        const to = this.item_meshes.get(cable.machine_id);
-        if (from === undefined || to === undefined) return;
-        const tube = cable_visual(from, to);
-        tube.name = `cable:${cable.pendant_id}`;
-        this.room.add(tube);
-    }
+    /** A machine's definition arrived: the room is rebuilt with the real machine in place of the generic one. */
+    public define_machine(item_id: string, definition: MachineDefinition): void { this.models.define(item_id, definition); this.resync(); this.gate.wake(); }
 
     /** Stops rendering and releases GPU resources. */
     public dispose(): void {
-        cancelAnimationFrame(this.frame_handle); this.gate.dispose();
-        this.canvas.removeEventListener('pointerdown', this.bound_down);
-        window.removeEventListener('wheel', this.bound_wheel);
-        window.removeEventListener('pointermove', this.bound_move);
-        window.removeEventListener('pointerup', this.bound_up);
-        this.canvas.removeEventListener('pointermove', this.bound_hover);
-        this.canvas.removeEventListener('contextmenu', this.bound_context);
-        this.canvas.removeEventListener('dblclick', this.bound_double);
-        this.canvas.removeEventListener('pointerleave', this.bound_leave);
+        cancelAnimationFrame(this.frame_handle); this.gate.dispose(); this.models.dispose();
+        this.listeners.clear();
         this.stop_long_press();
+        this.world.juice.dispose();
         this.pegboard_texture.dispose();
+        this.stage_focus.dispose();
         this.renderer.dispose();
     }
 
@@ -248,89 +324,26 @@ export class WorkshopScene {
         const width = this.canvas.clientWidth || 800;
         const height = this.canvas.clientHeight || 450;
         this.renderer.setSize(width, height, false);
-        this.camera.aspect = width / height;
-        this.camera.updateProjectionMatrix();
-        if (this.frames.length > 0 && this.to_pose !== null) this.focus_on(this.bench_index, this.level);
+        this.eye.camera.aspect = width / height;
+        this.shift.apply(width, height);
+        if (this.frames.length > 0 && this.eye.is_aimed) this.aim();
     }
+
+    /** Keeps the room centred in what a dock on the right leaves free. */
+    public set_view_shift(px: number): void { this.shift.set(px); this.gate.wake(); }
 
     /** Screen position (in canvas pixels) of an item, for overlays and tests; null when it is not drawn. */
-    public screen_position(item_id: string): { x: number; y: number } | null {
+    public screen_position(item_id: string, is_above = false): { x: number; y: number } | null {
         const group = this.item_meshes.get(item_id);
         if (group === undefined) return null;
-        const point = group.position.clone().project(this.camera);
-        return { x: ((point.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - point.y) / 2) * this.canvas.clientHeight };
+        const size = is_above ? this.catalogue.get(this.host_catalogue_id(item_id))?.size_mm : undefined;
+        return item_screen_position(group, size, this.lids.is_open(item_id), this.eye.camera, this.canvas);
     }
 
-    private make_pegboard_texture(): THREE.CanvasTexture {
-        const canvas = document.createElement('canvas');
-        canvas.width = 32; canvas.height = 32;
-        const context = canvas.getContext('2d');
-        if (context !== null) {
-            context.fillStyle = '#8a7a60'; context.fillRect(0, 0, 32, 32);
-            context.fillStyle = '#2b251c'; context.beginPath(); context.arc(16, 16, 4, 0, Math.PI * 2); context.fill();
-        }
-        const texture = new THREE.CanvasTexture(canvas);
-        texture.wrapS = THREE.RepeatWrapping; texture.wrapT = THREE.RepeatWrapping;
-        return texture;
-    }
+    public lamp_head_position(item_id: string, joint?: 'yaw' | 'shoulder' | 'elbow' | 'tilt'): { x: number; y: number } | null { return lamp_head_screen(this.item_meshes.get(item_id), this.eye.camera, this.canvas, joint); }
 
-    private build_bench(frame: BenchFrame): THREE.Group {
-        const group = new THREE.Group();
-        group.name = `bench:${frame.slot_id}`;
-        const wood = new THREE.MeshStandardMaterial({ color: 0xb08a5a, roughness: 0.7 });
-        const top = new THREE.Mesh(new THREE.BoxGeometry(frame.width, WORKSHOP_TUNING.top_thickness_m, frame.depth), wood);
-        top.position.set(frame.left_x + frame.width / 2, frame.height - WORKSHOP_TUNING.top_thickness_m / 2, 0);
-        top.name = 'top';
-        group.add(top);
-        if (frame.leg_m > 0) {
-            // A machine table: four square aluminium legs and a frame under the wooden top.
-            const metal = new THREE.MeshStandardMaterial({ color: 0xb9c0c8, metalness: 0.6, roughness: 0.4 });
-            const leg_height = frame.height - WORKSHOP_TUNING.top_thickness_m;
-            const inset = frame.leg_m / 2 + 0.02;
-            for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-                const leg = new THREE.Mesh(new THREE.BoxGeometry(frame.leg_m, leg_height, frame.leg_m), metal);
-                leg.position.set(frame.left_x + frame.width / 2 + sx * (frame.width / 2 - inset), leg_height / 2, sz * (frame.depth / 2 - inset));
-                group.add(leg);
-            }
-            for (const sz of [-1, 1]) {
-                const rail = new THREE.Mesh(new THREE.BoxGeometry(frame.width - 2 * inset, frame.leg_m, frame.leg_m), metal);
-                rail.position.set(frame.left_x + frame.width / 2, leg_height - frame.leg_m / 2, sz * (frame.depth / 2 - inset));
-                group.add(rail);
-            }
-        }
-        const wall_height = frame.wall_rows * WORKSHOP_TUNING.wall_pitch_m;
-        const wall_texture = this.pegboard_texture.clone();
-        wall_texture.needsUpdate = true;
-        wall_texture.repeat.set(frame.wall_columns, frame.wall_rows);
-        const wall = new THREE.Mesh(new THREE.PlaneGeometry(frame.wall_columns * WORKSHOP_TUNING.wall_pitch_m, wall_height), new THREE.MeshStandardMaterial({ map: wall_texture }));
-        wall.position.set(frame.left_x + (frame.wall_columns * WORKSHOP_TUNING.wall_pitch_m) / 2, wall_top_y(frame) - wall_height / 2, -frame.depth / 2 + 0.01);
-        wall.name = 'wall';
-        group.add(wall);
-        const unit = WORKSHOP_TUNING.drawer_unit_height_m;
-        for (let index = 0; index < frame.drawer_count; index += 1) {
-            const height = unit / frame.drawer_count;
-            const front = new THREE.Mesh(new THREE.BoxGeometry(frame.width - 0.04, height - 0.012, 0.02), new THREE.MeshStandardMaterial({ color: 0x5b6470, roughness: 0.6 }));
-            front.position.set(frame.left_x + frame.width / 2, frame.height - WORKSHOP_TUNING.top_thickness_m - (index + 0.5) * height, frame.depth / 2);
-            front.name = `drawer:${index}`;
-            group.add(front);
-            // The open tray: a shallow pan pulled out of the front so items inside the drawer can be seen and dropped on it.
-            const tray = new THREE.Mesh(new THREE.BoxGeometry(frame.width - 0.06, 0.012, DRAWER_TRAY_M), new THREE.MeshStandardMaterial({ color: 0x3f4752, roughness: 0.7 }));
-            tray.position.set(front.position.x, front.position.y - height / 2 + 0.01, frame.depth / 2 + 0.02 + DRAWER_TRAY_M / 2);
-            tray.name = `drawer:${index}`;
-            if (index === this.drawer_open(frame.slot_id)) group.add(tray);
-        }
-        return group;
-    }
-
-    /** World centre of an item: on a bench, wall or drawer from the layout, on a machine from the machine's own group. */
     private centre_of(item: Item, entry: ShopEntry): { x: number; y: number; z: number } | null {
-        if (typeof item.location !== 'string' && 'on_machine' in item.location) {
-            const host = this.item_meshes.get(item.location.on_machine.machine);
-            const host_entry = this.catalogue.get(this.host_catalogue_id(item.location.on_machine.machine));
-            if (host === undefined || host_entry === undefined) return null;
-            return on_machine_centre({ x: host.position.x, y: host.position.y, z: host.position.z }, host_entry.size_mm, item.location.on_machine.mount, entry.size_mm);
-        }
-        return item_centre(this.frames, item.location, entry.size_mm);
+        return item_world_centre({ meshes: this.item_meshes, frames: this.frames, items: this.workshop_items, entry_of: id => this.catalogue.get(this.host_catalogue_id(id)), catalogue: id => this.catalogue.get(id) }, item, entry);
     }
 
     private workshop_items: Record<string, Item | undefined> = {};
@@ -338,103 +351,134 @@ export class WorkshopScene {
 
     private add_item(item: Item): void {
         const entry = this.catalogue.get(item.catalogue_id);
-        if (entry === undefined) return;
-        const h = entry.size_mm[2] / 1000;
-        const centre = this.centre_of(item, entry);
-        if (centre === null) return;
-        const group = new THREE.Group();
-        group.name = `item:${item.item_id}`;
-        group.add(build_item_visual(entry));
-        const tag = label_sprite(item.name + (item.state.powered ? ' (on)' : ''));
-        tag.name = 'label';
-        tag.position.set(0, h / 2 + 0.06, 0);
-        tag.visible = item.item_id === this.selected || item.item_id === this.hovered;
-        group.add(tag);
-        if (entry.kind === 'machine') group.add(build_stack_light(stack_light_state(item), h, entry.size_mm[0] / 1000));
-        if (typeof item.location !== 'string' && 'wall' in item.location) group.add(build_hanger(item.location.wall.hanger, h, entry.size_mm[1] / 1000));
-        group.position.set(centre.x, centre.y, centre.z);
-        if ('surface' in (typeof item.location === 'string' ? {} : item.location)) {
-            const surface = (item.location as { surface: { yaw_deg: number } }).surface;
-            group.rotation.y = -(surface.yaw_deg * Math.PI) / 180;
+        const centre = entry === undefined ? null : this.centre_of(item, entry);
+        if (entry === undefined || centre === null) return;
+        const group = build_item_group(item, entry, centre, item.item_id === this.selected || item.item_id === this.hovered);
+        if (typeof item.location !== 'string' && 'on_machine' in item.location) this.beds.stand_on_bed(group, item);
+        this.lids.pose(item.item_id, item.catalogue_id, group);
+        this.mechanisms.pose(item.item_id, group);
+        const lamp = lamp_model_of(item.catalogue_id);
+        if (lamp !== null) {
+            // A desk lamp is drawn as its own articulated model, standing on the bottom of its size box.
+            const rig = build_lamp(lamp, saved_pose(item.item_id) ?? undefined); for (const grip of rig.grips) grip.visible = item.item_id === this.selected;
+            rig.root.position.y = -entry.size_mm[2] / 2000;
+            for (const child of group.children.filter(candidate => candidate.name.startsWith('visual:'))) { group.remove(child); dispose_visual(child); }
+            group.add(rig.root);
+            group.userData = { item_id: item.item_id, lamp: rig };
         }
-        group.userData = { item_id: item.item_id };
         this.room.add(group);
         this.item_meshes.set(item.item_id, group);
         const body = group.children.find(child => child.name !== 'label');
         if (entry.kind === 'machine' && body !== undefined) this.open_frames.add(item.item_id, group, body);
     }
 
-    private zoom_key(): string { return `${this.frames[this.bench_index]?.slot_id ?? ''}:${this.level}`; }
+    /** Lights the room from every desk lamp; coarse while a lamp is being moved, fine once it rests. */
+    private relight_lamps(is_resting: boolean, only: ReadonlySet<unknown> | null = null): void {
+        for (const group of this.item_meshes.values()) {
+            const rig = rig_of(group);
+            if (rig !== null && (only === null || only.has(rig))) relight_lamp(group, rig, this.room, this.item_meshes, this.frames, is_resting);
+        }
+        this.gate.wake();
+    }
+
     /** A PNG of what the camera sees now. */
     public photo(): string {
-        this.renderer.render(this.scene, this.camera);
+        this.stage_focus.render(this.scene, this.eye.camera);
         return this.canvas.toDataURL('image/png');
     }
 
     /** Puts the current view back to its standard framing. */
-    public reset_view(): void {
-        this.zooms.delete(this.zoom_key());
-        this.apply_pose();
-    }
-
-    private apply_pose(): void {
-        if (this.pose === null) return;
-        const { eye, target } = this.pose;
-        const zoom = this.zooms.get(this.zoom_key()) ?? 1;
-        this.camera.position.set(target.x + (eye.x - target.x) * zoom, target.y + (eye.y - target.y) * zoom, target.z + (eye.z - target.z) * zoom);
-        this.camera.lookAt(this.pose.target.x, this.pose.target.y, this.pose.target.z);
-    }
+    public reset_view(): void { this.eye.reset_zoom(); }
 
     private loop = (): void => {
         this.frame_handle = requestAnimationFrame(this.loop);
-        if (this.from_pose !== null && this.to_pose !== null) {
-            const t = Math.min(1, (performance.now() - this.transition_start) / WORKSHOP_TUNING.camera_ms);
-            this.pose = blend(this.from_pose, this.to_pose, t);
-            if (t >= 1) { this.pose = this.to_pose; this.from_pose = null; }
-        }
-        this.apply_pose();
-        if (this.gate.should_draw(this.from_pose !== null)) this.renderer.render(this.scene, this.camera);
+        const is_gliding = this.eye.step();
+        const is_swinging = this.lids.step(this.item_meshes, this.eye.is_reduced_motion) || this.mechanisms.step(this.item_meshes, this.eye.is_reduced_motion);
+        const is_bouncing = this.world.juice.step();
+        const is_settling = this.glide.step();
+        const is_sliding = this.drawers.step();
+        const is_working = this.models.advance(performance.now());
+        const is_focusing = this.stage_focus.step(this.view?.kind === 'machine', this.eye.is_reduced_motion);
+        // The camera moving under a resting pointer moves what is in the hand too.
+        if (is_gliding) this.hand.refresh();
+        if (this.gate.should_draw(is_gliding || is_swinging || is_bouncing || is_settling || is_sliding || is_working || is_focusing)) this.stage_focus.render(this.scene, this.eye.camera);
     };
 
-    private set_ray(event: PointerEvent): void {
+    private set_ray(event: MouseEvent): void {
         const rect = this.canvas.getBoundingClientRect();
         const ndc = new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -(((event.clientY - rect.top) / rect.height) * 2 - 1));
-        this.raycaster.setFromCamera(ndc, this.camera);
+        this.raycaster.setFromCamera(ndc, this.eye.camera);
     }
 
-    private pick_item(): string | null {
+    /** The item under the pointer and the name of the mesh hit; null mesh when only an open frame's box is crossed. */
+    private pick(): { id: string; mesh: string | null; is_model: boolean } | null {
         const groups = [...this.item_meshes.values()];
         const hit = this.raycaster.intersectObjects(groups, true)[0];
         let node: THREE.Object3D | null = hit?.object ?? null;
         while (node !== null) {
             const id = (node.userData as { item_id?: string }).item_id;
-            if (id !== undefined) return id;
+            if (id !== undefined) return { id, mesh: hit?.object.name ?? null, is_model: is_in_model(hit?.object) };
             node = node.parent;
         }
-        return hit === undefined ? this.open_frames.pick(this.raycaster.ray) : null;
+        const framed = hit === undefined ? this.open_frames.pick(this.raycaster.ray) : null;
+        return framed === null ? null : { id: framed, mesh: null, is_model: false };
     }
 
+    private pick_item(): string | null { return this.pick()?.id ?? null; }
     private pointer_down(event: PointerEvent): void {
-        if (event.button !== 0) return;
+        // A right button while carrying puts the thing back.
+        if (event.button !== 0) { this.hand.abort(); this.rail.take(null); return; }
         this.set_ray(event);
-        const item_id = this.pick_item();
-        if (item_id !== null) {
-            const group = this.item_meshes.get(item_id);
-            if (group !== undefined) this.held = { item_id, group, start_x: event.clientX, start_y: event.clientY, is_dragging: false, yaw_deg: (-group.rotation.y * 180) / Math.PI, turn_deg: 0 };
+        if (!this.hand.is_carrying && plate_slot_under(this.raycaster, this.room) !== null) return; // a plate only answers a double click
+        if (this.view?.kind === 'machine' && this.rail.click(this.raycaster, () => this.pick(), (tool, id) => this.events.on_tool?.(tool, id, this.view!.item_id))) {
+            this.canvas.style.cursor = this.rail.cursor();
+            return this.gate.wake();
+        }
+        if (this.view?.kind === 'parcel') {
+            if (this.is_away_from(this.view.item_id)) this.events.on_leave_request?.();
+            else if (this.opening?.down(this.raycaster.ray) === true) this.finish_unbox();
             return;
         }
-        const part = this.raycaster.intersectObjects(this.room.children, true).find(hit => ['top', 'wall'].includes(hit.object.name) || hit.object.name.startsWith('drawer:'));
+        const prop = this.view === null ? this.world.props.pick(this.raycaster) : null;
+        if (prop !== null) { this.world.press(prop); this.events.on_prop?.(prop); return; }
+        if (this.view === null && this.lamp_hand.press(this.raycaster, this.item_meshes, this.eye.camera)) { this.canvas.style.cursor = CURSORS.grab; this.events.on_item_click(this.lamp_hand.grabbed_id ?? '', false, 'frame'); return; }
+        const hit = this.pick();
+        // The machine in view is the stage: it is not picked up or moved.
+        if (hit !== null && hit.id !== this.view?.item_id) {
+            this.hand.press(hit.id, hit.mesh, event, this.raycaster);
+            return;
+        }
+        if (this.view?.kind === 'machine') { this.orbit_from = { x: event.clientX, y: event.clientY }; this.canvas.style.cursor = CURSORS.grabbing; return; }
+        if (this.view !== null) return;
+        const part = first_bench_part(this.raycaster, this.room);
         if (part === undefined) return;
-        const bench = part.object.parent?.name.replace('bench:', '') ?? '';
-        const index = this.frames.findIndex(frame => frame.slot_id === bench);
+        const click = bench_part_click(part);
+        const index = this.frames.findIndex(frame => frame.slot_id === click.slot_id);
         if (index < 0) return;
-        const level: FocusLevel = part.object.name === 'top' ? 'surface' : part.object.name === 'wall' ? 'wall' : 'drawers';
-        if (part.object.name.startsWith('drawer:')) this.open_drawer(bench, Number(part.object.name.slice('drawer:'.length)));
-        this.events.on_focus_request(index, level);
+        if (click.drawer !== null) {
+            // The front of the drawer that is out pushes it back in; anything else on a drawer pulls it out.
+            if (click.is_front && this.drawer_open(click.slot_id) === click.drawer) { this.close_drawer(click.slot_id); return; }
+            this.open_drawer(click.slot_id, click.drawer);
+        }
+        this.events.on_focus_request(index, click.level);
         // On a bench top seen from above, dragging over empty table selects what the box covers.
-        if (level === 'surface' && this.level === 'surface') drag_box(event, (a, b) => {
-            if (Math.hypot(b.x - a.x, b.y - a.y) >= DRAG_THRESHOLD_PX) this.events.on_box_select(ids_in_box(this.item_meshes, this.camera, this.canvas.getBoundingClientRect(), a, b));
+        if (click.level === 'surface' && this.level === 'surface') drag_box(event, (a, b) => {
+            if (Math.hypot(b.x - a.x, b.y - a.y) >= DRAG_THRESHOLD_PX) this.events.on_box_select(ids_in_box(this.item_meshes, this.eye.camera, this.canvas.getBoundingClientRect(), a, b));
         });
+    }
+
+    /** Whether the pointer is clearly off a thing; a cut may start just past its edge. */
+    private is_away_from(item_id: string): boolean {
+        const group = this.item_meshes.get(item_id);
+        return group === undefined || !this.raycaster.ray.intersectsBox(new THREE.Box3().setFromObject(group).expandByScalar(0.08));
+    }
+
+    /** Opens the parcel in view: the tool did its work, or Enter was pressed. */
+    public finish_unbox(): void {
+        const id = this.view?.kind === 'parcel' ? this.view.item_id : null;
+        if (id === null) return;
+        this.leave_view();
+        this.events.on_unboxed?.(id);
     }
 
     /** Turns the grid snap on or off and returns the new state. */
@@ -442,55 +486,66 @@ export class WorkshopScene {
 
     /** While holding an item the wheel turns it (Shift: 1 degree); otherwise it zooms between one bench and the row. */
     private wheel(event: WheelEvent): void {
-        const held = this.held;
         // Browsers report a Shift+wheel as horizontal scrolling.
         const delta = event.deltaY !== 0 ? event.deltaY : event.deltaX;
-        if (held !== null) {
-            event.preventDefault();
-            held.turn_deg += Math.sign(delta) * (event.shiftKey ? 1 : 15);
-            held.group.rotation.y = -((held.yaw_deg + held.turn_deg) * Math.PI) / 180;
-            return;
-        }
+        if (this.hand.turn(Math.sign(delta) * (event.shiftKey ? 1 : 15))) { event.preventDefault(); return; }
         if (event.target !== this.canvas) return;
         event.preventDefault();
-        if (this.level === 'overview' && delta > 0 && (this.zooms.get(this.zoom_key()) ?? 1) >= 1) this.events.on_focus_request(this.bench_index, 'row');
-        else if (this.level === 'row' && delta < 0) this.events.on_focus_request(this.bench_index, 'overview');
-        else if (this.level !== 'row') {
-            // Zoom in and, up to the standard framing, back out (the overview keeps its wheel-out for the row).
-            const zoom = Math.max(0.4, Math.min(1, (this.zooms.get(this.zoom_key()) ?? 1) * (delta > 0 ? 1.12 : 1 / 1.12)));
-            this.zooms.set(this.zoom_key(), zoom);
-            this.apply_pose();
-        }
+        const intent = wheel_intent(delta, this.level, this.view !== null, this.eye.zoom());
+        if (intent.kind === 'level') this.events.on_focus_request(this.bench_index, intent.level);
+        else if (intent.kind === 'zoom') this.eye.zoom_step(delta, intent.min, intent.max);
     }
 
     /** Shows the name label of the item under the pointer, and only of that one (plus the selected item). */
     private hover(event: PointerEvent): void {
-        if (this.held !== null) return;
+        const rect = this.canvas.getBoundingClientRect();
+        this.eye.sway((event.clientX - rect.left) / rect.width - 0.5, (event.clientY - rect.top) / rect.height - 0.5);
+        if (this.hand.is_busy || this.lamp_hand.is_busy || this.view?.kind === 'parcel') { this.events.on_hint?.(null); return; }
         this.set_ray(event);
-        const id = this.pick_item();
+        if (plate_slot_under(this.raycaster, this.room) !== null) { this.canvas.style.cursor = CURSORS.point; return this.events.on_hint?.({ text: 'Double click to edit the name plate', x: event.clientX - rect.left, y: event.clientY - rect.top }); }
+        if (this.view === null && this.lamp_hand.over(this.raycaster, this.item_meshes) !== null) {
+            const box = this.canvas.getBoundingClientRect();
+            this.canvas.style.cursor = CURSORS.grab;
+            return this.events.on_hint?.({ text: this.lamp_hand.hint, x: event.clientX - box.left, y: event.clientY - box.top });
+        }
+        const over = this.view?.kind === 'machine' ? this.rail.over(this.raycaster) : null;
+        if (over !== null) {
+            const box = this.canvas.getBoundingClientRect();
+            this.canvas.style.cursor = over.cursor || CURSORS.point;
+            return this.events.on_hint?.(over.words === null ? null : { text: over.words, x: event.clientX - box.left, y: event.clientY - box.top });
+        }
+        const prop = this.view === null ? this.world.props.pick(this.raycaster) : null;
+        this.world.props.hover(prop);
+        const hit = prop === null ? this.pick() : null;
+        const is_core = hit !== null && this.beds.part_at(hit.id, hit.mesh, this.raycaster.ray, hit.is_model) === 'core';
+        const is_stage = hit !== null && hit.id === this.view?.item_id;
+        this.beds.glow(is_core && !is_stage ? hit.id : null);
+        this.canvas.style.cursor = prop !== null || (hit !== null && this.panel_tag() !== null) || hit?.mesh === ROCKER || hit?.mesh === ESTOP ? CURSORS.point : hit === null || is_stage ? '' : is_core ? CURSORS.look : this.view !== null ? CURSORS.grab : CURSORS.point;
+        const words = prop !== null ? this.world.props.hint(prop) : hit === null || is_stage ? null : hit.mesh === HOOD ? HOOD_WORDS : hit.mesh === ESTOP ? 'Emergency stop: halts this machine' : item_hint(this.workshop_items[hit.id], is_core, hit.mesh === ROCKER);
+        this.events.on_hint?.(words === null ? null : { text: words, x: event.clientX - rect.left, y: event.clientY - rect.top });
+        const id = is_stage ? null : (hit?.id ?? null);
         if (id === this.hovered) return;
         this.hovered = id;
-        this.canvas.style.cursor = id === null ? '' : 'pointer';
         this.refresh_labels();
         this.events.on_item_hover?.(id);
     }
 
     /** The drawer of a bench that is pulled out. */
-    public drawer_open(slot_id: string): number { return this.open_drawers.get(slot_id) ?? 0; }
+    public drawer_open(slot_id: string): number { return this.drawers.wanted(slot_id); }
 
     /** Pulls one drawer of a bench out and pushes the others in. */
-    public open_drawer(slot_id: string, drawer: number): void {
-        if (this.drawer_open(slot_id) === drawer) return;
-        this.open_drawers.set(slot_id, drawer);
-        const last = this.last_sync;
-        if (last !== null) this.sync(last.workshop, last.catalogue, last.cables);
-    }
+    public open_drawer(slot_id: string, drawer: number): void { this.drawers.open(slot_id, drawer); }
+    /** Pushes the drawer of a bench in. */
+    public close_drawer(slot_id: string): void { this.drawers.close(slot_id); }
 
+    public wake(): void { this.gate.wake(); }
+    public set_prop_state(state: PropState): void { this.world.set_state(state); this.gate.wake(); }
+    /** Shows or hides the plain look of an item (it stays pickable), e.g. a block whose real shape is drawn. */
+    public show_plain(item_id: string, is_shown: boolean): void { for (const child of this.item_meshes.get(item_id)?.children ?? []) if (child.name.startsWith('visual:')) child.visible = is_shown; }
     /** The item whose label stays visible (the one the page has selected), or none. */
     public set_selected(item_id: string | null): void {
         this.selected = item_id;
-        const location = item_id === null ? undefined : this.workshop_items[item_id]?.location;
-        if (location !== undefined && typeof location !== 'string' && 'drawer' in location) this.open_drawer(location.drawer.slot, location.drawer.drawer);
+        this.drawers.select(item_id === null ? undefined : this.workshop_items[item_id]);
         this.refresh_labels();
     }
 
@@ -500,22 +555,14 @@ export class WorkshopScene {
     private refresh_labels(): void {
         for (const [id, group] of this.item_meshes) {
             const label = group.getObjectByName('label');
-            if (label !== undefined) label.visible = id === this.hovered || id === this.selected;
+            if (label !== undefined) label.visible = !this.hand.is_carrying && (id === this.hovered || id === this.selected); show_grips(group, id === this.selected);
         }
         this.refresh_outlines();
     }
 
     private refresh_outlines(): void {
-        for (const outline of this.outlines.splice(0)) { this.room.remove(outline); dispose_visual(outline); }
-        for (const id of new Set([this.hovered, this.selected, this.mount_id, ...this.group_ids])) {
-            const group = id === null ? undefined : this.item_meshes.get(id);
-            const body = group?.children.find(child => child.name !== 'label');
-            if (body === undefined) continue;
-            group?.updateWorldMatrix(true, true);
-            const outline = build_outline(body, this.is_high_contrast);
-            this.outlines.push(outline);
-            this.room.add(outline);
-        }
+        const ids = [this.hovered, this.selected, this.mount_id, ...this.group_ids];
+        this.marks.outline(ids.filter(id => id !== null && !this.hand.carries(id)), this.is_high_contrast);
     }
 
     private context(event: MouseEvent): void {
@@ -526,73 +573,66 @@ export class WorkshopScene {
 
     private item_at(event: MouseEvent): string | null {
         const rect = this.canvas.getBoundingClientRect();
-        this.raycaster.setFromCamera(new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -(((event.clientY - rect.top) / rect.height) * 2 - 1)), this.camera);
+        this.raycaster.setFromCamera(new THREE.Vector2(((event.clientX - rect.left) / rect.width) * 2 - 1, -(((event.clientY - rect.top) / rect.height) * 2 - 1)), this.eye.camera);
         return this.pick_item();
     }
 
-    /** Shows or moves the landing marker (a flat translucent square), or removes it with null. */
-    private show_marker(point: THREE.Vector3 | null): void {
-        if (point === null) {
-            if (this.marker !== null) { this.room.remove(this.marker); dispose_visual(this.marker); this.marker = null; }
+    private pointer_move(event: PointerEvent): void {
+        if (this.orbit_from !== null) {
+            this.stage.drag(event.clientX - this.orbit_from.x, event.clientY - this.orbit_from.y);
+            this.orbit_from = { x: event.clientX, y: event.clientY };
+            this.eye.jump(this.stage.pose(this.eye.camera.fov, this.eye.camera.aspect));
+            this.gate.wake();
             return;
         }
-        if (this.marker === null) {
-            this.marker = new THREE.Mesh(new THREE.PlaneGeometry(0.1, 0.1), new THREE.MeshBasicMaterial({ color: 0x3ddc97, transparent: true, opacity: 0.55, depthTest: false }));
-            this.marker.rotation.x = -Math.PI / 2;
-            this.marker.name = 'drop_marker';
-            this.marker.renderOrder = 5;
-            this.room.add(this.marker);
+        if (this.view?.kind === 'parcel') {
+            this.set_ray(event);
+            if (this.opening?.move(this.raycaster.ray) === true) this.finish_unbox();
+            return;
         }
-        this.marker.position.set(point.x, point.y + 0.003, point.z);
+        if (this.lamp_hand.is_busy) {
+            this.set_ray(event);
+            const rig = this.lamp_hand.move(this.raycaster.ray, event.shiftKey);
+            if (rig !== null && this.lamp_hand.is_trace_due(performance.now())) this.relight_lamps(false, new Set([rig]));
+            this.gate.wake();
+            return;
+        }
+        this.hand.move(event);
     }
 
-    private pointer_move(event: PointerEvent): void {
-        const held = this.held;
-        if (held === null) return;
-        if (!held.is_dragging && Math.hypot(event.clientX - held.start_x, event.clientY - held.start_y) < DRAG_THRESHOLD_PX) return;
-        held.is_dragging = true;
-        this.set_ray(event);
-        const parts = this.raycaster.intersectObjects(this.room.children, true).filter(hit => !inside_item(hit.object));
-        const hit = parts[0];
-        if (hit !== undefined) held.group.position.set(hit.point.x, hit.point.y + WORKSHOP_TUNING.pick_lift_m + 0.05, hit.point.z + 0.05);
-        const target_part = parts.find(candidate => candidate.object.name === 'top' || candidate.object.name === 'wall' || candidate.object.name.startsWith('drawer:'));
-        this.show_marker(target_part === undefined ? null : target_part.point);
-        // A drawer front under the pointer wins over mounting. A wall does not: seen from the front, a machine's open frame
-        // always has the wall behind it, so the wall would otherwise make mounting impossible (hang items from another angle).
-        const is_wall_or_drawer = target_part?.object.name.startsWith('drawer:') === true;
-        this.set_mount(is_wall_or_drawer ? null : this.open_frames.mount_under(this.raycaster.ray, held.item_id, this.events.can_mount?.(held.item_id) === true));
+    /** Resting near an edge or on a drawer front, with a thing in the hand, moves the view there. */
+    private drawer_dwell(event: PointerEvent, ray: THREE.Raycaster): void {
         const rect = this.canvas.getBoundingClientRect();
-        const front = target_part?.object.name.startsWith('drawer:') === true ? Number(target_part.object.name.slice('drawer:'.length)) : null;
+        const part = first_bench_part(ray, this.room); // Only the first bench part counts: a drawer behind the top is not being pointed at.
+        const front = part === undefined ? null : bench_part_click(part).drawer;
         const slot_id = this.frames[this.bench_index]?.slot_id ?? '';
         this.dwell.update(dwell_zone((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height, this.level, front, this.drawer_open(slot_id)));
     }
 
-    private set_mount(machine_id: string | null): void {
-        if (machine_id === this.mount_id) return;
-        this.mount_id = machine_id;
-        this.refresh_outlines();
-    }
+    private set_mount(machine_id: string | null): void { if (machine_id !== this.mount_id) { this.mount_id = machine_id; this.refresh_outlines(); } }
 
     private dwelled(action: DwellAction): void {
-        if (this.held === null) return;
+        if (!this.hand.is_busy) return;
         if (action.kind === 'level') this.events.on_focus_request(this.bench_index, action.level);
         else if (action.kind === 'drawer') this.open_drawer(this.frames[this.bench_index]?.slot_id ?? '', action.drawer);
         else if (this.frames[this.bench_index + action.step] !== undefined) this.events.on_focus_request(this.bench_index + action.step, this.level);
     }
 
     private pointer_up(event: PointerEvent): void {
-        const held = this.held;
-        this.held = null;
-        this.dwell.stop();
-        this.show_marker(null);
-        if (held === null) return;
-        if (!held.is_dragging) { this.events.on_item_click(held.item_id, event.shiftKey); return; }
+        if (event.button !== 0) return;
+        if (this.orbit_from !== null) { this.orbit_from = null; this.canvas.style.cursor = ''; return; }
+        this.opening?.up();
+        const moved = this.lamp_hand.release();
+        if (moved !== null) { this.relight_lamps(true, new Set([moved])); this.canvas.style.cursor = ''; return; }
+        const clicked = this.hand.up(event);
+        if (clicked === null) return;
         this.set_ray(event);
-        const mount = this.mount_id;
-        this.set_mount(null);
-        if (mount !== null) { this.events.on_item_mount?.(held.item_id, mount); return; }
-        const target = drop_target(this.raycaster.intersectObjects(this.room.children, true).filter(hit => !inside_item(hit.object)), this.frames, this.is_grid_on, (((held.yaw_deg + held.turn_deg) % 360) + 360) % 360, hung_on(this.catalogue.get(this.workshop_items[held.item_id]?.catalogue_id ?? '')));
-        if (target !== null) this.events.on_item_drop(held.item_id, target);
-        else this.events.on_cancel();
+        const part = this.beds.part_at(clicked.item_id, clicked.mesh, this.raycaster.ray);
+        // A screen is entered, never worked: a display carried on a swinging arm must not swing when clicked.
+        const is_screen = part === 'core' && this.workshop_items[clicked.item_id]?.kind === 'computer';
+        if (this.lids.click(clicked.item_id, clicked.mesh) || (!is_screen && this.mechanisms.click(clicked.item_id, this.item_meshes.get(clicked.item_id), this.raycaster))) return this.gate.wake();
+        if (clicked.mesh === ROCKER || clicked.mesh === ESTOP) { (clicked.mesh === ESTOP ? this.events.on_estop : this.events.on_power)?.(clicked.item_id); return; }
+        const panel = this.panel_tag(); if (panel !== null && this.events.on_panel_tag?.(clicked.item_id, panel) === true) return;
+        this.events.on_item_click(clicked.item_id, event.shiftKey, part);
     }
 }

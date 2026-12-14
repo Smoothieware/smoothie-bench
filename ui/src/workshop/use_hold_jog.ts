@@ -2,6 +2,7 @@
 import { onBeforeUnmount, ref } from 'vue';
 
 // Ours
+import { bench_sound } from '../sound';
 import { STOP_JOG, continuous_jog_line, jog_line } from './control_commands';
 import type { JogAxis, MachineState } from './control_commands';
 
@@ -23,7 +24,7 @@ export function use_hold_jog(host: JogHost) {
     let timer: ReturnType<typeof setTimeout> | null = null;
 
     /** Moves one step. */
-    function step(axis: JogAxis, direction: 1 | -1): void { host.send(jog_line(axis, direction * host.step_mm(), host.feed())); }
+    function step(axis: JogAxis, direction: 1 | -1): void { bench_sound.play('jog'); host.send(jog_line(axis, direction * host.step_mm(), host.feed())); }
 
     /** Ends the press; a short one becomes a step unless it was abandoned. */
     function finish(is_click: boolean): void {
@@ -52,7 +53,7 @@ export function use_hold_jog(host: JogHost) {
         window.addEventListener('pointerup', release);
         window.addEventListener('pointercancel', stop);
         window.addEventListener('blur', stop);
-        timer = setTimeout(() => { timer = null; is_running.value = true; host.send(continuous_jog_line(axis, direction, host.feed())); }, HOLD_TO_RUN_MS);
+        timer = setTimeout(() => { timer = null; is_running.value = true; bench_sound.play('jog'); host.send(continuous_jog_line(axis, direction, host.feed())); }, HOLD_TO_RUN_MS);
     }
     onBeforeUnmount(stop);
     return { held, is_running, step, press, stop };

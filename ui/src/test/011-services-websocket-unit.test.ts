@@ -281,6 +281,24 @@ describe('WebSocketService', () => {
         expect(on_snapshot).not.toHaveBeenCalled();
     });
 
+    it('should log a late simulator answer as a warning and any other unclaimed server error as an error', () => {
+        const { service, sockets } = setup();
+        const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        service.connect();
+        const socket = sockets[0]!;
+        socket.open();
+        socket.receive(WELCOME);
+        const frame = (code: string) => ({ type: 'error', id: null, error: { code, message: 'x', details: null, request_id: 'c9', docs: '/d' } });
+        socket.receive(frame('simulator_stalled'));
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(error).not.toHaveBeenCalled();
+        socket.receive(frame('internal'));
+        expect(error).toHaveBeenCalledTimes(1);
+        error.mockRestore();
+        warn.mockRestore();
+    });
+
     it('should reconnect with backoff and re-subscribe after an unexpected close', () => {
         const { service, sockets, timers, states } = setup();
         service.subscribe(TOPIC, {});

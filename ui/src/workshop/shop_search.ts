@@ -87,8 +87,18 @@ export function search_shop(entries: readonly ShopEntry[], filter: ShopFilter): 
     if (filter.sort === 'mass') return [...matches].sort((a, b) => a.mass_g - b.mass_g);
     const first = words[0];
     if (first === undefined) return matches;
-    const rank = (entry: ShopEntry): number => (entry.name.toLowerCase().startsWith(first) ? 0 : entry.name.toLowerCase().includes(first) ? 1 : 2);
-    return [...matches].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+    return [...matches].sort((a, b) => relevance(a, first) - relevance(b, first) || a.name.localeCompare(b.name));
+}
+
+/** How well an entry answers a word, lowest first: the name's first word, any whole word of the name, a name word that starts with it, a tag or category word, a word buried inside a name word ("clamp" for "lamp"), anything else. */
+function relevance(entry: ShopEntry, word: string): number {
+    const name_words = entry.name.toLowerCase().split(/[^a-z0-9.]+/).filter(part => part !== '');
+    if (name_words[0] === word) return 0;
+    if (name_words.includes(word)) return 1;
+    if (name_words.some(name_word => name_word.startsWith(word))) return 2;
+    const side_words = `${entry.category} ${entry.subcategory} ${entry.tags.join(' ')}`.toLowerCase().split(/[^a-z0-9.]+/);
+    if (side_words.includes(word)) return 3;
+    return entry.name.toLowerCase().includes(word) ? 4 : 5;
 }
 
 /** The categories of the for-sale entries with their counts, largest first. */

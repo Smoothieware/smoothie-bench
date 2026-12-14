@@ -24,9 +24,17 @@ describe('accessories step', () => {
         const wrapper = mount(WizardAccessoriesStep, { props: { entries: [accessory('filter', 'unmodelled'), accessory('vac', 'workholding')], placed: [], disabled: false } });
         const buttons = wrapper.findAll('button');
         expect(buttons[0]!.attributes('disabled')).toBeUndefined();
-        expect(buttons[1]!.attributes('disabled')).toBeDefined();
+        expect(buttons[1]!.attributes('disabled')).toBeUndefined();
+        expect(wrapper.text()).toContain('Drawn only; not wired or simulated.');
         await buttons[0]!.trigger('click');
         expect(wrapper.emitted('add')).toEqual([['filter', 'frame']]);
+    });
+    it('reports a typed position and ignores an empty field', async () => {
+        const wrapper = mount(WizardAccessoriesStep, { props: { entries: [accessory('filter', 'unmodelled')], placed: placed as never, disabled: false } });
+        const input = wrapper.find('[aria-label="Y position of filter_1"]');
+        await input.setValue('40');
+        await input.setValue('');
+        expect(wrapper.emitted('place')).toEqual([['filter_1', 1, 40]]);
     });
     it('moves and removes a placed accessory', async () => {
         const wrapper = mount(WizardAccessoriesStep, { props: { entries: [accessory('filter', 'unmodelled')], placed: placed as never, disabled: false } });

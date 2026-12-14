@@ -18,6 +18,10 @@ def run(w) -> None:
     x, y = w.page.evaluate(POSITION, tool)
     touch("touchStart", (x, y))
     touch("touchEnd")
+    w.page.wait_for_timeout(1200)
+    touch("touchStart", (x, y))  # the first tap selects; a second one on the same thing reads its card
+    touch("touchEnd")
+    w.page.wait_for_timeout(2500)
     w.wait("a tap to select the tool", lambda: "alipers" in w.page.inner_text("body"), 60)
     w.screenshot("tapped")
     x, y = w.page.evaluate(POSITION, tool)

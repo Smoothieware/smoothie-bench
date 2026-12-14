@@ -32,6 +32,7 @@ import { onBeforeUnmount, ref, watch } from 'vue';
 
 // Ours
 import { PENDANT_BUTTONS } from '../../workshop/pendant_map';
+import { bench_sound } from '../../sound';
 import type { PendantMap } from '../../workshop/pendant_map';
 
 /** Inputs. */
@@ -74,6 +75,7 @@ onBeforeUnmount(hold_end);
 function on_click(id: string): void {
     // The release that ends a repeat also fires a click; the hold already did the stepping.
     if (has_repeated) { has_repeated = false; return; }
+    bench_sound.play('key');
     if (id === 'fn') { fn_held.value = !fn_held.value; return; }
     emit('press', id, fn_held.value);
     fn_held.value = false;

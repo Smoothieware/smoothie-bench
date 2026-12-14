@@ -1,13 +1,17 @@
 /** What a key does in the workshop room. */
 export type RoomAction =
     | { kind: 'next_item' } | { kind: 'previous_item' } | { kind: 'activate' } | { kind: 'delete' }
-    | { kind: 'rotate'; degrees: number } | { kind: 'undo' } | { kind: 'redo' } | { kind: 'settings' } | { kind: 'help' } | { kind: 'menu' } | { kind: 'move' } | { kind: 'grid' } | { kind: 'hud' }
+    | { kind: 'rotate'; degrees: number } | { kind: 'undo' } | { kind: 'redo' } | { kind: 'halt' } | { kind: 'settings' } | { kind: 'help' } | { kind: 'menu' } | { kind: 'move' } | { kind: 'grid' } | { kind: 'hud' } | { kind: 'note' } | { kind: 'rename' }
     | { kind: 'bench'; step: -1 | 1 } | { kind: 'back' } | { kind: 'level'; level: 'surface' | 'wall' | 'drawers' } | { kind: 'inventory' };
 
 /** The key map shown in the help card (key label and what it does). */
 export const KEY_HELP: ReadonlyArray<readonly [string, string]> = [
     ['N / P', 'Select the next / previous item'],
     ['Enter', 'Open or use the selected item'],
+    ['In a machine view: arrows, [ ], Enter', 'Move the blank or clamp by 10 mm (Shift: 1 mm), turn it, put it on or take it off'],
+    ['In a machine view: U / Shift+U, Enter', 'Take the next / previous tool from the rail, use it on the chosen block (Esc puts it back)'],
+    ['In a machine view: X', 'Press its emergency stop'],
+    ['Ctrl+X', 'Halt every switched-on machine'],
     ['R / Shift+R', 'Turn the selected item 15 degrees (while dragging, the wheel turns it; Shift: 1 degree)'],
     ['Shift+click, or drag a box on a bench top', 'Select several items to move, put away or delete together'],
     ['H', 'Hide or show the on-screen controls'],
@@ -20,6 +24,9 @@ export const KEY_HELP: ReadonlyArray<readonly [string, string]> = [
     ['1 / 2 / 3', 'Look at the bench top / pegboard / drawers'],
     ['Ctrl+Z / Ctrl+Y', 'Undo / redo'],
     ['S', 'Settings'],
+    ['F2', 'Write a new name on the selected thing'],
+    ['Click again', 'Read the card of the selected thing'],
+    ['T', 'Show or hide the to-do note'],
     ['?', 'This help'],
     ['Esc', 'Close, deselect, or step back'],
 ];
@@ -39,6 +46,7 @@ export function room_action(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'meta
     if (event.ctrlKey || event.metaKey) {
         if (key === 'z') return event.shiftKey ? { kind: 'redo' } : { kind: 'undo' };
         if (key === 'y') return { kind: 'redo' };
+        if (key === 'x') return { kind: 'halt' };
         return null;
     }
     switch (key) {
@@ -51,6 +59,8 @@ export function room_action(event: Pick<KeyboardEvent, 'key' | 'ctrlKey' | 'meta
         case 'r': return { kind: 'rotate', degrees: event.shiftKey ? -15 : 15 };
         case 'm': return { kind: 'move' };
         case 's': return { kind: 'settings' };
+        case 't': return { kind: 'note' };
+        case 'f2': return { kind: 'rename' };
         case '?': return { kind: 'help' };
         case 'i': return { kind: 'inventory' };
         case '[': return { kind: 'bench', step: -1 };

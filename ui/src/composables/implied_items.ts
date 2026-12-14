@@ -1,6 +1,5 @@
 // Ours
 import type { AccessoryPlacement, CatalogueEntry } from '@shared-types/generated';
-import { SHAPE_ONLY_MAPPING } from './use_accessories';
 
 /** One accessory a chosen tool usually needs (plan 16, step 1: implied items). */
 export interface ImpliedItem {
@@ -12,8 +11,6 @@ export interface ImpliedItem {
     entry: CatalogueEntry;
     /** Why the tool needs it, in plain words. */
     reason: string;
-    /** True when the generator can draw it today; false when it can only be listed. */
-    is_addable: boolean;
 }
 
 /** What a tool implies: catalogue ids of accessories, with the reason. Rules match on the tool's id and its mapping. */
@@ -65,7 +62,7 @@ export function implied_items(
                 const entry = entries.find(item => item.id === need.accessory_id && item.category === 'accessory');
                 if (entry === undefined || seen.has(entry.id)) continue;
                 seen.add(entry.id);
-                result.push({ tool_id, tool_name: tool.name, entry, reason: need.reason, is_addable: entry.maps_to === SHAPE_ONLY_MAPPING });
+                result.push({ tool_id, tool_name: tool.name, entry, reason: need.reason });
             }
         }
     }

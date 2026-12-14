@@ -74,9 +74,9 @@ describe('head plate layout step', () => {
         expect(wrapper.find('[data-testid="plate-trim-state"]').exists()).toBe(false);
         await wrapper.find('[data-testid="plate-trim"]').setValue(true);
         expect(wrapper.emitted('trim')).toEqual([[true]]);
-        await wrapper.setProps({ trim: true });
+        await wrapper.setProps({ trim: true } as never);
         expect(wrapper.get('[data-testid="plate-trim-state"]').text()).toContain('full plate');
-        await wrapper.setProps({ outline: outline(true) });
+        await wrapper.setProps({ outline: outline(true) } as never);
         expect(wrapper.get('[data-testid="plate-trim-state"]').text()).toContain('trimmed outline');
     });
 

@@ -35,6 +35,7 @@ export function embed_url(path: string): string {
 }
 
 /** The apps visible on the desktop. */
-export function visible_apps(has_machine: boolean): ComputerApp[] {
-    return COMPUTER_APPS.filter(app => has_machine || !app.needs_machine);
+export function visible_apps(has_machine: boolean, is_developer = false): ComputerApp[] {
+    // The Simulation page is a developer's window on the simulator: the player watches the machine in the room.
+    return COMPUTER_APPS.filter(app => (has_machine || !app.needs_machine) && (is_developer || app.id !== 'simulation'));
 }

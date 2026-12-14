@@ -80,7 +80,7 @@ def run(w) -> None:
     # The pendant is also reachable from the machine view of the machine it controls.
     watched = w.get(f"/sessions/{board_of(second)['session_id']}/state")["machine"]["tool"]["tip_mm"]
     w.select(second)
-    w.page.click("[data-testid=item-machine-view]")
+    w.page.click("[data-testid=item-simulation]")
     w.page.click("[data-testid=machine-pendant-open]")
     w.wait("the pendant to connect over the machine view", lambda: w.page.inner_text("[data-testid=pendant-state]") == "connected", 300)
     w.page.click("[data-testid=pendant-step-10]")

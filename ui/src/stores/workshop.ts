@@ -16,6 +16,8 @@ import { provision_design, provision_machine } from '../workshop/machine_provisi
 import { session_ready } from '../workshop/session_ready';
 
 export { DEFAULT_WORKSHOP_ID };
+import { bench_sound } from '../sound';
+import { cue_for_commands } from '../sound/command_cues';
 
 /** Server state of the workshop and the actions that change it. Every change is a validated command batch. */
 export const use_workshop_store = defineStore('workshop', () => {
@@ -78,6 +80,8 @@ export const use_workshop_store = defineStore('workshop', () => {
             return { is_ok: false, changed: [] };
         }
         problem.value = null;
+        const cue = cue_for_commands(commands, workshop.value);
+        if (cue !== null) bench_sound.play(cue);
         await load();
         return { is_ok: true, changed: result.value.changed };
     }
@@ -252,6 +256,7 @@ export const use_workshop_store = defineStore('workshop', () => {
         const result = await services.workshop.undo(DEFAULT_WORKSHOP_ID);
         if (!result.is_ok) { problem.value = result.error; return; }
         problem.value = null;
+        bench_sound.play('undo');
         await load();
         await resync_spindles();
     }
@@ -260,6 +265,7 @@ export const use_workshop_store = defineStore('workshop', () => {
         const result = await services.workshop.redo(DEFAULT_WORKSHOP_ID);
         if (!result.is_ok) { problem.value = result.error; return; }
         problem.value = null;
+        bench_sound.play('redo');
         await load();
         await resync_spindles();
     }

@@ -23,6 +23,7 @@ from playwright.sync_api import sync_playwright
 from workshop import Workshop, emit
 
 ROOT = Path(__file__).resolve().parents[2]
+GPU_GL_ARGS = "--use-gl=angle --use-angle=vulkan --enable-features=Vulkan --ozone-platform=headless"
 
 
 def free_port() -> int:
@@ -81,13 +82,15 @@ def run_scenario(name: str, options: argparse.Namespace) -> bool:
                    "--firmware", str(options.firmware)]
         server = start(command, "server.log")
         vite = start([options.bunx, "vite", "--port", str(ui_port), "--strictPort"], "vite.log", cwd=ROOT / "ui",
-                     env={**os.environ, "BENCH_SERVER_URL": f"http://127.0.0.1:{api_port}"})
+                     env={**os.environ, "BENCH_SERVER_URL": f"http://127.0.0.1:{api_port}", "BENCH_VITE_CACHE": str(folder / "vite-cache")})
         wait_for(f"{api_url}/shop/catalogue", server)
         wait_for(ui_url, vite)
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(executable_path=options.chromium,
-                                                 # GOLDEN_GL_ARGS replaces the software renderer, for measurements on a real graphics card.
-                                                 args=os.environ.get("GOLDEN_GL_ARGS", "--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader").split())
+                                                 # WebGL runs on the graphics card (Vulkan): the CPU renderer (swiftshader) took ~230% CPU at ~3 frames/s on a
+                                                 # test page, against ~5% at 60 frames/s, and the loops of golden runs starved the whole machine.
+                                                 # GOLDEN_GL_ARGS replaces these flags, e.g. the swiftshader flags on a machine without a usable GPU.
+                                                 args=os.environ.get("GOLDEN_GL_ARGS", GPU_GL_ARGS).split())
             workshop = Workshop(browser.new_page(viewport={"width": 1280, "height": 800}), api_url, ui_url, folder)
 
             def restart_server() -> None:
@@ -131,6 +134,8 @@ def main() -> int:
     parser.add_argument("--bunx", default="bunx")
     parser.add_argument("scenarios", nargs="*", help="module names; default: every golden*.py here")
     options = parser.parse_args()
+    # `timeout` and kill send SIGTERM; turn it into a normal exit so each scenario's finally block stops its servers, simulators and vite.
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     options.out = options.out.resolve()
     names = options.scenarios or sorted(path.stem for path in Path(__file__).parent.glob("golden*.py"))
     passed = [run_scenario(name, options) for name in names]

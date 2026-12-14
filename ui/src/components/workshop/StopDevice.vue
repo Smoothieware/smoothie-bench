@@ -19,6 +19,7 @@ import { computed, ref } from 'vue';
 // Ours
 import type { Item } from '@shared-types/generated';
 import { use_services } from '../../services';
+import { bench_sound } from '../../sound';
 import { use_workshop_store } from '../../stores/workshop';
 import { is_power_strip, pause_all, powered_boards, reached_by, stop_all } from '../../workshop/stop_all';
 
@@ -38,6 +39,7 @@ const reached = (): Item[] => reached_by(store.items, (store.workshop?.slots ?? 
 
 /** Cuts the power: parts are kept and boards stopped as when each machine is switched off by hand. */
 async function cut_power(): Promise<void> {
+    bench_sound.play('relay');
     const machines = reached();
     for (const machine of machines) await store.set_power(machine.item_id, false);
     const left = machines.filter(machine => store.workshop?.items[machine.item_id]?.state.powered).length;
@@ -47,6 +49,7 @@ async function cut_power(): Promise<void> {
 }
 
 async function press(action: 'stop' | 'pause' | 'resume'): Promise<void> {
+    bench_sound.play(action === 'stop' ? 'emergency' : action);
     const listed = await services.boards.list();
     if (!listed.is_ok) { note.value = listed.error.message; return; }
     const boards = powered_boards(reached(), listed.value.items);

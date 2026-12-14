@@ -1,7 +1,7 @@
 <template>
   <div ref="container_ref" class="machine-canvas" data-testid="machine-view"
-    :class="{ 'machine-canvas--pick': pin_corner !== undefined }" @pointerdown="start_pin_pick"
-    @click="choose_pin_corner" @pointermove="read_tile_resolution" @pointerleave="hover = null">
+    :class="{ 'machine-canvas--pick': pin_corner !== undefined }" @pointerdown="start_pin_pick($event); panel.down($event)"
+    @click="choose_pin_corner($event); panel.click($event)" @pointermove="read_tile_resolution($event); panel.move($event)" @pointerleave="hover = null; panel.leave()">
     <div v-if="is_context_lost" class="machine-canvas__error" role="status">Graphics context lost. Waiting for the browser to restore it.</div>
     <div v-else-if="render_error !== null" class="machine-canvas__error" role="alert">
       <IconAlertTriangle :size="18" /> 3D view unavailable: {{ render_error }}
@@ -48,7 +48,7 @@ import { diagnostics_key } from '../services/diagnostics_service';
 import type { UiPreferences } from '../persistence/ui_preferences';
 import { JointInterpolator } from '../three/interpolation';
 import { MachineScene, is_camera_pose } from '../three/MachineScene';
-import { MachineView } from '../three/MachineView';
+import { MachineView } from '../three/MachineView'; import { use_panel_pick } from '../workshop/use_panel_pick';
 import type { ViewDefinition } from '../three/MachineView';
 import { TrailRenderer } from '../three/TrailRenderer';
 import { did_board_restart, trail_point } from '../three/trail_samples';
@@ -116,7 +116,7 @@ const props = defineProps<Props>();
 const emit = defineEmits<{
     camera: [camera: ViewCamera, viewport_px: ViewportPx];
     pin_corner: [xy: [number, number]];
-    cancel_pin: [];
+    cancel_pin: []; panel_button: [name: string];
     restore_context: [];
 }>();
 
@@ -314,6 +314,7 @@ function read_tile_resolution(event: PointerEvent): void {
     hover.value = read_stock_point(event);
 }
 
+const panel = use_panel_pick(scene, () => props.pin_corner !== undefined, name => emit('panel_button', name));
 /** Records the click origin so an orbit drag cannot pick a corner. */
 function start_pin_pick(event: PointerEvent): void {
     pin_pointer_down = props.pin_corner === undefined || event.button !== 0 ? null : [event.clientX, event.clientY];

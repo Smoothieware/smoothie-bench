@@ -56,6 +56,7 @@ def run(w) -> None:
     w.page.click("[data-testid=probe-corner]")
     w.wait("the corner routine to finish", lambda: w.page.inner_text("[data-testid=control-console]").count("[PRB:") >= 3, 2400)
     end = w.steady("the last retract", lambda: state()["tip_part_mm"])
+    w.check(True, "corner records", records=w.get(f"/sessions/{w.session()}/probe_results"))
     console = w.page.inner_text("[data-testid=control-console]")
     # It ends 10 mm inside the X face and one ball radius plus the 5 mm retract outside the Y face.
     w.check("error" not in console.lower() and abs(end[0] - face_x - 10) < 0.1 and abs(end[1] - face_y - 6) < 0.1,
@@ -71,6 +72,7 @@ def run(w) -> None:
     w.page.click("[data-testid=play-sample-groove-20mm\\.gcode]", timeout=120000)
     w.wait("the example to cut", lambda: w.pieces()[0]["removed_mm3"] > before_cut + 1, 1500)
     w.check(True, "cutting", tip=state()["tip_part_mm"])
+    w.wait("the example to cut enough", lambda: w.pieces()[0]["removed_mm3"] > before_cut + 90, 1500)
     cut = w.steady("the example cut to finish", lambda: w.pieces()[0]["removed_mm3"], quiet_s=30) - before_cut
     # A 3 mm cutter round a 20 mm square, 0.5 mm deep: about 120 mm3.
     w.check(90 < cut < 160, "the milling example cuts a shallow square", removed_mm3=cut)
@@ -84,6 +86,8 @@ def run(w) -> None:
         w.page.click(f"[data-testid=add-{selector}]", timeout=120000)
         w.page.click(f"[data-testid=play-{selector}]", timeout=120000)
         w.wait(f"{name} to cut", lambda: w.pieces()[0]["removed_mm3"] > before_cut + 1, 1500)
+        # A slow simulation can pause longer than the quiet time between two holes: wait for the least expected first.
+        w.wait(f"{name} to cut enough", lambda: w.pieces()[0]["removed_mm3"] > before_cut + low, 1500)
         cut = w.steady(f"{name} to finish", lambda: w.pieces()[0]["removed_mm3"], quiet_s=40) - before_cut
         w.check(low < cut < high, f"{name} removes the expected material", removed_mm3=cut)
     w.close_computer()
@@ -99,12 +103,12 @@ def run(w) -> None:
             "the milled block downloads as an STL", bytes=len(shape), triangles=triangles)
     w.close_computer()
     w.select(mill)
-    w.page.click("[data-testid=measure-stock]")
+    w.instrument(mill, 1)
     w.wait("the caliper reading", lambda: "100.00 x 100.00 x 20.00 mm" in w.page.inner_text("[data-testid=height-reading]"), 120)
     w.check(True, "calipers read the block's size", reading=w.page.inner_text("[data-testid=height-reading]"))
     w.screenshot("calipers")
     # Cutter wear is counted by the simulator and shown in the machine view.
-    w.page.click("[data-testid=item-machine-view]")
+    w.page.click("[data-testid=item-simulation]")
     w.wait("the wear panel", lambda: w.page.locator("[data-testid=consumables-panel]").count() == 1, 600)
     wear = w.page.inner_text("[data-testid=consumables-panel]")
     w.check("mm" in wear and any(ch.isdigit() for ch in wear), "the machine view shows the cutter's wear", wear=wear)

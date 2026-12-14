@@ -51,8 +51,8 @@ describe('first run', () => {
 describe('settings readback', () => {
     it('checks the shutdown gate and supervisor deadline range', () => {
         const settings: ServerSettingsView = {
-            api: { allow_shutdown_endpoint: false },
-            shutdown: { board_ms: 3000, simulator_ms: 5000 },
+            api: { bind: '127.0.0.1', port: 9000, allow_shutdown_endpoint: false, serve_ui: true, ui_dir: '' },
+            paths: { data_dir: '' }, boards: { port_base: 9014, firmware: '', allow_unpinned_firmware: false, autostart: true }, render: { backend: 'auto', processes: 1 }, shutdown: { board_ms: 3000, simulator_ms: 5000 },
             session: { strict_compatibility: false, on_board_restart: 'keep_workpiece' },
             workpiece: { default_pitch_mm: 0.1 },
             pace: { window_us: 100000, probe_window_us: 50, is_auto_resume: true, lag_engage_us: 250000, lag_release_us: 100000 },

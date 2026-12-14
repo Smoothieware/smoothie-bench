@@ -16,7 +16,9 @@ def run(w) -> None:
         w.wait("the caliper to be in a drawer", lambda c=caliper: "drawer" in w.items()[c]["location"], 60)
     page.keyboard.press("Escape")
     page.keyboard.press("3")
-    page.click("[data-testid=workshop-drawer-1]")
+    # Drawers start shut and a thing put into one pulls it out; the button shuts a drawer that is out, so press it only when shut.
+    if page.get_attribute("[data-testid=workshop-drawer-1]", "aria-pressed") != "true":
+        page.click("[data-testid=workshop-drawer-1]")
     page.wait_for_timeout(1500)
     w.screenshot("before-tidy")
     page.click("[data-testid=workshop-tidy-drawer]")

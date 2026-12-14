@@ -34,6 +34,10 @@ def run(w) -> None:
     def open_app(app: str) -> None:
         walk_to("laptop")
         page.keyboard.press("Enter")
+        page.wait_for_timeout(1500)
+        # A shut laptop opens first; the next press goes into its screen.
+        if not shown("computer-close"):
+            page.keyboard.press("Enter")
         w.wait("the computer", lambda: shown("computer-close"), 60)
         page.wait_for_timeout(1000)
         activate(f"icon-{app}" if page.locator(f"[data-testid=icon-{app}]").is_visible() else f"task-{app}")
@@ -64,8 +68,8 @@ def run(w) -> None:
         else:
             walk_to("parcel")
             page.keyboard.press("Enter")
-        w.wait("the unboxing card", lambda: shown("open-all-parcels") or shown("unbox-skip"), 120)
-        activate("open-all-parcels" if shown("open-all-parcels") else "unbox-skip")
+        w.wait("the parcel to be taken up", lambda: shown("unbox"), 120)
+        page.keyboard.press("Enter")
         w.steady("the unpacking to finish", lambda: len(w.items()), quiet_s=8)
     w.check(have("mill_desktop_3axis") and have(stock_id), "mill and stock are unboxed")
     walk_to(stock_id)

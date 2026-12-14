@@ -17,6 +17,17 @@ describe('search_shop', () => {
         expect(search_shop(list, { text: 'mill vise', category: null, only_working: false }).map(e => e.id)).toEqual(['d']);
         expect(search_shop(list, { text: 'milling', category: null, only_working: false }).map(e => e.id)).toEqual(['a']);
     });
+    it('puts whole-word matches first and words that merely contain the text last', () => {
+        const lamps = [
+            entry('clamp', 'C-clamp 100 mm', 'holding'),
+            entry('tagged', 'Radio', 'furniture', { tags: ['lamp'] }),
+            entry('lampshade', 'Lampshade', 'furniture'),
+            entry('desk', 'Swing-arm lamp', 'furniture'),
+            entry('gooseneck', 'Gooseneck lamp', 'furniture'),
+            entry('mill', 'Mill clamps', 'holding'),
+        ];
+        expect(search_shop(lamps, { text: 'lamp', category: null, only_working: false }).map(e => e.id)).toEqual(['gooseneck', 'desk', 'lampshade', 'tagged', 'clamp', 'mill']);
+    });
     it('filters by category and by working support', () => {
         expect(search_shop(list, { text: '', category: 'holding', only_working: true }).map(e => e.id)).toEqual(['b']);
     });

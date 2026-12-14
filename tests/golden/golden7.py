@@ -9,14 +9,15 @@ def program(y: float, feed: int) -> str:
 def run(w) -> None:
     mill_id = next(e["id"] for e in w.catalogue if e["id"].startswith("mill_desktop_3axis"))
     stock_id = "stock_aluminum_6061_block_100_x_100_x_20"
-    wanted = [mill_id, "vise_machine_75_mm", stock_id, "endmill_3mm"]
+    wanted = [mill_id, "vise_machine_100_mm", stock_id, "endmill_3mm"]
     w.order(wanted)
     w.open_parcels()
     mill, vise, stock, tool = (w.item(i) for i in wanted)
     for part in (vise, stock, tool):
         w.put_on(part, mill)
     w.select(mill)
-    w.page.select_option(f"[data-testid=hold-{stock}]", "vised")
+    w.hold(mill, stock, "vised")
+    w.select(mill)
     w.page.wait_for_timeout(1500)
 
     def power(on: bool) -> None:

@@ -10,8 +10,9 @@ def run(w) -> None:
     w.select(machine)
     w.page.click("[data-testid=item-power]")
     w.wait("the session", w.session)
-    w.page.click("[data-testid=measure-temperature]", timeout=120_000)
-    reading = w.page.locator("text=IR thermometer: hot end")
+    w.close_computer()
+    w.instrument(machine, 2)
+    reading = w.page.locator("text=IR thermometer: hot end").first
     reading.wait_for(timeout=60_000)
     text = reading.inner_text()
     state = w.get(f"/sessions/{w.session()}/state")["extruders"][0]

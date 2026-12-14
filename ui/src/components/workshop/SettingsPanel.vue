@@ -40,7 +40,7 @@ import type { WorkshopSettings } from '@shared-types/generated';
 type BoolKey = 'autoglue' | 'quick_add' | 'skip_unboxing' | 'reduced_motion' | 'sound' | 'confirm_delete' | 'high_contrast';
 const OPTIONS: ReadonlyArray<{ key: BoolKey; label: string; help: string }> = [
     { key: 'high_contrast', label: 'High-contrast outlines', help: 'Thick yellow edges around the item under the pointer and the selected one.' },
-    { key: 'sound', label: 'Sound', help: 'Small synthesized sounds when you pick, drop, refuse and order.' },
+    { key: 'sound', label: 'Sound', help: 'Sound effects for handling, switches, running machines, the shop and warnings.' },
     { key: 'reduced_motion', label: 'Reduced motion', help: 'The camera jumps instead of gliding; animations are skipped.' },
     { key: 'skip_unboxing', label: 'Open parcels with one click', help: 'Skips the tape-cutting step.' },
     { key: 'quick_add', label: 'Quick add', help: 'Orders arrive on the bench already unpacked.' },
@@ -58,7 +58,7 @@ const emit = defineEmits<{ change: [key: keyof WorkshopSettings, value: boolean 
 </script>
 
 <style scoped>
-.settings { position: absolute; right: 0.75rem; top: 3.5rem; width: 20rem; display: grid; gap: 0.5rem; background: rgba(34, 37, 44, 0.96); padding: 0.75rem; border-radius: 8px; z-index: 12; max-height: calc(100% - 4.5rem); overflow-y: auto; }
+.settings { position: absolute; right: 0.75rem; top: 6.25rem; width: 20rem; display: grid; gap: 0.5rem; background: rgba(34, 37, 44, 0.96); padding: 0.75rem; border-radius: 8px; z-index: 12; max-height: calc(100% - 7.25rem); overflow-y: auto; }
 .settings header { display: flex; align-items: center; }
 .settings header button { margin-left: auto; }
 .settings__row { display: flex; gap: 0.5rem; align-items: flex-start; }

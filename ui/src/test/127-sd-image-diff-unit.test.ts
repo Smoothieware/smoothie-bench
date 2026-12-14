@@ -22,7 +22,7 @@ describe('card backing', () => {
         await flushPromises();
         expect(calls.created).toEqual([256]);
         expect(wrapper.get('[data-testid="sd-backing"]').text()).toContain('FAT32 image, 256 MiB');
-        await wrapper.setProps({ is_running: true });
+        await wrapper.setProps({ is_running: true } as never);
         expect(wrapper.get('[data-testid="sd-image-create"]').attributes('disabled')).toBeDefined();
     });
 });

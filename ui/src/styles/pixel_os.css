@@ -1,0 +1,169 @@
+/*
+ * BenchOS: the look of the workshop computers' desktop.
+ *
+ * A modern layout drawn the way an early-90s graphics card would draw it: a small fixed palette, 2 px bevels lit
+ * from the top left, hard drop shadows, no rounded corners and no blur. Reading text uses Chakra Petch, a squared
+ * sans with clipped corners that stays smooth and legible; the pixel face (Pixelify Sans) is kept for the chrome:
+ * title bars, the start button and menu band, and the laptop's chin. Everything lives under
+ * `.pixel-os`, so the rest of the bench keeps its own look. Embedded pages (`?embed=1`) opt in through App.vue.
+ */
+
+@font-face {
+  font-family: 'Pixelify Sans';
+  src: url('../assets/fonts/PixelifySans.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: block;
+}
+@font-face { font-family: 'Chakra Petch'; src: url('../assets/fonts/ChakraPetch-Regular.woff2') format('woff2'); font-weight: 400; font-display: block; }
+@font-face { font-family: 'Chakra Petch'; src: url('../assets/fonts/ChakraPetch-Medium.woff2') format('woff2'); font-weight: 500; font-display: block; }
+@font-face { font-family: 'Chakra Petch'; src: url('../assets/fonts/ChakraPetch-SemiBold.woff2') format('woff2'); font-weight: 600 700; font-display: block; }
+
+.pixel-os {
+  /* Palette. */
+  --px-ink: #0c0e1a;
+  --px-night: #141833;
+  --px-well: #11142a;
+  --px-face: #262b47;
+  --px-face-raised: #323858;
+  --px-hilite: #59608a;
+  --px-lowlite: #0c0e1a;
+  --px-text: #f2e6c9;
+  --px-text-dim: #a9a8b8;
+  --px-teal: #35c2b1;
+  --px-teal-dark: #1e7f78;
+  --px-amber: #f2a541;
+  --px-red: #e05a4f;
+  --px-title-idle: #3b4064;
+
+  /* One pixel unit; every bevel, border and shadow is a multiple of it. */
+  --px: 2px;
+  --px-bevel-out: inset var(--px) var(--px) 0 var(--px-hilite), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--px-lowlite);
+  --px-bevel-in: inset var(--px) var(--px) 0 var(--px-lowlite), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 var(--px-hilite);
+  --px-drop: calc(2 * var(--px)) calc(2 * var(--px)) 0 rgba(6, 7, 16, 0.7);
+
+  /* PrimeVue reads these, so its controls inside the desktop lose their rounding and take the palette. */
+  --p-primary-color: var(--px-teal);
+  --p-primary-contrast-color: var(--px-ink);
+  --p-button-border-radius: 0;
+  --p-inputtext-border-radius: 0;
+  --p-form-field-border-radius: 0;
+  --p-content-border-radius: 0;
+
+  /* Type: the reading face and the pixel face for the chrome. */
+  --px-font: 'Chakra Petch', 'Segoe UI', system-ui, sans-serif;
+  --px-font-pixel: 'Pixelify Sans', ui-monospace, monospace;
+  --px-font-mono: 'JetBrains Mono', 'Cascadia Mono', ui-monospace, monospace;
+  /* App contents are drawn this much larger than the rest of the bench. */
+  --px-content-scale: 1.125;
+
+  font-family: var(--px-font);
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0.01em;
+  color: var(--px-text);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  /* Pixel pointers, drawn from sprites by ComputerScreen.vue; plain system pointers elsewhere. */
+  cursor: var(--px-cursor-arrow, default);
+}
+
+.pixel-os button, .pixel-os a, .pixel-os [role='button'], .pixel-os label[for], .pixel-os summary {
+  cursor: var(--px-cursor-hand, pointer);
+}
+
+/* Keyboard focus: a marching dotted frame, as on old desktops. */
+.pixel-os :focus-visible {
+  outline: var(--px) dotted var(--px-amber);
+  outline-offset: var(--px);
+}
+
+/* Chunky scrollbars with bevelled thumbs on a dithered track. */
+.pixel-os ::-webkit-scrollbar { width: 16px; height: 16px; }
+.pixel-os ::-webkit-scrollbar-track {
+  background-color: var(--px-well);
+  background-image: conic-gradient(var(--px-face) 25%, transparent 0 50%, var(--px-face) 0 75%, transparent 0);
+  background-size: 4px 4px;
+}
+.pixel-os ::-webkit-scrollbar-thumb { background: var(--px-face-raised); border: var(--px) solid var(--px-ink); box-shadow: var(--px-bevel-out); }
+.pixel-os ::-webkit-scrollbar-thumb:hover { background: var(--px-hilite); }
+.pixel-os ::-webkit-scrollbar-corner { background: var(--px-face); }
+
+/*
+ * The apps inside a window. The doubled class outranks the apps' own scoped rules, which were written for the
+ * rounded bench look; inside the computer everything is square.
+ */
+.pixel-os.pixel-os .pixel-os__content,
+.pixel-os.pixel-os .pixel-os__content * {
+  border-radius: 0 !important;
+  font-family: inherit;
+}
+.pixel-os.pixel-os .pixel-os__content :is(code, pre, kbd, samp) { font-family: var(--px-font-mono); font-size: 0.95em; }
+
+/* The chrome keeps the pixel face, drawn without smoothing. */
+.pixel-os .px-pixel-type { font-family: var(--px-font-pixel); -webkit-font-smoothing: none; letter-spacing: 0.02em; }
+
+/* App contents are larger: apps drawn in this page are zoomed, embedded pages get a larger root size. */
+.pixel-os .window__body.pixel-os__content > :not(iframe) { zoom: var(--px-content-scale); }
+html.pixel-os { font-size: calc(16px * 1.125); }
+
+.pixel-os.pixel-os .pixel-os__content .p-button {
+  font-family: inherit;
+  color: var(--px-text);
+  background: var(--px-face-raised);
+  border: var(--px) solid var(--px-ink);
+  box-shadow: var(--px-bevel-out);
+  padding: 0.3rem 0.75rem;
+  transition: none;
+}
+.pixel-os.pixel-os .pixel-os__content .p-button:not(:disabled):hover { background: var(--px-hilite); color: var(--px-text); border-color: var(--px-ink); }
+.pixel-os.pixel-os .pixel-os__content .p-button:not(:disabled):active { box-shadow: var(--px-bevel-in); padding: calc(0.3rem + 2px) calc(0.75rem - 2px) calc(0.3rem - 2px) calc(0.75rem + 2px); }
+.pixel-os.pixel-os .pixel-os__content .p-button:disabled { color: var(--px-text-dim); opacity: 0.6; }
+.pixel-os.pixel-os .pixel-os__content .p-button:not(.p-button-secondary, .p-button-text, .p-button-outlined, .p-button-danger, .p-button-warn) {
+  background: var(--px-teal-dark);
+  box-shadow: inset var(--px) var(--px) 0 var(--px-teal), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #0f4a45;
+}
+.pixel-os.pixel-os .pixel-os__content .p-button-danger { background: #8e3530; box-shadow: inset var(--px) var(--px) 0 var(--px-red), inset calc(-1 * var(--px)) calc(-1 * var(--px)) 0 #4d1a17; }
+.pixel-os.pixel-os .pixel-os__content .p-button-text { background: transparent; border-color: transparent; box-shadow: none; }
+.pixel-os.pixel-os .pixel-os__content .p-button-text:not(:disabled):hover { background: var(--px-face-raised); border-color: var(--px-ink); box-shadow: var(--px-bevel-out); }
+
+.pixel-os.pixel-os .pixel-os__content :is(.p-inputtext, input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select) {
+  font-family: inherit;
+  font-size: 1em;
+  color: var(--px-text);
+  background: var(--px-well);
+  border: var(--px) solid var(--px-ink);
+  box-shadow: var(--px-bevel-in);
+  padding: 0.3rem 0.5rem;
+  transition: none;
+}
+.pixel-os.pixel-os .pixel-os__content :is(.p-inputtext, input, textarea, select):focus { outline: var(--px) dotted var(--px-amber); outline-offset: 0; }
+.pixel-os.pixel-os .pixel-os__content input[type='checkbox'], .pixel-os.pixel-os .pixel-os__content input[type='radio'] { accent-color: var(--px-teal); }
+
+/* The browser's own file-picker button, inside file inputs. */
+.pixel-os.pixel-os .pixel-os__content ::file-selector-button {
+  font-family: inherit;
+  color: var(--px-text);
+  background: var(--px-face-raised);
+  border: var(--px) solid var(--px-ink);
+  box-shadow: var(--px-bevel-out);
+  padding: 0.15rem 0.6rem;
+  margin-right: 0.6rem;
+}
+
+/* Native buttons the apps draw themselves (chips, tabs, cards) get the same raised face. */
+.pixel-os.pixel-os .pixel-os__content button:not(.p-button) { font-family: inherit; }
+
+.pixel-os.pixel-os .pixel-os__content :is(h1, h2, h3, h4) { font-weight: 600; letter-spacing: 0; }
+.pixel-os.pixel-os .pixel-os__content a { color: var(--px-teal); }
+
+/* Nothing slides or fades smoothly on this hardware. */
+.pixel-os.pixel-os .pixel-os__content * { transition-timing-function: steps(2, end) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .pixel-os *, .pixel-os *::before, .pixel-os *::after { animation: none !important; transition: none !important; }
+}
+
+/* An embedded page fills its window with the window's well colour. */
+html.pixel-os body.pixel-os__content { background: var(--px-night); }

@@ -3,11 +3,12 @@ import * as THREE from 'three';
 
 // Ours
 import type { ShopEntry } from '@shared-types/generated';
+import { build_model } from './models/registry';
 
 const MM = 0.001;
 
 /** What the visual builder needs from a catalogue entry (so tests need no full entry). */
-export type VisualSource = Pick<ShopEntry, 'size_mm' | 'visual'> & Partial<Pick<ShopEntry, 'bore_mm'>>;
+export type VisualSource = Pick<ShopEntry, 'size_mm' | 'visual'> & Partial<Pick<ShopEntry, 'bore_mm' | 'id' | 'name' | 'kind'>>;
 
 function colour(hex: string): THREE.Color {
     return new THREE.Color(hex);
@@ -25,6 +26,10 @@ function part(geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y
  * centred on the box centre, with +y up. Everything is generic and generated here; no outside asset (plan 22.1).
  */
 export function build_item_visual(source: VisualSource): THREE.Group {
+    if (source.id !== undefined && source.name !== undefined) {
+        const model = build_model({ id: source.id, name: source.name, size_mm: source.size_mm, bore_mm: source.bore_mm ?? null, kind: source.kind, visual: source.visual });
+        if (model !== null) return model;
+    }
     const [w, d, h] = source.size_mm.map(v => v * MM) as [number, number, number];
     const main = new THREE.MeshStandardMaterial({ color: colour(source.visual.color), roughness: 0.55, metalness: 0.1 });
     const accent = new THREE.MeshStandardMaterial({ color: colour(source.visual.accent), roughness: 0.45, metalness: 0.2 });
@@ -74,9 +79,17 @@ export function build_item_visual(source: VisualSource): THREE.Group {
         case 'laptop': {
             const base_h = Math.max(h * 0.12, 0.012);
             add(part(new THREE.BoxGeometry(w, base_h, d), main, 0, -h / 2 + base_h / 2, 0, 'base'));
-            const screen = part(new THREE.BoxGeometry(w, h - base_h, 0.01), dark, 0, base_h / 2, -d / 2 + 0.005, 'screen');
-            add(screen);
-            add(part(new THREE.BoxGeometry(w * 0.9, h - base_h - 0.02, 0.004), accent, 0, base_h / 2, -d / 2 + 0.012, 'display'));
+            // A laptop's size box is its shut size: its lid is as deep as the base, built shut, and opens past the box.
+            // The same shape with a tall box (all-in-one, wall screen) is a screen that always stands.
+            const is_folding = h < d / 2;
+            const tall = is_folding ? d - 0.012 : h - base_h - 0.011;
+            const lid = new THREE.Group();
+            lid.name = 'lid';
+            lid.position.set(0, -h / 2 + base_h + 0.011, -d / 2);
+            lid.add(part(new THREE.BoxGeometry(w, tall, 0.01), dark, 0, tall / 2, 0.005, 'screen'));
+            lid.add(part(new THREE.BoxGeometry(w * 0.9, tall - 0.02, 0.004), accent, 0, tall / 2, 0.012, 'display'));
+            if (is_folding) lid.rotation.x = Math.PI / 2;
+            group.add(lid);
             break;
         }
         case 'machine': {

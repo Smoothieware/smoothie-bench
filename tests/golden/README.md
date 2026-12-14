@@ -27,7 +27,7 @@ built firmware under `out/firmware/`. Scenario 6 also needs the Python `websocke
 | `golden16.py` | carry an item to another bench with edge switching; zoom and reset view | |
 | `golden17.py` | box selection of several items and a group action | |
 | `golden18.py` | shop tour: typo search, sorting, product page, basket, wishlist, orders, wizard | |
-| `golden19.py` | frame times of a 12-bench workshop (set `GOLDEN_GL_ARGS` for a real graphics card) | |
+| `golden19.py` | frame times of a 12-bench workshop (WebGL runs on the graphics card; set `GOLDEN_GL_ARGS` to replace the Chromium GL flags, e.g. the swiftshader CPU renderer) | |
 | `golden20.py` | copy and remove benches, refusal for a used bench | |
 | `golden21.py` | parcels open by themselves when the setting is on | |
 | `golden22.py` | an example program is copied to the card and played | |
@@ -41,7 +41,6 @@ built firmware under `out/firmware/`. Scenario 6 also needs the Python `websocke
 | `golden30.py` | a webcam on a stand shows the running machine | |
 | `golden31.py` | every computer sold opens its desktop | their individual looks |
 | `golden32.py` | a paused simulation is explained in the control app and clears on resume | other hold causes |
-| `golden33.py` | shop browser: address bar, back, forward, bookmarks, offline page | tabs (not built) |
 | `golden34.py` | emulated browser touch: tap, long press, drag | a real touch screen, two-finger camera gestures |
 | `golden35.py` | keyboard-only run: open the laptop, order, unbox, delete, undo | machines and the control app by keys only |
 | `golden36.py` | round bar stock on a mill is a cylinder in the simulator (volume check) | how it looks when machined |
@@ -64,4 +63,6 @@ built firmware under `out/firmware/`. Scenario 6 also needs the Python `websocke
 | `golden53.py` | USB stick file copy | a USB stick copies a program file to the machine's card |
 | `golden54.py` | coolant tank | the tank is filled from a bottle of concentrate |
 | `golden55.py` | bench order | dragging the bench name sideways swaps it with its neighbour |
-| `golden56.py` | browser help | the Help bookmark opens the help page and Reload keeps it |
+| `golden61.py` | desk lamps | all four lamps are in the shop, arrive as parcels, open into lamps, and a dragged head saves its pose |
+| `golden68.py` | double click a bench name plate (from the bench and from the whole row), edit it on the 3D plate workbench, reuse the saved style on another bench | |
+| `golden65.py`, `golden66.py` | the 13 named machines (printers and lasers; mills and routers) are unpacked, switched on and homed | |

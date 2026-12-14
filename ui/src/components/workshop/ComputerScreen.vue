@@ -1,94 +1,277 @@
 <template>
   <div class="computer" role="dialog" aria-modal="true" aria-label="Computer screen" data-testid="computer" @keydown.esc="on_escape">
-    <div class="computer__frame">
-      <header class="computer__bar">
-        <span>{{ device_name }}</span>
-        <Button text size="small" label="Close (Esc)" data-testid="computer-close" @click="emit('close')" />
-      </header>
-      <div v-show="active === null" class="computer__desktop" data-testid="desktop">
-        <button v-for="entry in apps" :key="entry.id" type="button" class="computer__icon" :data-testid="`icon-${entry.id}`" @click="open(entry.id)">
-          <component :is="icon_of(entry.id)" :size="36" aria-hidden="true" /><span>{{ entry.title }}</span>
-        </button>
-      </div>
-      <div v-for="entry in apps.filter(candidate => opened.includes(candidate.id))" v-show="active === entry.id" :key="entry.id" class="computer__window" :data-testid="`window-${entry.id}`" role="region" :aria-label="entry.title">
-        <div class="computer__titlebar">
-          <strong>{{ entry.title }}</strong>
-          <Button text size="small" label="Minimise" :data-testid="`minimise-${entry.id}`" @click="active = null" />
-          <Button text size="small" label="Close window" :data-testid="`close-${entry.id}`" @click="close(entry.id)" />
+    <div class="computer__laptop">
+      <div class="computer__screen pixel-os" :style="CURSORS">
+        <div ref="desktop" class="computer__desktop" data-testid="desktop" @pointerdown="on_desktop_press">
+          <DesktopWallpaper />
+          <div ref="icon_layer" class="computer__icons">
+            <button v-for="entry in apps" :key="entry.id" type="button" class="computer__icon" :class="{ 'computer__icon--selected': selected === entry.id }" :data-testid="`icon-${entry.id}`" @click="open(entry.id)">
+              <PixelSprite :sprite="app_icon(entry.id)" :scale="3" /><span class="computer__icon-label">{{ entry.title }}</span>
+            </button>
+          </div>
+          <DesktopWindow
+            v-for="entry in state.windows"
+            v-show="!entry.is_minimised"
+            :id="entry.id"
+            :key="entry.id"
+            :data-window-id="entry.id"
+            :title="title_of(entry.id)"
+            :icon="app_icon(entry.id)"
+            :rect="entry.rect"
+            :z="entry.z"
+            :is_focused="state.focused === entry.id"
+            :is_maximised="entry.is_maximised"
+            @focus="focus(entry.id)"
+            @minimise="state = minimise_window(state, entry.id)"
+            @maximise="state = toggle_maximise(state, entry.id)"
+            @close="close(entry.id)"
+            @drag="(kind, from, delta) => drag(entry.id, kind, from, delta)"
+          >
+            <template v-if="source_of(entry.id)?.kind === 'slot'"><slot :name="entry.id" /></template>
+            <iframe v-else-if="source_of(entry.id)?.kind === 'page'" class="computer__page" :title="title_of(entry.id)" :src="page_url(entry.id)" />
+            <FeedsSpeedsApp v-else-if="entry.id === 'feeds'" />
+            <NotesApp v-else-if="entry.id === 'notes'" />
+            <CalculatorApp v-else-if="entry.id === 'calculator'" />
+          </DesktopWindow>
         </div>
-        <slot v-if="entry.source.kind === 'slot'" :name="entry.id" />
-        <iframe v-else-if="entry.source.kind === 'page'" class="computer__page" :title="entry.title" :src="embed_url(entry.source.path)" />
-        <FeedsSpeedsApp v-else-if="entry.id === 'feeds'" />
-        <NotesApp v-else-if="entry.id === 'notes'" />
-        <CalculatorApp v-else-if="entry.id === 'calculator'" />
+        <DesktopTaskbar ref="taskbar" :apps="apps" :windows="state.windows" :focused="state.focused" :now="now" @open="open" @task="on_task" @show_desktop="state = minimise_all(state)" @close_lid="emit('close')" />
+        <div class="computer__glass" aria-hidden="true" />
       </div>
-      <footer class="computer__taskbar" aria-label="Taskbar">
-        <Button size="small" text :severity="active === null ? 'primary' : 'secondary'" label="Desktop" data-testid="taskbar-desktop" @click="active = null" />
-        <Button v-for="id in opened" :key="id" size="small" text :label="title_of(id)" :aria-pressed="active === id" :data-testid="`task-${id}`" @click="active = id" />
-        <time class="computer__clock" data-testid="clock" :datetime="now.toISOString()">{{ clock }}</time>
-      </footer>
+      <div class="computer__chin">
+        <span class="computer__led" aria-hidden="true" />
+        <span class="computer__brand">{{ device_name }}</span>
+        <button type="button" class="computer__lid" data-testid="computer-close" @click="emit('close')">Close lid (Esc)</button>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 // External
-import { IconCalculator, IconCamera, IconCpu, IconDeviceDesktopCog, IconFileText, IconListSearch, IconPlayerRecord, IconSettings, IconTools, IconWorld, IconCube3dSphere } from '@tabler/icons-vue';
-import Button from 'primevue/button';
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
 
 // Ours
 import CalculatorApp from './CalculatorApp.vue';
+import { bench_sound } from '../../sound';
+import DesktopTaskbar from './desktop/DesktopTaskbar.vue';
+import DesktopWallpaper from './desktop/DesktopWallpaper.vue';
+import DesktopWindow from './desktop/DesktopWindow.vue';
 import FeedsSpeedsApp from './FeedsSpeedsApp.vue';
 import NotesApp from './NotesApp.vue';
+import PixelSprite from './desktop/PixelSprite.vue';
+import { ARROW_CURSOR, HAND_CURSOR, app_icon } from '../../workshop/pixel_art/desktop_icons';
+import { close_window, empty_desktop, focus_window, minimise_all, minimise_window, move_window, open_window, resize_window, toggle_maximise, window_of } from '../../workshop/desktop_windows';
+import type { DesktopArea, DesktopRect, DesktopState } from '../../workshop/desktop_windows';
 import { embed_url, visible_apps } from '../../workshop/computer_apps';
+import type { AppSource } from '../../workshop/computer_apps';
+import { sprite_cursor } from '../../workshop/pixel_art/sprite';
+import { ui_preferences_key } from '../../stores/ui_preferences';
+import '../../styles/pixel_os.css';
 
 /** Inputs. */
 interface Props {
     /** The control-software icon appears after the first machine order and stays (plan 20 section 20.3). */
     has_control: boolean;
-    /** Name shown in the title bar. */
+    /** Name printed under the screen. */
     device_name?: string;
 }
 const props = withDefaults(defineProps<Props>(), { device_name: 'Laptop' });
 const emit = defineEmits<{ close: [] }>();
 
-const apps = computed(() => visible_apps(props.has_control));
-const opened = ref<string[]>([]);
-const active = ref<string | null>(null);
+/** The pixel mouse pointers, handed to the theme as CSS variables. */
+const CURSORS = {
+    '--px-cursor-arrow': sprite_cursor(ARROW_CURSOR, 2, { x: 0, y: 0 }, 'default'),
+    '--px-cursor-hand': sprite_cursor(HAND_CURSOR, 2, { x: 5, y: 0 }, 'pointer'),
+};
+
+const preferences = inject(ui_preferences_key, undefined);
+const apps = computed(() => visible_apps(props.has_control, preferences?.value.developer_mode));
+const state = ref<DesktopState>(empty_desktop());
+/** The icon last clicked, drawn highlighted as on a real desktop. */
+const selected = ref<string | null>(null);
+const desktop = ref<HTMLElement | null>(null);
+const icon_layer = ref<HTMLElement | null>(null);
+const taskbar = ref<InstanceType<typeof DesktopTaskbar> | null>(null);
+
 const now = ref(new Date());
 const timer = window.setInterval(() => { now.value = new Date(); }, 15000);
 function on_message(event: MessageEvent): void {
     const data = event.data as { type?: string } | null;
-    if (event.origin === window.location.origin && data?.type === 'workshop-escape') on_escape(new KeyboardEvent('keydown', { key: 'Escape' }));
+    if (event.origin !== window.location.origin || data?.type !== 'workshop-escape') return;
+    const frame = Array.from(document.querySelectorAll<HTMLIFrameElement>('.computer__page')).find(page => page.contentWindow === event.source);
+    step_back(frame?.closest<HTMLElement>('[data-window-id]')?.dataset.windowId ?? null);
 }
-onMounted(() => window.addEventListener('message', on_message));
-onBeforeUnmount(() => { window.clearInterval(timer); window.removeEventListener('message', on_message); });
-const clock = computed(() => now.value.toTimeString().slice(0, 5));
-const ICONS = { browser: IconWorld, control: IconDeviceDesktopCog, inventory: IconListSearch, simulation: IconCube3dSphere, builder: IconTools, boards: IconCpu, recordings: IconPlayerRecord, settings: IconSettings, feeds: IconCalculator, notes: IconFileText, camera: IconCamera } as const;
+/** A click into an embedded page never reaches this document; the page taking the focus is the sign of it. */
+function on_blur(): void {
+    window.setTimeout(() => {
+        const owner = document.activeElement instanceof HTMLIFrameElement ? document.activeElement.closest<HTMLElement>('[data-window-id]') : null;
+        const id = owner?.dataset.windowId;
+        if (id !== undefined && state.value.focused !== id) state.value = focus_window(state.value, id);
+    }, 0);
+}
+onMounted(() => { window.addEventListener('message', on_message); window.addEventListener('blur', on_blur); });
+onBeforeUnmount(() => { window.clearInterval(timer); window.removeEventListener('message', on_message); window.removeEventListener('blur', on_blur); });
 
-function icon_of(id: string): unknown { return ICONS[id as keyof typeof ICONS] ?? IconFileText; }
+/** The free desktop, measured now (the screen follows the browser window's size). */
+function area(): DesktopArea {
+    const box = desktop.value;
+    // The icons themselves, not their grid box: a column-flow grid can report the whole desktop as its width.
+    const icons = Array.from(icon_layer.value?.children ?? []) as HTMLElement[];
+    const icons_right = Math.max(0, ...icons.map(icon => (icon_layer.value?.offsetLeft ?? 0) + icon.offsetLeft + icon.offsetWidth));
+    return { width: box?.clientWidth ?? 960, height: box?.clientHeight ?? 560, icons_right };
+}
+
+function source_of(id: string): AppSource | undefined { return apps.value.find(entry => entry.id === id)?.source; }
+function page_url(id: string): string { const source = source_of(id); return source?.kind === 'page' ? embed_url(source.path) : ''; }
 function title_of(id: string): string { return apps.value.find(entry => entry.id === id)?.title ?? id; }
-function open(id: string): void { if (!opened.value.includes(id)) opened.value.push(id); active.value = id; }
-function close(id: string): void { opened.value = opened.value.filter(candidate => candidate !== id); if (active.value === id) active.value = null; }
-/** Escape leaves the open window for the desktop first, then closes the computer. */
+
+/** Opens an app's window, or brings it forward when it is already open. */
+function open(id: string): void {
+    selected.value = id;
+    if (window_of(state.value, id) === undefined) bench_sound.play('window_open');
+    state.value = open_window(state.value, id, area());
+}
+function focus(id: string): void { if (state.value.focused !== id) state.value = focus_window(state.value, id); }
+function close(id: string): void { bench_sound.play('window_close'); state.value = close_window(state.value, id); }
+/** A taskbar button: forward when behind or minimised, minimised when already in front, as on a real taskbar. */
+function on_task(id: string): void {
+    taskbar.value?.close_menu();
+    state.value = state.value.focused === id ? minimise_window(state.value, id) : focus_window(state.value, id);
+}
+function drag(id: string, kind: 'move' | 'resize', from: DesktopRect, delta: { x: number; y: number }): void {
+    state.value = kind === 'move' ? move_window(state.value, id, from, delta, area()) : resize_window(state.value, id, from, delta, area());
+}
+/** A press on the bare desktop folds the start menu, clears the icon highlight and takes the focus from the windows. */
+function on_desktop_press(event: PointerEvent): void {
+    taskbar.value?.close_menu();
+    const target = event.target as Element;
+    if (target.closest('[data-window-id]') !== null) return;
+    if (target.closest('button') === null) selected.value = null;
+    state.value = { ...state.value, focused: null };
+}
+/** Escape from a key press inside the computer. */
 function on_escape(event: KeyboardEvent): void {
-    if (active.value !== null) { event.stopPropagation(); active.value = null; }
-    else emit('close');
+    const owner = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-window-id]') : null;
+    if (step_back(owner?.dataset.windowId ?? null)) event.stopPropagation();
+}
+/** Escape folds the start menu, else minimises the window the keys are in, else closes the computer; true when it stayed open. */
+function step_back(window_id: string | null): boolean {
+    if (taskbar.value?.close_menu() === true) return true;
+    if (window_id !== null && window_of(state.value, window_id)?.is_minimised === false) { state.value = minimise_window(state.value, window_id); return true; }
+    emit('close');
+    return false;
 }
 </script>
 
 <style scoped>
-.computer { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10, 11, 14, 0.75); z-index: 15; }
-.computer__frame { width: min(60rem, 96%); height: min(38rem, 90%); background: #1f2229; border: 6px solid #444a55; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden; }
-.computer__bar { display: flex; justify-content: space-between; align-items: center; padding: 0.25rem 0.75rem; background: #2c3039; }
-.computer__desktop { flex: 1; display: flex; gap: 1rem; padding: 1.25rem; flex-wrap: wrap; align-content: flex-start; }
-.computer__icon { display: grid; justify-items: center; gap: 0.25rem; width: 6.5rem; padding: 0.5rem; background: none; border: 1px solid transparent; color: inherit; border-radius: 6px; cursor: pointer; }
-.computer__icon:hover, .computer__icon:focus-visible { border-color: #5a82b4; background: #2a3342; }
-.computer__window { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.4rem; padding: 0.5rem 0.75rem; overflow: auto; }
-.computer__titlebar { display: flex; align-items: center; gap: 0.5rem; }
-.computer__titlebar strong { margin-right: auto; }
-.computer__page { flex: 1; min-height: 20rem; width: 100%; border: 0; background: #14161a; border-radius: 6px; }
-.computer__taskbar { display: flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.5rem; background: #2c3039; }
-.computer__clock { margin-left: auto; font-variant-numeric: tabular-nums; opacity: 0.85; }
+.computer { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(8, 9, 18, 0.78); z-index: 15; }
+
+/* The laptop's lid: graphite plastic with stepped pixel corners. */
+.computer__laptop {
+  --corner: polygon(8px 0, calc(100% - 8px) 0, calc(100% - 8px) 4px, calc(100% - 4px) 4px, calc(100% - 4px) 8px, 100% 8px, 100% calc(100% - 8px), calc(100% - 4px) calc(100% - 8px), calc(100% - 4px) calc(100% - 4px), calc(100% - 8px) calc(100% - 4px), calc(100% - 8px) 100%, 8px 100%, 8px calc(100% - 4px), 4px calc(100% - 4px), 4px calc(100% - 8px), 0 calc(100% - 8px), 0 8px, 4px 8px, 4px 4px, 8px 4px);
+  /* The laptop fills the view but for a thin margin, so the room still shows around it. */
+  width: calc(100% - 2rem);
+  height: calc(100% - 2rem);
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 0;
+  background: #2b2e3b;
+  box-shadow: inset 4px 4px 0 #474b5e, inset -4px -4px 0 #17181f;
+  clip-path: var(--corner);
+}
+
+.computer__screen {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #0d1024;
+  border: 4px solid #101118;
+  box-shadow: 0 0 0 2px #3c4052;
+}
+
+.computer__desktop { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+
+/* Icons stand in columns down the left edge, top to bottom then left to right. */
+.computer__icons {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: repeat(auto-fill, 6.75rem);
+  grid-auto-columns: 7.25rem;
+  width: max-content;
+  gap: 0.25rem 0.5rem;
+  padding: 0.75rem;
+  align-content: start;
+}
+.computer__icon {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.3rem;
+  padding: 0.3rem 0.2rem;
+  color: var(--px-text);
+  font: inherit;
+  background: none;
+  border: 0;
+}
+.computer__icon :deep(svg) { filter: drop-shadow(2px 2px 0 rgba(6, 7, 16, 0.75)); }
+.computer__icon-label {
+  max-width: 100%;
+  padding: 0 0.25rem;
+  text-align: center;
+  font-weight: 600;
+  line-height: 1.2;
+  /* Labels sit on the wallpaper, so they get a hard pixel shadow instead of a soft one. */
+  text-shadow: 2px 2px 0 var(--px-ink);
+}
+.computer__icon:hover .computer__icon-label { background: rgba(12, 14, 26, 0.55); }
+.computer__icon--selected .computer__icon-label { background: var(--px-teal-dark); text-shadow: none; outline: var(--px) dotted var(--px-text); outline-offset: 0; }
+.computer__icon:focus-visible { outline: none; }
+.computer__icon:focus-visible .computer__icon-label { outline: var(--px) dotted var(--px-amber); outline-offset: 0; }
+.computer__icon:active :deep(svg) { transform: translate(2px, 2px); }
+
+.computer__page { flex: 1; min-height: 20rem; width: 100%; border: 0; background: var(--px-night); }
+
+/* The glass: faint scanlines and a hard highlight along the top-left, over everything but never in the way. */
+.computer__glass {
+  position: absolute;
+  inset: 0;
+  z-index: 20000;
+  pointer-events: none;
+  background: repeating-linear-gradient(180deg, transparent 0 2px, rgba(4, 5, 12, 0.1) 2px 4px);
+  box-shadow: inset 2px 2px 0 rgba(242, 230, 201, 0.06);
+}
+
+/* The bezel under the screen, with the power light and the lid button. */
+.computer__chin {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  height: 2.5rem;
+  padding: 0 0.5rem;
+  font-family: 'Pixelify Sans', ui-monospace, monospace;
+  -webkit-font-smoothing: none;
+  color: #8d91a6;
+}
+.computer__led { width: 6px; height: 6px; background: #7fd17a; box-shadow: 0 0 0 2px #1d3a22; }
+.computer__brand { margin-right: auto; letter-spacing: 0.04em; }
+.computer__lid {
+  height: 1.75rem;
+  padding: 0 0.75rem;
+  font: inherit;
+  color: #d9d6e0;
+  background: #393d4f;
+  border: 2px solid #101118;
+  box-shadow: inset 2px 2px 0 #565b72, inset -2px -2px 0 #1b1c25;
+  cursor: pointer;
+}
+.computer__lid:hover { background: #474b60; }
+.computer__lid:active { box-shadow: inset 2px 2px 0 #1b1c25, inset -2px -2px 0 #565b72; }
+.computer__lid:focus-visible { outline: 2px dotted #f2a541; outline-offset: 2px; }
 </style>

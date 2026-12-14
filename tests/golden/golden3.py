@@ -17,7 +17,8 @@ def run(w) -> None:
     w.put_on(bed, laser)
     w.put_on(sheet, laser)
     w.select(laser)
-    w.page.select_option(f"[data-testid=hold-{sheet}]", "resting")
+    w.hold(laser, sheet, "resting")
+    w.select(laser)
     w.page.wait_for_timeout(1500)
     w.page.click("[data-testid=item-power]")
     piece = w.wait("the sheet on the bed", w.pieces)[0]
@@ -47,7 +48,7 @@ def run(w) -> None:
     # The focus gauge: the engraving program leaves the head at its working height over the sheet.
     w.close_computer()
     w.select(laser)
-    w.page.click("[data-testid=check-height]")
+    w.instrument(laser, 1)
     w.wait("the focus reading", lambda: "In focus" in w.page.inner_text("body"), 120)
     w.check(True, "the focus check reports the laser in focus")
     w.connect_control()

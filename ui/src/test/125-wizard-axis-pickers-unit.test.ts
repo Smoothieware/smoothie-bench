@@ -30,12 +30,23 @@ describe('axis pickers', () => {
     it('replaces a part and resets its parameters only when the entry changes', () => {
         const design = { axes: [axis('x')] };
         const wizard = { edit: (change: (next: { design: typeof design }) => void) => change({ design }) };
-        const { choose_part, choose_endstop } = use_axis_choices(wizard as never);
+        const { choose_part, choose_endstop } = use_axis_choices(wizard as never, () => []);
         choose_part('x', 'drive', 'belt');
         expect(design.axes[0]!.drive.params).toEqual({ pitch: 2 });
         choose_part('x', 'drive', 'screw');
         expect(design.axes[0]!.drive).toEqual({ catalogue_id: 'screw', params: {} });
         choose_endstop('x', 'min', 'inductive');
         expect(design.axes[0]!.endstop_min).toBe('inductive');
+    });
+    it('saves the generator default row the first time a part of an unsaved axis changes', () => {
+        const design: { axes: AxisDesign[] } = { axes: [] };
+        const wizard = { edit: (change: (next: { design: typeof design }) => void) => change({ design }) };
+        const fallback = axis('y');
+        const { choose_part } = use_axis_choices(wizard as never, () => [fallback]);
+        choose_part('y', 'motor', 'nema23');
+        expect(design.axes).toHaveLength(1);
+        expect(design.axes[0]!.motor.catalogue_id).toBe('nema23');
+        expect(design.axes[0]!.drive.catalogue_id).toBe('belt');
+        expect(fallback.motor.catalogue_id).toBe('nema17');
     });
 });

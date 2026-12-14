@@ -1,0 +1,106 @@
+// External
+import * as THREE from 'three';
+
+// Ours
+import { slide_drawer_box } from './bench_cabinet';
+import { DrawerSlides } from './drawer_slide';
+import { bench_slot_of } from './workshop_layout';
+import type { BenchFrame } from './workshop_layout';
+import type { Item } from '@shared-types/generated';
+
+/** What the drawer control needs from the scene that owns it. */
+export interface DrawerHost {
+    room: THREE.Group;
+    is_reduced_motion: () => boolean;
+    frames: () => readonly BenchFrame[];
+    /** Rebuilds the room from the last server state (items leave or come back with a drawer). */
+    resync: () => void;
+    /** The page hears of a drawer that moved (`drawer` is the one now wanted out, -1 for none). */
+    on_change: (slot_id: string, drawer: number) => void;
+    /** A drawer of this bench moved while its drawer view is on screen: frame the tray again. */
+    reaim: (slot_id: string) => void;
+    wake: () => void;
+}
+
+/** The drawers of every bench in the room: opening, closing and sliding them, and pulling out the one a selected item arrives in. */
+export class DrawerControl {
+    private readonly slides = new DrawerSlides();
+    /** The selected item and where it was when its drawer was last pulled out for it. */
+    private revealed = '';
+
+    constructor(private readonly host: DrawerHost) {}
+
+    /** The drawer wanted out on a bench, -1 when all are shut. */
+    public wanted(slot_id: string): number { return this.slides.wanted(slot_id); }
+    public pose(slot_id: string): ReturnType<DrawerSlides['pose']> { return this.slides.pose(slot_id); }
+    /** Whether what lies in a drawer is drawn: only while the drawer is fully out. */
+    public shows_items(slot_id: string, drawer: number): boolean { return this.slides.shows_items(slot_id, drawer); }
+
+    /** Pulls one drawer of a bench out and pushes the others in. */
+    public open(slot_id: string, drawer: number): void {
+        if (this.slides.open(slot_id, drawer, this.host.is_reduced_motion())) this.changed(slot_id);
+    }
+
+    /** Pushes the drawer of a bench in. */
+    public close(slot_id: string): void {
+        if (this.slides.close(slot_id, this.host.is_reduced_motion())) this.changed(slot_id);
+    }
+
+    /** Moves the drawer boxes each frame; a drawer that arrives shows or hides what lies in it. Returns whether any is moving. */
+    public step(): boolean {
+        const { is_moving, settled } = this.slides.step(performance.now());
+        if (is_moving || settled.length > 0) {
+            for (const [slot_id, pose] of this.slides.active()) {
+                const box = this.host.room.getObjectByName(`bench:${slot_id}`)?.getObjectByName(`drawerbox:${pose.drawer}`);
+                const frame = this.host.frames().find(candidate => candidate.slot_id === slot_id);
+                if (box !== undefined && frame !== undefined) slide_drawer_box(box, frame, pose.drawer, pose.extent);
+            }
+        }
+        if (settled.length > 0) this.host.resync();
+        return is_moving;
+    }
+
+    /** The player selected an item (or none): a drawer that holds it is pulled out. */
+    public select(item: Item | undefined): void {
+        this.revealed = item_key(item);
+        if (item !== undefined && typeof item.location !== 'string' && 'drawer' in item.location) this.open(item.location.drawer.slot, item.location.drawer.drawer);
+    }
+
+    /** After a server update: pulls out the drawer of the selected item when it has just arrived in it (the player may shut it again). */
+    public reveal(item: Item | undefined): void {
+        const key = item_key(item);
+        if (key === this.revealed) return;
+        this.revealed = key;
+        const location = item?.location;
+        if (location === undefined || typeof location === 'string' || !('drawer' in location)) return;
+        if (this.slides.open(location.drawer.slot, location.drawer.drawer, this.host.is_reduced_motion())) {
+            this.host.on_change(location.drawer.slot, location.drawer.drawer);
+            this.host.reaim(location.drawer.slot);
+        }
+    }
+
+    /** A drawer was asked to move: its contents leave or come back, the page hears of it and a drawer view is framed anew. */
+    private changed(slot_id: string): void {
+        this.host.resync();
+        this.host.on_change(slot_id, this.wanted(slot_id));
+        this.host.reaim(slot_id);
+        this.host.wake();
+    }
+}
+
+function item_key(item: Item | undefined): string { return `${item?.item_id ?? ''}:${JSON.stringify(item?.location)}`; }
+
+/** The first bench part the ray meets that can be clicked or dropped on: the top, the pegboard or a drawer (a cabinet panel does not hide the parts behind it). */
+export function first_bench_part(ray: THREE.Raycaster, room: THREE.Group): THREE.Intersection | undefined {
+    return ray.intersectObjects(room.children, true).find(hit => ['top', 'wall'].includes(hit.object.name) || hit.object.name.startsWith('drawer:'));
+}
+
+/** What a click or drag on a bench part means: which bench, which focus level it leads to, and (on a drawer) which drawer and whether it is the sliding front. */
+export interface BenchPartClick { slot_id: string; level: 'surface' | 'wall' | 'drawers'; drawer: number | null; is_front: boolean }
+
+/** Reads a bench part the ray met (see `first_bench_part`). */
+export function bench_part_click(part: THREE.Intersection): BenchPartClick {
+    const name = part.object.name;
+    const drawer = name.startsWith('drawer:') ? Number(name.slice('drawer:'.length)) : null;
+    return { slot_id: bench_slot_of(part.object) ?? '', level: drawer !== null ? 'drawers' : name === 'wall' ? 'wall' : 'surface', drawer, is_front: part.object.userData.is_front === true };
+}

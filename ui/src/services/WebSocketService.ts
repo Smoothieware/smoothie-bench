@@ -387,6 +387,10 @@ export class WebSocketService {
                 if (registration !== undefined && message.id !== null) {
                     this.registry.delete(message.id);
                     this.invoke(() => registration.handlers.on_error?.(message.error.code, message.error.message));
+                } else if (message.error.code === 'simulator_stalled') {
+                    // A busy simulator answers late; the next view hint or command replaces the one that timed out, and the
+                    // flow banner already tells the player the simulation is behind.
+                    console.warn('WebSocketService.ts:dispatch, the simulator was too busy to answer in time', message.error);
                 } else {
                     console.error('Error in WebSocketService.ts:dispatch, server error', message.error);
                 }

@@ -7,7 +7,7 @@ import type { BenchFrame, Vec3 } from '../three/workshop/workshop_layout';
 import { WORKSHOP_TUNING } from '../workshop/tuning';
 import type { FocusLevel } from '../workshop/tuning';
 
-const bench = (left_x: number): BenchFrame => ({ slot_id: 's', left_x, width: 1.6, depth: 0.8, height: 0.9, wall_columns: 12, wall_rows: 6, drawer_count: 4, leg_m: 0 });
+const bench = (left_x: number): BenchFrame => ({ slot_id: 's', left_x, width: 1.6, depth: 0.8, height: 0.9, wall_columns: 12, wall_rows: 6, drawer_count: 4, drawer_inner_mm: [], leg_m: 0 });
 const ROW = [bench(-1.7), bench(0.1)];
 
 function subject(level: FocusLevel, frame: BenchFrame): Vec3[] {

@@ -7,14 +7,15 @@ import { delta_rods, rod_count, TOWER_ANGLES_DEG } from './delta_arms';
 
 const ROD_RADIUS_MM = 2.5;
 const JOINT_RADIUS_MM = 4.5;
+const SCARA_RADIUS_MM = 11;
 
-/** Rods and ball joints of a delta machine, moved by the joint values driven by the solver's x, y and z. */
+/** Rods and ball joints of a delta machine or the links of a SCARA, moved by the joint values driven by the solver's x, y and z. */
 export class DeltaArms {
     /** The arm meshes, in the machine frame. */
     public readonly group: Group = new Group();
     private readonly definition: Pick<MachineDefinition, 'kinematics' | 'tree'>;
     private readonly rod: CylinderGeometry;
-    private readonly ball = new SphereGeometry(JOINT_RADIUS_MM, 12, 8);
+    private readonly ball: SphereGeometry;
     private readonly material = new MeshStandardMaterial({ color: new Color(0.35, 0.37, 0.4), metalness: 0.5, roughness: 0.4 });
     private readonly members: { rod: Mesh; from: Mesh; to: Mesh }[] = [];
     private readonly effector_joints: number[];
@@ -40,11 +41,15 @@ export class DeltaArms {
         this.lift = new Vector3(0, 0, height);
         const triangle = body && 'triangle_prism' in body.shape ? body.shape.triangle_prism : null;
         const params = definition.design?.heads[0]?.delta_linkage;
-        const spacing = triangle && typeof params?.hinge_spacing_mm === 'number' && params.hinge_spacing_mm > 0
-            && params.hinge_spacing_mm < triangle.side ? params.hinge_spacing_mm : 0;
+        // A built-in model states its rod pair on the effector plate as `hinge_spacing:<mm>`.
+        const tagged = Number(/^hinge_spacing:(.+)$/.exec(definition.tree.links.find(link => link.parent_joint === effector?.joint_id)?.visual?.[0]?.material_name ?? '')?.[1]);
+        const stated = typeof params?.hinge_spacing_mm === 'number' ? params.hinge_spacing_mm : tagged;
+        const spacing = triangle && stated > 0 && stated < triangle.side ? stated : 0;
         const diameter = triangle && typeof params?.rod_diameter_mm === 'number' ? params.rod_diameter_mm : 0;
-        const radius = diameter > 0 ? diameter / 2 : ROD_RADIUS_MM;
+        const is_scara = definition.kinematics.type === 'scara';
+        const radius = diameter > 0 ? diameter / 2 : is_scara ? SCARA_RADIUS_MM : ROD_RADIUS_MM;
         this.rod = new CylinderGeometry(radius, radius, 1, 10);
+        this.ball = new SphereGeometry(is_scara ? SCARA_RADIUS_MM * 1.4 : JOINT_RADIUS_MM, 12, 8);
         const inradius = triangle ? triangle.side / (2 * Math.sqrt(3)) : 0;
         this.hinge_offsets = definition.kinematics.type === 'delta' ? TOWER_ANGLES_DEG.map(degrees => {
             const angle = degrees * Math.PI / 180;

@@ -1,6 +1,7 @@
 // Ours
 import type { MachineMount, Item, Location, Slot, Workshop } from '@shared-types/generated';
 import { WORKSHOP_TUNING } from '../../workshop/tuning';
+import { bed_top_m } from './work_area';
 
 /** A point in world space, metres, y up, the front of the benches facing +z. */
 export interface Vec3 { x: number; y: number; z: number }
@@ -17,6 +18,8 @@ export interface BenchFrame {
     wall_columns: number;
     wall_rows: number;
     drawer_count: number;
+    /** Inner size of each drawer, top to bottom, millimetres (x across the bench, y front to back, z height). */
+    drawer_inner_mm: readonly { x: number; y: number; z: number }[];
     /** Side of the table's square aluminium legs in metres; 0 for a bench. */
     leg_m: number;
 }
@@ -37,6 +40,7 @@ export function bench_frames(slots: readonly Slot[]): BenchFrame[] {
             slot_id: slot.slot_id, left_x: cursor, width,
             depth: (spec?.depth_mm ?? table?.top_mm[1] ?? 0) * MM, height: (spec?.height_mm ?? table?.top_height_mm ?? 0) * MM,
             wall_columns: spec?.wall_columns ?? 0, wall_rows: spec?.wall_rows ?? 0, drawer_count: spec?.drawers.length ?? 0,
+            drawer_inner_mm: (spec?.drawers ?? []).map(drawer => ({ x: drawer.inner_x_mm, y: drawer.inner_y_mm, z: drawer.inner_z_mm })),
             leg_m: (table?.profile_mm ?? 0) * MM,
         });
         cursor += width + WORKSHOP_TUNING.bench_gap_m;
@@ -46,8 +50,26 @@ export function bench_frames(slots: readonly Slot[]): BenchFrame[] {
 }
 
 /** World height of the top edge of the pegboard rows (row 0). */
-/** Depth of a pulled-out drawer tray, metres. */
-export const DRAWER_TRAY_M = 0.45;
+/** Thickness of a bench side panel: a drawer's inside starts this far in from the left edge of the bench. */
+export const DRAWER_SIDE_M = 0.02;
+
+/** Gap between the cabinet front and the first thing in a pulled-out drawer, metres (items rest from here). */
+export const DRAWER_LIP_M = 0.02;
+
+/** How far a drawer slides out of the cabinet, metres: its inner depth plus a front panel and a lip. */
+export function drawer_travel_m(frame: BenchFrame, drawer: number): number {
+    return (frame.drawer_inner_mm[drawer]?.y ?? 450) * MM + 0.04;
+}
+
+/** World x of the inside left edge of the drawers: item x positions in a drawer count from here. */
+export function drawer_left_x(frame: BenchFrame): number { return frame.left_x + DRAWER_SIDE_M; }
+
+/** The bench a bench part belongs to: the slot id on the nearest `bench:` ancestor, or null. */
+export function bench_slot_of(part: { name: string; parent: unknown } | null): string | null {
+    let node = part;
+    while (node !== null && !node.name.startsWith('bench:')) node = node.parent as { name: string; parent: unknown } | null;
+    return node === null ? null : node.name.slice('bench:'.length);
+}
 
 /** Room above a machine table for the machine standing on it (estimate: most desktop-to-floor machines are under 1.3 m). */
 export const TABLE_HEADROOM_M = 1.3;
@@ -64,7 +86,7 @@ export function on_machine_centre(host_centre: Vec3, host_size_mm: readonly [num
     const [, , h] = size_mm.map(v => v * MM) as [number, number, number];
     const bottom = host_centre.y - hh / 2;
     if (typeof mount === 'object' && 'work_area' in mount) {
-        return { x: host_centre.x - hw / 2 + mount.work_area.x_mm * MM, y: bottom + hh * 0.35 + h / 2, z: host_centre.z + hd / 2 - mount.work_area.y_mm * MM };
+        return { x: host_centre.x - hw / 2 + mount.work_area.x_mm * MM, y: bottom + bed_top_m(host_size_mm) + h / 2, z: host_centre.z + hd / 2 - mount.work_area.y_mm * MM };
     }
     if (mount === 'tool_mount') return { x: host_centre.x, y: bottom + hh * 0.35 + 0.1 + h / 2, z: host_centre.z };
     if (mount === 'spool') return { x: host_centre.x + hw / 2 + 0.1, y: bottom + hh + h / 2, z: host_centre.z };
@@ -94,11 +116,11 @@ export function item_centre(frames: readonly BenchFrame[], location: Location, s
     if ('drawer' in location) {
         const frame = frame_of(location.drawer.slot);
         if (frame === undefined) return null;
-        const unit = WORKSHOP_TUNING.drawer_unit_height_m;
-        const row = frame.height - WORKSHOP_TUNING.top_thickness_m - ((location.drawer.drawer + 0.5) / frame.drawer_count) * unit;
-        // Items rest on the open tray that slides out of the drawer front (see the scene's tray), y_mm is the depth into the tray.
-        const floor = row - unit / frame.drawer_count / 2 + 0.01;
-        return { x: frame.left_x + location.drawer.x_mm * MM, y: floor + h / 2, z: frame.depth / 2 + 0.02 + location.drawer.y_mm * MM };
+        const rows = drawer_rows(frame)[location.drawer.drawer];
+        if (rows === undefined) return null;
+        // Items rest on the floor of the drawer that slides out of the cabinet (bench_cabinet.ts); x_mm and y_mm count from its inside left and front.
+        const floor = rows.bottom + 0.01;
+        return { x: drawer_left_x(frame) + location.drawer.x_mm * MM, y: floor + h / 2, z: frame.depth / 2 + DRAWER_LIP_M + location.drawer.y_mm * MM };
     }
     if ('floor' in location) {
         return { x: location.floor.x_mm * MM, y: h / 2, z: 0.9 };
@@ -121,12 +143,30 @@ export function surface_position_mm(frame: BenchFrame, x: number, z: number, ste
     return { x_mm: snap((x - frame.left_x) / MM), y_mm: snap((frame.depth / 2 - z) / MM) };
 }
 
+/** Height of the plinth under the lowest drawer, metres. */
+const PLINTH_M = 0.03;
+
+/**
+ * The height range of every drawer front, top to bottom: the fronts fill the whole cabinet front, thin at the top and
+ * growing taller towards the bottom (a flat tool drawer up high, deep ones for big things low down).
+ */
+export function drawer_rows(frame: BenchFrame): { top: number; bottom: number }[] {
+    const count = frame.drawer_count;
+    const weights = Array.from({ length: count }, (_, i) => (frame.drawer_inner_mm[i]?.z ?? 120) * (1 + 2 * (count > 1 ? (i / (count - 1)) ** 2 : 0)));
+    const total = weights.reduce((sum, weight) => sum + weight, 0);
+    const body_top = frame.height - WORKSHOP_TUNING.top_thickness_m;
+    let cursor = body_top;
+    return weights.map(weight => {
+        const row = { top: cursor, bottom: cursor - ((body_top - PLINTH_M) * weight) / total };
+        cursor = row.bottom;
+        return row;
+    });
+}
+
 /** The drawer under a world height on the drawer fronts, or null. */
 export function drawer_at(frame: BenchFrame, y: number): number | null {
-    const unit = WORKSHOP_TUNING.drawer_unit_height_m;
-    const top = frame.height - WORKSHOP_TUNING.top_thickness_m;
-    const index = Math.floor(((top - y) / unit) * frame.drawer_count);
-    return index >= 0 && index < frame.drawer_count ? index : null;
+    const index = drawer_rows(frame).findIndex(row => y <= row.top && y > row.bottom);
+    return index >= 0 ? index : null;
 }
 
 /** The items of a workshop that are not in the trash. */

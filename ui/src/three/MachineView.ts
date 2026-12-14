@@ -1,6 +1,7 @@
 // External
 import { BoxGeometry, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
 import type { BufferGeometry, Material } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 // Ours
 import type { MachineDefinition } from '@shared-types/generated';
@@ -47,11 +48,12 @@ export class MachineView {
     private readonly link_groups: Map<string, Group> = new Map();
     private readonly geometries: BufferGeometry[] = [];
     private readonly materials: Material[] = [];
+    private readonly shared_materials = new Map<string, MeshStandardMaterial>();
     private readonly arms: DeltaArms | null;
     private stock_ghost: Mesh | null = null;
 
-    /** Builds the meshes of every link. */
-    public constructor(definition: ViewDefinition) {
+    /** Builds the meshes of every link; `has_markers` adds the tool, probe, fixture and station markers. */
+    public constructor(definition: ViewDefinition, has_markers = true) {
         this.definition = definition;
         this.transforms = new KinematicTransforms(definition.tree);
         this.root.name = `machine:${definition.machine_id}`;
@@ -62,10 +64,14 @@ export class MachineView {
             const group = new Group();
             group.name = `link:${link.link_id}`;
             group.matrixAutoUpdate = false;
+            // The plain view (the shop room) shares one material per colour and merges the parts that never move on their own.
+            const still = new Map<MeshStandardMaterial, BufferGeometry[]>();
             for (const visual of link.visual) {
                 const { geometry, is_placeholder } = shape_geometry(visual.shape);
                 const color = linear_rgba(visual.color);
-                const material = new MeshStandardMaterial({
+                const key = `${visual.color.join()}|${visual.material_name ?? ''}|${is_placeholder}`;
+                const shared = has_markers ? undefined : this.shared_materials.get(key);
+                const material = shared ?? new MeshStandardMaterial({
                     color: new Color().setRGB(color.r, color.g, color.b),
                     transparent: color.opacity < 1,
                     opacity: color.opacity,
@@ -73,25 +79,47 @@ export class MachineView {
                     roughness: 0.6,
                     wireframe: is_placeholder,
                 });
+                if (shared === undefined) {
+                    this.materials.push(material);
+                    this.shared_materials.set(key, material);
+                }
+                placeholders += is_placeholder ? 1 : 0;
+                if (!has_markers && !visual.material_name && !material.transparent && !is_placeholder) {
+                    const placed = geometry.index === null ? geometry : geometry.toNonIndexed();
+                    placed.applyMatrix4(transform_matrix(visual.offset));
+                    if (placed !== geometry) geometry.dispose();
+                    still.set(material, [...(still.get(material) ?? []), placed]);
+                    continue;
+                }
                 const mesh = new Mesh(geometry, material);
                 mesh.castShadow = !is_placeholder && !material.transparent;
                 mesh.receiveShadow = mesh.castShadow;
                 mesh.matrixAutoUpdate = false;
                 mesh.matrix.copy(transform_matrix(visual.offset));
+                mesh.userData.tag = visual.material_name ?? null;
                 group.add(mesh);
                 this.geometries.push(geometry);
-                this.materials.push(material);
-                placeholders += is_placeholder ? 1 : 0;
+            }
+            for (const [material, parts] of still) {
+                const geometry = mergeGeometries(parts);
+                parts.forEach(part => part.dispose());
+                const mesh = new Mesh(geometry, material);
+                mesh.castShadow = mesh.receiveShadow = true;
+                mesh.matrixAutoUpdate = false;
+                group.add(mesh);
+                this.geometries.push(geometry);
             }
             this.link_groups.set(link.link_id, group);
             this.root.add(group);
         }
         this.placeholder_count = placeholders;
-        this.tool_marker_count = this.add_tool_markers();
-        this.add_probe_markers();
+        this.tool_marker_count = has_markers ? this.add_tool_markers() : 0;
         this.attach_part_frame();
-        this.add_workholding();
-        this.add_stations();
+        if (has_markers) {
+            this.add_probe_markers();
+            this.add_workholding();
+            this.add_stations();
+        }
         const { kinematics, tree } = definition;
         this.arms = kinematics === undefined ? null : new DeltaArms({ kinematics, tree, design: definition.design });
         if (this.arms !== null) {

@@ -11,7 +11,7 @@ describe('stack light', () => {
         expect(stack_light_state(item(true, 'WKS_NO_PEN: x'))).toBe('warning');
     });
     it('lights exactly one lamp of the tower, and none when off', () => {
-        const lit = (state: 'off' | 'ready' | 'warning') => build_stack_light(state, 0.4, 0.5).children
+        const lit = (state: 'off' | 'ready' | 'warning') => build_stack_light(state).children
             .filter(child => child instanceof THREE.Mesh && (child.material as THREE.MeshStandardMaterial).emissive.getHex() !== 0).length;
         expect(lit('off')).toBe(0);
         expect(lit('ready')).toBe(1);

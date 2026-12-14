@@ -1,7 +1,7 @@
 /** Starting values of the workshop scene, kept in one table and tuned in the browser (plan 21). Lengths in metres. */
 export const WORKSHOP_TUNING = {
     /** Gap between two benches along the row. */
-    bench_gap_m: 0.25,
+    bench_gap_m: 0.0625,
     /** Top thickness. */
     top_thickness_m: 0.04,
     /** Distance between the bench top and the lowest pegboard row. */

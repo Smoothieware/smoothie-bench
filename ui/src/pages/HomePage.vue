@@ -18,6 +18,6 @@ onMounted(async () => {
     const answer = await services.system.setup_status();
     // The reader may have left while the answer was on its way.
     if (router.currentRoute.value.path !== '/') return;
-    await router.replace(answer.is_ok && answer.value.is_first_run ? '/welcome' : '/simulation');
+    await router.replace(answer.is_ok && answer.value.is_first_run ? '/welcome' : '/workshop');
 });
 </script>

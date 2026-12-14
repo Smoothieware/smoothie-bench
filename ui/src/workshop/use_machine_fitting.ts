@@ -6,14 +6,17 @@ import type { Item } from '@shared-types/generated';
 import type { use_workshop_store } from '../stores/workshop';
 import { hands_off_message } from './hands_off';
 import { mount_for } from './machine_work';
-import { nudge_command, placement_sentence } from './placement';
+import { nudge_command, placement_sentence, step_to } from './placement';
 import type { PlacementStep } from './placement';
 
 /** One thing fitted to a machine, as the item panel lists it. */
 export type FittedThing = { item_id: string; name: string; place: string; is_stock: boolean; hold: string };
 
+/** A spot on a bed, from its centre, and the turn there. */
+export type Place = { x_mm: number; y_mm: number; turn_deg: number };
+
 /** Fitting things to machines and working with what is on them, with the sentence each action leaves behind. */
-export function use_machine_fitting(store: ReturnType<typeof use_workshop_store>, on_fitted: () => void) {
+export function use_machine_fitting(store: ReturnType<typeof use_workshop_store>) {
     const work_note = ref<string | null>(null);
     const height_reading = ref<{ item_id: string; text: string } | null>(null);
     const is_machine = (item: Item): boolean => typeof item.kind !== 'string' && 'machine' in item.kind;
@@ -62,14 +65,16 @@ export function use_machine_fitting(store: ReturnType<typeof use_workshop_store>
         work_note.value = hands_off_message(machine.name);
         return true;
     }
-    async function put_on_machine(item: Item, machine_id: string): Promise<void> {
+    async function put_on_machine(item: Item, machine_id: string, place?: Place): Promise<void> {
         const machine = store.workshop?.items[machine_id];
         const entry = store.catalogue.find(candidate => candidate.id === item.catalogue_id);
         const host_entry = machine === undefined ? undefined : store.catalogue.find(candidate => candidate.id === machine.catalogue_id);
         if (machine === undefined || entry === undefined || host_entry === undefined) return;
         const mount = mount_for(entry.kind, host_entry.size_mm, entry.compat, entry.tags, free_lane_of(machine_id));
         if (mount === null || await hands_off(machine)) return;
-        const accepted = await store.send([{ move_item: { item_id: item.item_id, to: { on_machine: { machine: machine_id, mount } } } }]);
+        // The player's spot goes with the move, so a running simulator creates the workpiece there.
+        const placed = place !== undefined && (item.kind === 'stock' || item.kind === 'workholding') ? [nudge_command(item.item_id, { kind: 'by', x_mm: place.x_mm, y_mm: place.y_mm, deg: place.turn_deg })] : [];
+        const accepted = await store.send([{ move_item: { item_id: item.item_id, to: { on_machine: { machine: machine_id, mount } } } }, ...placed]);
         if (accepted.is_ok && item.kind === 'stock' && machine.state.powered) work_note.value = await store.create_workpiece(machine, item);
         if (accepted.is_ok && mount === 'spool' && machine.state.powered) work_note.value = await store.load_spool(machine);
         if (accepted.is_ok && (mount === 'tool_mount' || mount === 'spool')) {
@@ -77,7 +82,6 @@ export function use_machine_fitting(store: ReturnType<typeof use_workshop_store>
             if (note !== null) work_note.value = note;
         }
         if (accepted.is_ok && mount === 'tool_mount' && machine.state.powered) work_note.value = await store.sync_spindle(machine);
-        if (accepted.is_ok) on_fitted();
     }
     async function take_off(item_id: string): Promise<void> {
         const item = store.workshop?.items[item_id];
@@ -116,9 +120,13 @@ export function use_machine_fitting(store: ReturnType<typeof use_workshop_store>
         const stock = store.workshop?.items[item_id];
         work_note.value = accepted.is_ok && stock !== undefined ? placement_sentence(stock) : null;
     }
-    async function set_hold(item_id: string, hold: string): Promise<void> {
-        await store.send([{ set_hold: { item_id, hold: hold as Item['state']['hold'] } }]);
+    /** Slides and turns a thing already on a bed to where the player put it down. */
+    async function move_on_bed(item_id: string, place: Place): Promise<void> {
+        const item = store.workshop?.items[item_id];
+        const machine = item !== undefined && typeof item.location !== 'string' && 'on_machine' in item.location ? store.workshop?.items[item.location.on_machine.machine] : undefined;
+        if (item === undefined || machine === undefined || await hands_off(machine)) return;
+        const step = step_to(item.state.table_placement, place.x_mm, place.y_mm, place.turn_deg);
+        if (step !== null) await adjust_stock(item_id, step);
     }
-
-    return { work_note, height_reading, check_height, measure, read_temperature, save_shape, fits_machine, host_choices, work_contents, put_on_machine, take_off, release_tool, save_drawing, remove_print, adjust_stock, set_hold };
+    return { work_note, height_reading, check_height, measure, read_temperature, save_shape, fits_machine, host_choices, work_contents, put_on_machine, take_off, release_tool, save_drawing, remove_print, adjust_stock, move_on_bed };
 }

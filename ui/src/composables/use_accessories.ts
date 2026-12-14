@@ -5,8 +5,12 @@ import { computed } from 'vue';
 import { implied_items } from './implied_items';
 import type { use_wizard_design } from '../stores/wizard_design';
 
-/** Catalogue accessories whose behaviour is not modelled: the generator draws them as shapes on a link. */
-export const SHAPE_ONLY_MAPPING = 'unmodelled';
+/** What the generator does with a catalogue accessory of this mapping. */
+export function accessory_note(mapping: string): string {
+    if (mapping === 'fan' || mapping === 'relay') return 'Wired to a board output.';
+    if (mapping === 'changer') return 'Written as a tool changer where the generator supports the mechanism.';
+    return 'Drawn only; not wired or simulated.';
+}
 
 /** Links of every generated machine that can carry a shape. */
 export const ACCESSORY_LINKS = ['frame', 'table', 'head'] as const;
@@ -47,5 +51,13 @@ export function use_accessories(wizard: ReturnType<typeof use_wizard_design>) {
         });
     }
 
-    return { accessory_entries, placed, implied, add_accessory, remove_accessory, move_accessory };
+    /** Sets one coordinate (mm, in the link's frame) of a placed accessory. */
+    function place_accessory(instance: string, axis: 0 | 1 | 2, value_mm: number): void {
+        wizard.edit(next => {
+            const row = next.design.accessories.find(item => item.instance_id === instance);
+            if (row !== undefined) row.transform.translation[axis] = value_mm;
+        });
+    }
+
+    return { accessory_entries, placed, implied, add_accessory, remove_accessory, move_accessory, place_accessory };
 }

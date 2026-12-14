@@ -229,6 +229,11 @@ export class WorkpieceService {
         });
     }
 
+    /** The current surface of a workpiece as STL bytes (the export, read into memory). */
+    public surface(session_id: string, workpiece_id: string): Promise<ServiceResult<BinaryBody>> {
+        return this.api.request_bytes(`${this.base(session_id)}/${segment(workpiece_id)}/export?format=stl`);
+    }
+
     /** Download link of an export (a plain link: the browser saves the file). */
     public export_url(session_id: string, workpiece_id: string, format: ExportFormat, level?: number): string {
         return this.api.url_for(`${this.base(session_id)}/${segment(workpiece_id)}/export?format=${format}${level === undefined ? '' : `&level=${level}`}`);

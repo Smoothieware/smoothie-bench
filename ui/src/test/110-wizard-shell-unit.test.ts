@@ -36,7 +36,7 @@ function request(name: string): DesignRequest {
 /** A response resulting from the synthetic stand preview. */
 function evaluation(): DesignEvaluation {
     return {
-        ready: false, definition_preview: null, kinematic_tree: MILL_TREE, capability: null, wiring: null, estimates: [],
+        ready: false, definition_preview: null, kinematic_tree: MILL_TREE, capability: null, wiring: null, axis_choices: [], estimates: [],
         findings: [], definition_findings: [], plate_outlines: [], reach_areas: [], charts: [],
     };
 }

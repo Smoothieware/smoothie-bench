@@ -25,6 +25,7 @@ import { IconCut } from '@tabler/icons-vue';
 import Button from 'primevue/button';
 import { computed, ref } from 'vue';
 import { unbox_plan } from '../../workshop/unbox_plan';
+import { bench_sound } from '../../sound';
 
 interface Props {
     /** Catalogue id of the parcel being opened. */
@@ -34,12 +35,12 @@ const props = withDefaults(defineProps<Props>(), { catalogue_id: 'parcel_small' 
 const emit = defineEmits<{ opened: []; close: [] }>();
 const plan = computed(() => unbox_plan(props.catalogue_id));
 const removed = ref(0);
-function remove_part(): void { removed.value += 1; if (removed.value >= plan.value.count) finish(); }
+function remove_part(): void { bench_sound.play('screw'); removed.value += 1; if (removed.value >= plan.value.count) finish(); }
 const tape = ref<HTMLElement | null>(null);
 const percent = ref(0);
 let is_cutting = false;
 
-function start(event: PointerEvent): void { is_cutting = true; (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); move(event); }
+function start(event: PointerEvent): void { is_cutting = true; bench_sound.play('tape'); (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId); move(event); }
 function stop(): void { is_cutting = false; if (percent.value < 100) percent.value = 0; }
 function move(event: PointerEvent): void {
     if (!is_cutting || tape.value === null) return;

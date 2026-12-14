@@ -1,0 +1,67 @@
+"""Golden scenario 66: named machines of real makes (haas_vf2, haas_mini_mill, tormach_pcnc_1100, shapeoko_5_pro, onefinity_journeyman, shopbot_prsalpha) are ordered, unpacked, switched on and homed with the real firmware."""
+
+MACHINES = ["haas_vf2", "haas_mini_mill", "tormach_pcnc_1100", "shapeoko_5_pro", "onefinity_journeyman", "shopbot_prsalpha"]
+
+
+def run(w) -> None:
+    ids = [next(e["id"] for e in w.catalogue if e["id"].startswith(family) and e["for_sale"]) for family in MACHINES]
+    for _ in range(4):
+        w.page.click("[data-testid=workshop-add-right]")
+        w.page.wait_for_timeout(1500)
+    import json, urllib.request, uuid
+    lines = [{"catalogue_id": wanted, "quantity": 1} for wanted in ids + ["caliper_150"]]
+    # The order goes through the API: the shop window's basket buttons are covered by golden18.
+    request = urllib.request.Request(
+        w.api_url + "/workshops/default/commands",
+        data=json.dumps({"command_id": str(uuid.uuid4()), "commands": [{"place_order": {"lines": lines, "slot_id": None}}]}).encode(),
+        headers={"Content-Type": "application/json"}, method="POST")
+    urllib.request.urlopen(request).read()
+    w.wait("the parcels to arrive", lambda: len(w.items()) > 1)
+    w.page.wait_for_timeout(1500)
+    w.open_parcels()
+    laptop = w.item("laptop")
+    caliper = w.item("caliper_150")
+    # The button acts on the bench in view, so walk to the one the caliper was unpacked on.
+    for _ in range(6):
+        if w.page.locator("[data-testid=workshop-put-away]").count():
+            continue
+        w.page.click("[data-testid=workshop-next]")
+        w.page.wait_for_timeout(1500)
+    w.page.click("[data-testid=workshop-put-away]")
+
+    def stored():
+        location = w.items()[caliper]["location"]
+        return isinstance(location, dict) and ("wall" in location or "drawer" in location)
+
+    w.wait("the caliper to be put away", stored, 120)
+    w.check(stored(), "loose tools are put away from the bench", location=w.items()[caliper]["location"])
+    w.screenshot("put-away")
+    failures = []
+    for catalogue_id in ids:
+        machine = w.item(catalogue_id)
+        heard = len(w.errors)
+        try:
+            w.select(machine)
+            w.page.click("[data-testid=item-power]")
+            w.wait(f"{catalogue_id} to run", lambda: w.items()[machine]["state"]["powered"] and w.session()
+                   and w.get(f"/sessions/{w.session()}")["state"] == "running", 1500)
+            w.page.wait_for_timeout(8000)
+            w.select(laptop)
+            w.page.select_option("[data-testid=item-link]", machine)
+            w.connect_control()
+            w.home()
+            state = w.get(f"/sessions/{w.session()}/state")
+            codes = sorted({warning.get("code") for warning in state.get("warnings", [])})
+            halted = w.page.inner_text("[data-testid=control-state]")
+            w.screenshot(catalogue_id)
+            w.check(True, "ran", machine=catalogue_id, tip=state["machine"]["tool"]["tip_mm"], warnings=codes, control=halted,
+                    errors=w.errors[heard:])
+            w.close_computer()
+            w.select(machine)
+            w.page.click("[data-testid=item-power]")
+            w.wait(f"{catalogue_id} to stop", lambda: not w.items()[machine]["state"]["powered"] and not w.session(), 600)
+        except Exception as error:
+            w.screenshot(f"failed-{catalogue_id}")
+            failures.append((catalogue_id, str(error)[:300]))
+            continue
+    w.check(not failures, "every simulated machine powers on and homes", failures=failures)

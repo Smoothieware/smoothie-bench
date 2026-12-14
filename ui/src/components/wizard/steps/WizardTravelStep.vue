@@ -1,7 +1,7 @@
 <template>
   <div class="travel">
     <WizardNumber v-for="axis in axes" :key="axis.id" :label="travel_label(axis.id)"
-      :value="axis.value" :min="10" :max="15000" :disabled="disabled" @input="emit('travel', axis.id, $event)" />
+      :value="axis.value" :min="10" :max="15000" slider :disabled="disabled" @input="emit('travel', axis.id, $event)" />
     <template v-if="mode === 'linear_delta'">
       <WizardNumber label="Shared carriage stroke (mm)" :value="tower_stroke" :min="10" :max="20000"
         :disabled="disabled" @input="emit('parameter', 'tower_travel_mm', $event)" />

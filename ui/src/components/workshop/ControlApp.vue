@@ -30,7 +30,7 @@
         <summary>Camera beside the controls</summary>
         <ErrorBoundary v-if="is_camera_open" label="Cameras"><CameraPanel :machine_id="machine_id" /></ErrorBoundary>
       </details>
-      <router-link v-if="session_id !== null" :to="{ name: 'simulation', params: { session_id } }">Open the machine view</router-link>
+      <router-link v-if="session_id !== null && is_developer" :to="{ name: 'simulation', params: { session_id } }">Open the machine view</router-link>
       <ControlConsole :log="log" :is_connected="state === 'connected'" :is_halted="can.unlock" :status_text="machine_state ?? 'no report yet'" @send="send_line" />
     </template>
   </section>
@@ -40,11 +40,12 @@
 // External
 import { IconDeviceDesktopCog } from '@tabler/icons-vue';
 import Button from 'primevue/button';
-import { computed, onBeforeUnmount, ref, toRef, watch } from 'vue';
+import { inject, computed, onBeforeUnmount, ref, toRef, watch } from 'vue';
 import { next_play_phase } from '../../workshop/play_phase';
 import type { PlayEvent, PlayPhase } from '../../workshop/play_phase';
 
 // Ours
+import { ui_preferences_key } from '../../stores/ui_preferences';
 import { loose_start_warning } from '../../workshop/hands_off';
 import type { BoardView } from '@shared-types/generated';
 import { ABORT, HOLD, RESUME, UNLOCK, allowed, is_grbl_config } from '../../workshop/control_commands';
@@ -73,6 +74,8 @@ interface Props {
     /** The board of the linked machine that is switched on, or null. */
     board: BoardView | null;
 }
+const preferences = inject(ui_preferences_key, undefined);
+const is_developer = computed(() => preferences?.value.developer_mode === true);
 const props = defineProps<Props>();
 const services = use_services();
 const store = use_workshop_store();

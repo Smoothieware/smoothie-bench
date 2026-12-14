@@ -9,7 +9,7 @@
       Trim the plate around the tools
     </label>
     <p v-if="trim && outline" class="head-layout__datum" role="status" data-testid="plate-trim-state">
-      {{ outline.trimmed ? 'The drawing shows the trimmed outline.' : 'The drawing shows the full plate: this build cannot compute the trimmed outline yet. The request is saved with the design.' }}
+      {{ outline.trimmed ? 'The drawing shows the trimmed outline.' : 'The drawing shows the full plate: the trimmed outline is only computed for rectangular plates that carry a tool. The request is saved with the design.' }}
     </p>
     <svg v-if="outline && outline.perimeter_mm.length" ref="diagram" class="head-layout__drawing" :viewBox="view_box"
       role="img" aria-label="Head plate and tool footprints in millimetres">

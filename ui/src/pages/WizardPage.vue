@@ -46,7 +46,7 @@
           {{ evaluation.failure }} <Button text size="small" label="Retry preview" @click="evaluation.schedule(wizard.request)" />
         </p>
         <WizardPurposeStep v-if="step === 'purpose'" :request="wizard.request" :disabled="disabled"
-          @name="rename" @size="part_size" @mass="set_part_mass" @tolerance="set_tolerance" />
+          @name="rename" @size="part_size" @mass="set_part_mass" @tolerance="set_tolerance" @material="set_material" @enclosed="set_enclosed" />
         <div v-else-if="step === 'tools'" class="guided__fields">
           <SpindleStep :entries="spindles" :model="tool" :disabled="disabled" @tool="select_tool" @parameter="tool_parameter" />
           <label v-if="probe_entry" class="guided__check">
@@ -94,18 +94,23 @@
             </select>
           </label>
           <p v-if="frame">{{ frame.material }}, {{ frame.section_mm.join(' × ') }} mm section.</p>
-          <WizardCapabilityChart v-for="chart in evaluation.result?.charts ?? []" :key="chart.id" :chart="chart"
+          <WizardCapabilityChart v-for="chart in frame_charts" :key="chart.id" :chart="chart"
             :x_label="is_workspace_chart(chart.id) ? 'Height' : 'Span'"
             :y_label="is_workspace_chart(chart.id) ? 'Radius' : chart.id === 'gantry_beam_stiffness' ? 'Stiffness' : 'Load'"
-            :current_x="is_workspace_chart(chart.id) ? wizard.request.design.purpose.part_size_mm[2] : evaluation.result?.capability?.rail_lengths_mm[0] ?? 0" />
+            :current_x="chart.operating_x ?? wizard.request.design.purpose.part_size_mm[2]" />
           <WizardEstimates :estimates="architecture_estimates" />
         </div>
-        <WizardTravelStep v-else-if="step === 'axes'" :mode="travel_mode" :axes="travel_axes" :tower_stroke="tower_stroke"
+        <div v-else-if="step === 'axes'">
+        <WizardTravelStep :mode="travel_mode" :axes="travel_axes" :tower_stroke="tower_stroke"
           :rotary_calibration="rotary_calibration" :entries="wizard.catalogue?.entries ?? []" :proposal="wizard.axis_proposal"
-          :estimates="axis_estimates" :axis_designs="wizard.request.design.axes" :disabled="disabled" @part="choose_part" @endstop="choose_endstop" @travel="set_travel" @parameter="set_architecture_number"
+          :estimates="axis_estimates" :axis_designs="evaluation.result?.axis_choices ?? wizard.request.design.axes" :disabled="disabled" @part="choose_part" @endstop="choose_endstop" @travel="set_travel" @parameter="set_architecture_number"
           @compare="void wizard.compare_axis($event)" @apply="wizard.accept_axis" />
+          <WizardCapabilityChart v-for="chart in screw_charts" :key="chart.id" :chart="chart" x_label="Length"
+            y_label="Speed" :current_x="chart.operating_x ?? 0" />
+          <WizardMassChart v-for="chart in mass_charts" :key="chart.id" :chart="chart" />
+        </div>
         <WizardAccessoriesStep v-else-if="step === 'accessories'" :entries="accessory_entries" :placed="placed_accessories"
-          :disabled="disabled" @add="add_accessory" @remove="remove_accessory" @move="move_accessory" />
+          :disabled="disabled" @add="add_accessory" @remove="remove_accessory" @move="move_accessory" @place="place_accessory" />
         <WizardMaterialStep v-else-if="step === 'material'" :model="wizard.request?.design.first_workpiece" :starting_tool="wizard.request?.design.starting_tool" @save="create => wizard.edit(next => { next.design.first_workpiece = create; })" @tool="id => wizard.edit(next => { next.design.starting_tool = id; })" />
         <WizardElectronicsStep v-else-if="step === 'electronics'" :auto_assign="wizard.request.design.electronics.auto_assign"
           :keys="pin_keys" :values="pin_values" :disabled="disabled" @auto="set_auto_pins" @pin="set_pin" />
@@ -151,6 +156,7 @@ import WizardMaterialStep from '../components/wizard/steps/WizardMaterialStep.vu
 import WizardReviewStep from '../components/wizard/steps/WizardReviewStep.vue';
 import SpindleStep from '../components/wizard/steps/SpindleStep.vue';
 import { is_head_tool } from '../composables/use_extra_tools';
+import { use_purpose } from '../composables/use_purpose';
 import { use_accessories } from '../composables/use_accessories';
 import { use_axis_choices } from '../composables/use_axis_choices';
 import { use_extra_tools } from '../composables/use_extra_tools';
@@ -165,6 +171,7 @@ import WizardElectronicsStep from '../components/wizard/steps/WizardElectronicsS
 import WizardTravelStep from '../components/wizard/steps/WizardTravelStep.vue';
 import { WIZARD_STEPS, wizard_step } from '../components/wizard/steps/registry';
 import WizardCapabilityChart from '../components/wizard/WizardCapabilityChart.vue';
+import WizardMassChart from '../components/wizard/WizardMassChart.vue';
 import WizardEstimates from '../components/wizard/WizardEstimates.vue';
 import WizardFindings from '../components/wizard/WizardFindings.vue';
 import WizardMergeReview from '../components/wizard/WizardMergeReview.vue';
@@ -181,6 +188,7 @@ const router = useRouter();
 const wizard = use_wizard_design();
 const services = use_services();
 const evaluation = use_wizard_evaluation();
+const { rename, part_size, set_part_mass, set_tolerance, set_material, set_enclosed } = use_purpose(wizard);
 const library = use_definition_library_store();
 const AXIS_NAMES = ['x', 'y', 'z'] as const;
 const ARCHITECTURE_IDS = ['router_gantry_single_y', 'fixed_gantry_moving_table', 'c_frame_column_mill',
@@ -202,8 +210,8 @@ const can_save = computed(() => is_ready.value && (wizard.revision === null || (
 const spindles = computed(() => wizard.catalogue?.entries.filter(is_head_tool) ?? []);
 const tool = computed(() => wizard.request?.design.tools.find(row => spindles.value.some(entry => entry.id === row.catalogue_id)));
 const selected_tool = computed(() => spindles.value.find(entry => entry.id === tool.value?.catalogue_id));
-const { choose_part, choose_endstop } = use_axis_choices(wizard);
-const { accessory_entries, placed: placed_accessories, implied, add_accessory, remove_accessory, move_accessory } = use_accessories(wizard);
+const { choose_part, choose_endstop } = use_axis_choices(wizard, () => evaluation.result?.axis_choices ?? []);
+const { accessory_entries, placed: placed_accessories, implied, add_accessory, remove_accessory, move_accessory, place_accessory } = use_accessories(wizard);
 const { tool_entries, extra_tools, add_tool, remove_tool, extra_parameter } = use_extra_tools(wizard, () => tool.value?.tool_instance_id, PROBE_ID);
 const probe_entry = computed(() => wizard.catalogue?.entries.find(entry => entry.id === PROBE_ID));
 const probe = computed(() => wizard.request?.design.tools.find(row => row.catalogue_id === PROBE_ID));
@@ -277,26 +285,6 @@ onBeforeUnmount(() => {
 /** Counts present findings on a step. */
 function finding_count(id: string): number {
     return evaluation.result?.findings.filter(finding => finding.step === id).length ?? 0;
-}
-
-/** Saves the name as a draft answer. */
-function rename(name: string): void {
-    wizard.edit(next => { next.name = name; });
-}
-
-/** Saves one intended-part dimension. */
-function part_size(axis: 0 | 1 | 2, value: number): void {
-    wizard.edit(next => { next.design.purpose.part_size_mm[axis] = value; });
-}
-
-/** Updates the weight borne by the moving table. */
-function set_part_mass(value: number): void {
-    wizard.edit(next => { next.design.purpose.part_mass_kg = value; });
-}
-
-/** Changes the precision goal used by the pulse-resolution advice. */
-function set_tolerance(value: number): void {
-    wizard.edit(next => { next.design.purpose.tolerance_mm = value; });
 }
 
 /** Selects a new head tool and starts with its own parameter defaults. */
@@ -454,6 +442,13 @@ function set_architecture(event: Event): void {
         next.design.architecture = { catalogue_id: id, params: Object.fromEntries(travel) };
     });
 }
+
+/** Screw speed charts belong to the Travel step, where the drive is chosen; the others to the frame. */
+const screw_charts = computed(() => (evaluation.result?.charts ?? []).filter(chart => chart.id.startsWith('screw_')));
+/** Moving mass of each part, per axis, shown with the axis choices. */
+const mass_charts = computed(() => (evaluation.result?.charts ?? []).filter(chart => chart.id.startsWith('moving_mass_parts_')));
+const frame_charts = computed(() => (evaluation.result?.charts ?? []).filter(chart =>
+    !chart.id.startsWith('screw_') && !chart.id.startsWith('moving_mass_parts_')));
 
 /** Identifies charts whose lengths describe the tool workspace. */
 function is_workspace_chart(id: string): boolean {

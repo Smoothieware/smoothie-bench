@@ -30,3 +30,9 @@ describe('drag dwell zones', () => {
         expect(run).toHaveBeenCalledTimes(3);
     });
 });
+
+describe('a drag over a drawer front when every drawer is shut', () => {
+    it('pulls that drawer out after the dwell', () => {
+        expect(dwell_zone(0.5, 0.5, 'drawers', 0, -1)).toEqual({ kind: 'drawer', drawer: 0 });
+    });
+});

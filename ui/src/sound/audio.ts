@@ -1,0 +1,59 @@
+/** The slice of the Web Audio API the player uses (so tests can supply a recorder). */
+export interface ParamLike {
+    setValueAtTime(value: number, at: number): void;
+    exponentialRampToValueAtTime(value: number, at: number): void;
+    linearRampToValueAtTime(value: number, at: number): void;
+    setTargetAtTime(value: number, at: number, time_constant: number): void;
+}
+
+/** Anything a source or filter can feed. */
+export interface NodeLike {
+    connect(node: unknown): void;
+}
+
+export interface OscillatorLike extends NodeLike {
+    type: OscillatorType;
+    frequency: ParamLike;
+    start(at: number): void;
+    stop(at: number): void;
+}
+
+export interface NoiseLike extends NodeLike {
+    buffer: unknown;
+    loop: boolean;
+    start(at: number): void;
+    stop(at: number): void;
+}
+
+export interface FilterLike extends NodeLike {
+    type: BiquadFilterType;
+    frequency: ParamLike;
+    Q: ParamLike;
+}
+
+export interface GainLike extends NodeLike {
+    gain: ParamLike;
+}
+
+export interface BufferLike {
+    getChannelData(channel: number): Float32Array;
+}
+
+export interface AudioLike {
+    currentTime: number;
+    sampleRate: number;
+    destination: unknown;
+    state?: string;
+    resume?: () => Promise<void>;
+    createOscillator(): OscillatorLike;
+    createGain(): GainLike;
+    createBiquadFilter(): FilterLike;
+    createBufferSource(): NoiseLike;
+    createBuffer(channels: number, length: number, sample_rate: number): BufferLike;
+}
+
+/** The browser's audio context, or null where there is none. */
+export function browser_audio(): AudioLike | null {
+    const ctor = (globalThis as { AudioContext?: new () => AudioLike }).AudioContext;
+    return ctor === undefined ? null : new ctor();
+}

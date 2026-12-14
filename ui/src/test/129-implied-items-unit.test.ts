@@ -21,11 +21,10 @@ const entries = [
 ];
 
 describe('implied items', () => {
-    it('should propose CO2 laser needs once, skip placed ones and mark what the generator cannot write', () => {
+    it('should propose CO2 laser needs once, and skip placed ones', () => {
         const placed = [{ instance_id: 'exhaust_fan_1', catalogue_id: 'exhaust_fan' }] as AccessoryPlacement[];
         const items = implied_items(['laser_co2_flying_head', 'laser_co2_flying_head'], entries, placed);
         expect(items.map(item => item.entry.id)).toEqual(['air_compressor', 'power_supplies', 'chiller']);
-        expect(items.map(item => item.is_addable)).toEqual([false, true, true]);
     });
 
     it('should propose a coolant pump and chiller for a water-cooled spindle and nothing for a plain extruder', () => {
@@ -33,17 +32,17 @@ describe('implied items', () => {
         expect(implied_items(['fdm_direct_drive'], entries, [])).toEqual([]);
     });
 
-    it('should add only on a click and offer addable items to Add all', async () => {
+    it('should add only on a click and offer every item to Add all', async () => {
         const items = implied_items(['laser_co2_flying_head'], entries, []);
         const wrapper = mount(ImpliedItemsDialog, { attachTo: document.body, props: { visible: true, items, disabled: false }, global: { plugins: [PrimeVue] } });
         await flushPromises();
         expect(wrapper.emitted('add')).toBeUndefined();
         const buttons = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-testid="implied-items"] button'));
-        expect(buttons.map(button => button.disabled)).toEqual([true, true, false, false]);
+        expect(buttons.every(button => !button.disabled)).toBe(true);
         buttons.find(button => button.textContent?.includes('Add chiller'))?.click();
         expect(wrapper.emitted('add')).toEqual([['chiller']]);
         Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent?.includes('Add all'))?.click();
-        expect(wrapper.emitted('add')?.slice(1)).toEqual([['power_supplies'], ['chiller']]);
+        expect(wrapper.emitted('add')?.slice(1)).toEqual(items.map(item => [item.entry.id]));
         wrapper.unmount();
     });
 });

@@ -39,11 +39,12 @@
 <script setup lang="ts">
 // External
 import Button from 'primevue/button';
-import { computed, ref, toRef } from 'vue';
+import { computed, ref, toRef, watch } from 'vue';
 
 // Ours
 import type { BoardView } from '@shared-types/generated';
 import { ABORT, HOLD, HOME, RESUME, allowed, jog_line, pendant_can_jog } from '../../workshop/control_commands';
+import { bench_sound } from '../../sound';
 import type { JogAxis } from '../../workshop/control_commands';
 import { wheel_to_distance } from '../../workshop/links';
 import { STOP_JOG, continuous_jog_line } from '../../workshop/control_commands';
@@ -120,6 +121,7 @@ function turn(direction: number): void {
     merger.add(direction);
     flush_timer ??= setTimeout(flush, MERGE_MS);
 }
+watch(clicks, () => bench_sound.play('wheel'));
 function press_key(id: string, fn_held: boolean): void {
     const result = press(id, fn_held, { ...context.value, state: machine_state.value }, key_map.value);
     context.value = result.context;

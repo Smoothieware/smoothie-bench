@@ -28,6 +28,6 @@ def run(w) -> None:
     w.send("M5")
     w.wait("the spindle to stop", lambda: not any(p["is_on"] and p["value"] > 0 for p in spindle()), 600)
     w.close_computer()
+    w.page.wait_for_timeout(20000)  # the spindle needs to spin down before the nut can be reached
     w.select(mill)
-    w.page.click(f"[data-testid=tighten-{tool}]")
-    w.wait("the cutter tightened", lambda: w.items()[tool]["state"]["tight"], 120)
+    w.rail_do(mill, "wrench", lambda: w.items()[tool]["state"]["tight"], "the cutter tightened", aim=tool)

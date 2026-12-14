@@ -14,6 +14,12 @@ function is_machine(item: Item): boolean {
     return typeof item.kind !== 'string' && 'machine' in item.kind;
 }
 
+/** The machine a thing lies on (a workpiece, vise or tool set on its bed); null when it is not mounted. */
+export function mounted_on(item: Item): string | null {
+    const location = item.location;
+    return typeof location !== 'string' && 'on_machine' in location ? location.on_machine.machine : null;
+}
+
 /** Every machine in the room, in row order. */
 export function machines(workshop: Workshop): Item[] {
     return Object.values(workshop.items)

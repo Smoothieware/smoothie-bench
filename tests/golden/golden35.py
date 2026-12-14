@@ -26,6 +26,10 @@ def run(w) -> None:
 
     walk_to("laptop")
     page.keyboard.press("Enter")
+    page.wait_for_timeout(1500)
+    # A shut laptop opens first; the next press goes into its screen.
+    if not page.locator("[data-testid=computer-close]").count():
+        page.keyboard.press("Enter")
     w.wait("the computer", lambda: page.locator("[data-testid=computer-close]").count() == 1, 60)
     page.wait_for_timeout(1000)
     if page.locator("[data-testid=icon-browser]").is_visible():
@@ -43,9 +47,7 @@ def run(w) -> None:
     page.wait_for_timeout(1500)
     walk_to("parcel")
     page.keyboard.press("Enter")
-    unbox = "[data-testid=unbox-skip], [data-testid=open-all-parcels]"
-    w.wait("the unboxing card", lambda: page.locator(unbox).count() > 0, 120)
-    tab_to("unbox-skip" if page.locator("[data-testid=unbox-skip]").count() else "open-all-parcels")
+    w.wait("the parcel to be taken up", lambda: page.locator("[data-testid=unbox]").count() > 0, 120)
     page.keyboard.press("Enter")
     w.wait("the calipers", lambda: any(i["catalogue_id"] == "caliper_150" for i in w.items().values()), 120)
     page.wait_for_timeout(2000)

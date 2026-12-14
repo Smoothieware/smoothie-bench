@@ -199,8 +199,37 @@ export class MachineScene {
         // The container sizes the canvas in CSS. Changing its CSS size here can re-trigger the observer.
         this.renderer.setSize(width, height, false);
         this.camera.aspect = width / height;
-        this.camera.updateProjectionMatrix();
+        this.canvas_size = [width, height];
+        this.apply_view_shift();
         this.invalidate();
+    }
+
+    /** Pixels of the right side that something else (the control-screen dock) covers. */
+    private view_shift_px = 0;
+    private canvas_size: [number, number] = [0, 0];
+
+    /** Moves the picture left by half of `shift_px`, so the machine stays centred in the part of the view that is still free. */
+    public set_view_shift(shift_px: number): void {
+        this.view_shift_px = Math.max(0, shift_px);
+        this.apply_view_shift();
+        this.invalidate();
+    }
+
+    private apply_view_shift(): void {
+        const [width, height] = this.canvas_size;
+        if (this.view_shift_px > 0 && width > 0) this.camera.setViewOffset(width, height, this.view_shift_px / 2, 0, width, height);
+        else this.camera.clearViewOffset();
+        this.camera.updateProjectionMatrix();
+    }
+
+    /** The `userData.tag` of the nearest machine mesh under a pointer position, or null when it is untagged or nothing is hit. */
+    public pick_tag(client_x: number, client_y: number): string | null {
+        const ray = this.ray_at(client_x, client_y);
+        if (!ray) return null;
+        this.machine_root.updateMatrixWorld(true);
+        const hit = ray.intersectObject(this.machine_root, true).find(item => (item.object as { isMesh?: boolean }).isMesh);
+        const tag: unknown = hit?.object.userData.tag;
+        return typeof tag === 'string' ? tag : null;
     }
 
     /** Points the camera at the machine's bounding box. */
