@@ -21,7 +21,24 @@ fn the_templates_are_embedded() {
             "mill_5axis_trunnion",
             "mill_5axis_head",
             "hybrid_mill_extruder",
-            "pick_place_scara"
+            "pick_place_scara",
+            "bedslinger_220",
+            "laser_co2_600",
+            "mill_atc_300",
+            "pick_place_gantry",
+            "prusa_mk4s",
+            "prusa_core_one",
+            "ultimaker_s5",
+            "glowforge_pro",
+            "epilog_zing_24",
+            "universal_vls660",
+            "trotec_speedy_400",
+            "haas_vf2",
+            "haas_mini_mill",
+            "tormach_pcnc_1100",
+            "shapeoko_5_pro",
+            "onefinity_journeyman",
+            "shopbot_prsalpha"
         ]
     );
     assert!(machine_template("plotter_a4").is_none());
@@ -49,6 +66,19 @@ fn templates_validate_cleanly_without_and_with_their_board() {
         let declared: Vec<ActuatorId> = definition.actuators.iter().map(|a| a.actuator).collect();
         assert!(check_declared_actuators(&definition, &BoardId::from_index(0), &declared).is_empty());
     }
+}
+
+/// The server hands a definition to the simulator in one local packet (about 200 kB can be sent at once).
+#[test]
+fn every_template_fits_in_one_control_message() {
+    let too_big: Vec<String> = MACHINE_TEMPLATES
+        .iter()
+        .filter_map(|template| {
+            let size = serde_json::to_string(&template.definition().unwrap()).unwrap().len();
+            (size >= 170_000).then(|| format!("{}: {size} bytes", template.template_id))
+        })
+        .collect();
+    assert!(too_big.is_empty(), "templates over the control message limit: {too_big:?}");
 }
 
 #[test]

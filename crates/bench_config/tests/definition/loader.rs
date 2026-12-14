@@ -54,7 +54,7 @@ fn syntax_and_schema_errors_are_distinguished() {
     assert!(message.contains("surprise"), "{message}");
     let nested = machine_template_text().replacen("hysteresis = 0.05", "hysteresis = 0.05\nbounce = 1", 1);
     assert!(matches!(parse_definition(&nested), Err(DefinitionIoError::Schema(_))));
-    let missing = machine_template_text().replacen("name = \"3-axis mill 300 x 300\"\n", "", 1);
+    let missing = machine_template_text().replacen("name = \"Generic 3-axis mill 300 x 300\"\n", "", 1);
     assert!(matches!(parse_definition(&missing), Err(DefinitionIoError::Schema(_))));
 }
 

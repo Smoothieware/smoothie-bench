@@ -303,6 +303,7 @@ fn write_peripherals(
     out: &mut Builder,
 ) -> Result<(), GenerateError> {
     let mut pwm_frequencies: Vec<(u8, bool, f64)> = Vec::new();
+    let mut numbered_relays = 0_u32;
     for peripheral in &definition.peripherals {
         match peripheral {
             PeripheralDefinition::Spindle(spindle) => {
@@ -352,12 +353,17 @@ fn write_peripherals(
                 switch(out, &fan.peripheral_id, pin, pwm_output_type(pin), Some(("M106", "M107")));
             }
             PeripheralDefinition::Relay(relay) if pin_on_board(&relay.output_pin, board) => {
-                let commands = match relay.purpose {
-                    RelayPurpose::Coolant => Some(("M8", "M9")),
-                    RelayPurpose::PenSolenoid => Some(("M42", "M43")),
-                    _ => None,
+                // The firmware refuses an output switch without a command. Loads with no usual G-code get
+                // their own subcode of M42/M43; subcode 0 belongs to the pen solenoid.
+                let (on, off) = match relay.purpose {
+                    RelayPurpose::Coolant => ("M8".to_owned(), "M9".to_owned()),
+                    RelayPurpose::PenSolenoid => ("M42".to_owned(), "M43".to_owned()),
+                    _ => {
+                        numbered_relays += 1;
+                        (format!("M42.{numbered_relays}"), format!("M43.{numbered_relays}"))
+                    }
                 };
-                switch(out, &relay.peripheral_id, &relay.output_pin.pin, "digital", commands);
+                switch(out, &relay.peripheral_id, &relay.output_pin.pin, "digital", Some((&on, &off)));
             }
             PeripheralDefinition::Servo(servo) if pin_on_board(&servo.pwm_pin, board) => {
                 // Hobby servos expect a 50 Hz frame.

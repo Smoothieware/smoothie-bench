@@ -1,0 +1,815 @@
+# Original Prusa Core One (Prusa Research), enclosed CoreXY FDM printer, 250 x 220 x 270 mm. One board.
+# The board runs arm_solution = corexy; stage A is the same linear map written as a matrix (spec 03 3.3):
+#   alpha = x + y, beta = x - y, gamma = z.
+# One board (board0), so pins omit the board. Units: mm, mm/s, mm/s^2, degrees C.
+# Pins avoid the bench's first-boot actuator pins (PA0-PA3, PB0-PB3, PC0-PC3).
+schema_version = 1
+machine_id = "prusa_core_one"
+name = "Prusa Core One"
+description = "Original Prusa Core One: enclosed CoreXY, 250 x 220 x 270 mm, Nextruder head, 290 C hot end and 120 C bed."
+
+[kinematics]
+type = "linear_matrix"
+inputs = [0, 1, 2]
+outputs = ["x", "y", "z"]
+matrix_actuator_from_joint = [[1.0, 1.0, 0.0], [1.0, -1.0, 0.0], [0.0, 0.0, 1.0]]
+
+[[axes]]
+axis_id = "x"
+kind = "linear"
+min = 0.0
+max = 250.0
+home_position = 0.0
+home_direction = "min"
+max_speed = 400.0
+max_acceleration = 5000.0
+
+[[axes]]
+axis_id = "y"
+kind = "linear"
+min = 0.0
+max = 220.0
+home_position = 0.0
+home_direction = "min"
+max_speed = 400.0
+max_acceleration = 5000.0
+
+[[axes]]
+axis_id = "z"
+kind = "linear"
+min = 0.0
+max = 270.0
+home_position = 0.0
+home_direction = "min"
+max_speed = 20.0
+max_acceleration = 500.0
+
+# Actuators 0 and 1 are the two CoreXY belts (alpha, beta), 2 is z (gamma), 3 (delta) drives the extruder.
+[[actuators]]
+actuator = 0
+role = { coupled = { solver_input = 0 } }
+steps_per_unit = 100.0
+unit = "millimetre"
+
+[[actuators]]
+actuator = 1
+role = { coupled = { solver_input = 1 } }
+steps_per_unit = 100.0
+unit = "millimetre"
+
+[[actuators]]
+actuator = 2
+role = { motion = { axis = "z" } }
+steps_per_unit = 400.0
+unit = "millimetre"
+
+[[actuators]]
+actuator = 3
+role = { extruder = { extruder_id = "extruder" } }
+steps_per_unit = 830.0
+unit = "millimetre"
+
+[power_on]
+homed = false
+assumed_firmware_zero = true
+actuator_positions = [[0, 235.0], [1, 15.0], [2, 20.0], [3, 0.0]]
+
+[tree]
+root = "frame"
+
+[[tree.links]]
+link_id = "frame"
+visual = [
+  { shape = { box = { size = [20, 20, 605.0] } }, offset = { translation = [-85.0, -75.0, -147.5] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 603.0] } }, offset = { translation = [-95.1, -75.0, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 603.0] } }, offset = { translation = [-74.9, -75.0, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 603.0] } }, offset = { translation = [-85.0, -85.1, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 603.0] } }, offset = { translation = [-85.0, -64.9, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [-85.0, -75.0, -451.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [-85.0, -75.0, 156.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 14, height = 14 } }, offset = { translation = [-85.0, -75.0, -458.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 3 } }, offset = { translation = [-85.0, -75.0, -450.0] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { box = { size = [20, 20, 605.0] } }, offset = { translation = [-85.0, 315.0, -147.5] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 603.0] } }, offset = { translation = [-95.1, 315.0, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 603.0] } }, offset = { translation = [-74.9, 315.0, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 603.0] } }, offset = { translation = [-85.0, 304.9, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 603.0] } }, offset = { translation = [-85.0, 325.1, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [-85.0, 315.0, -451.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [-85.0, 315.0, 156.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 14, height = 14 } }, offset = { translation = [-85.0, 315.0, -458.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 3 } }, offset = { translation = [-85.0, 315.0, -450.0] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { box = { size = [20, 20, 605.0] } }, offset = { translation = [335.0, -75.0, -147.5] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 603.0] } }, offset = { translation = [324.9, -75.0, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 603.0] } }, offset = { translation = [345.1, -75.0, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 603.0] } }, offset = { translation = [335.0, -85.1, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 603.0] } }, offset = { translation = [335.0, -64.9, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [335.0, -75.0, -451.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [335.0, -75.0, 156.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 14, height = 14 } }, offset = { translation = [335.0, -75.0, -458.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 3 } }, offset = { translation = [335.0, -75.0, -450.0] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { box = { size = [20, 20, 605.0] } }, offset = { translation = [335.0, 315.0, -147.5] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 603.0] } }, offset = { translation = [324.9, 315.0, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 603.0] } }, offset = { translation = [345.1, 315.0, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 603.0] } }, offset = { translation = [335.0, 304.9, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 603.0] } }, offset = { translation = [335.0, 325.1, -147.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [335.0, 315.0, -451.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [335.0, 315.0, 156.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 14, height = 14 } }, offset = { translation = [335.0, 315.0, -458.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 3 } }, offset = { translation = [335.0, 315.0, -450.0] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { box = { size = [400.0, 20, 20] } }, offset = { translation = [125.0, -75.0, -440.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, -85.1, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, -64.9, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, -75.0, -450.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, -75.0, -429.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [-76.5, -75.0, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [326.5, -75.0, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [400.0, 20, 20] } }, offset = { translation = [125.0, 315.0, -440.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, 304.9, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, 325.1, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, 315.0, -450.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, 315.0, -429.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [-76.5, 315.0, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [326.5, 315.0, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [20, 370.0, 20] } }, offset = { translation = [-85.0, 120.0, -440.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 368.0, 5.6] } }, offset = { translation = [-95.1, 120.0, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 368.0, 5.6] } }, offset = { translation = [-74.9, 120.0, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 368.0, 0.4] } }, offset = { translation = [-85.0, 120.0, -450.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 368.0, 0.4] } }, offset = { translation = [-85.0, 120.0, -429.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [-85.0, -66.5, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [-85.0, 306.5, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [20, 370.0, 20] } }, offset = { translation = [335.0, 120.0, -440.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 368.0, 5.6] } }, offset = { translation = [324.9, 120.0, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 368.0, 5.6] } }, offset = { translation = [345.1, 120.0, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 368.0, 0.4] } }, offset = { translation = [335.0, 120.0, -450.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 368.0, 0.4] } }, offset = { translation = [335.0, 120.0, -429.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [335.0, -66.5, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [335.0, 306.5, -440.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [400.0, 20, 20] } }, offset = { translation = [125.0, -75.0, -340.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, -85.1, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, -64.9, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, -75.0, -350.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, -75.0, -329.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [-76.5, -75.0, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [326.5, -75.0, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [400.0, 20, 20] } }, offset = { translation = [125.0, 315.0, -340.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, 304.9, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, 325.1, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, 315.0, -350.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, 315.0, -329.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [-76.5, 315.0, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [326.5, 315.0, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [20, 370.0, 20] } }, offset = { translation = [-85.0, 120.0, -340.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 368.0, 5.6] } }, offset = { translation = [-95.1, 120.0, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 368.0, 5.6] } }, offset = { translation = [-74.9, 120.0, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 368.0, 0.4] } }, offset = { translation = [-85.0, 120.0, -350.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 368.0, 0.4] } }, offset = { translation = [-85.0, 120.0, -329.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [-85.0, -66.5, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [-85.0, 306.5, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [20, 370.0, 20] } }, offset = { translation = [335.0, 120.0, -340.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 368.0, 5.6] } }, offset = { translation = [324.9, 120.0, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 368.0, 5.6] } }, offset = { translation = [345.1, 120.0, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 368.0, 0.4] } }, offset = { translation = [335.0, 120.0, -350.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 368.0, 0.4] } }, offset = { translation = [335.0, 120.0, -329.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [335.0, -66.5, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [335.0, 306.5, -340.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [400.0, 20, 20] } }, offset = { translation = [125.0, -75.0, 145.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, -85.1, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, -64.9, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, -75.0, 134.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, -75.0, 155.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [-76.5, -75.0, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [326.5, -75.0, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [400.0, 20, 20] } }, offset = { translation = [125.0, 315.0, 145.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, 304.9, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, 325.1, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, 315.0, 134.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, 315.0, 155.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [-76.5, 315.0, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [326.5, 315.0, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [20, 370.0, 20] } }, offset = { translation = [-85.0, 120.0, 145.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 368.0, 5.6] } }, offset = { translation = [-95.1, 120.0, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 368.0, 5.6] } }, offset = { translation = [-74.9, 120.0, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 368.0, 0.4] } }, offset = { translation = [-85.0, 120.0, 134.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 368.0, 0.4] } }, offset = { translation = [-85.0, 120.0, 155.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [-85.0, -66.5, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [-85.0, 306.5, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [20, 370.0, 20] } }, offset = { translation = [335.0, 120.0, 145.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 368.0, 5.6] } }, offset = { translation = [324.9, 120.0, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 368.0, 5.6] } }, offset = { translation = [345.1, 120.0, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 368.0, 0.4] } }, offset = { translation = [335.0, 120.0, 134.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 368.0, 0.4] } }, offset = { translation = [335.0, 120.0, 155.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [335.0, -66.5, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [335.0, 306.5, 145.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [12, 350.0, 8] } }, offset = { translation = [-63.0, 120.0, 133.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 2.4, height = 0.6 } }, offset = { translation = [-63.0, -20.0, 137.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.4, height = 0.6 } }, offset = { translation = [-63.0, 50.0, 137.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.4, height = 0.6 } }, offset = { translation = [-63.0, 120.0, 137.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.4, height = 0.6 } }, offset = { translation = [-63.0, 190.0, 137.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.4, height = 0.6 } }, offset = { translation = [-63.0, 260.0, 137.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [24, 350.0, 8] } }, offset = { translation = [-63.0, 120.0, 125.0] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { box = { size = [12, 350.0, 8] } }, offset = { translation = [313.0, 120.0, 133.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 2.4, height = 0.6 } }, offset = { translation = [313.0, -20.0, 137.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.4, height = 0.6 } }, offset = { translation = [313.0, 50.0, 137.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.4, height = 0.6 } }, offset = { translation = [313.0, 120.0, 137.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.4, height = 0.6 } }, offset = { translation = [313.0, 190.0, 137.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.4, height = 0.6 } }, offset = { translation = [313.0, 260.0, 137.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [24, 350.0, 8] } }, offset = { translation = [313.0, 120.0, 125.0] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { box = { size = [42, 42, 40] } }, offset = { translation = [-77.0, 307.0, 133.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [42.6, 42.6, 18.0] } }, offset = { translation = [-77.0, 307.0, 133.0] }, color = [0.05, 0.055, 0.065, 1.0] },
+  { shape = { box = { size = [42.4, 42.4, 5] } }, offset = { translation = [-77.0, 307.0, 150.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 11.34, height = 2.5 } }, offset = { translation = [-77.0, 307.0, 154.2] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 2.5, height = 24 } }, offset = { translation = [-77.0, 307.0, 165.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 7.5, height = 9 } }, offset = { translation = [-77.0, 307.0, 169.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 10, height = 1.2 } }, offset = { translation = [-77.0, 307.0, 164.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 10, height = 1.2 } }, offset = { translation = [-77.0, 307.0, 174.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [16, 10, 8] } }, offset = { translation = [-85.4, 307.0, 110.0] }, color = [0.8, 0.8, 0.78, 1.0] },
+  { shape = { box = { size = [52, 52, 6] } }, offset = { translation = [-77.0, 307.0, 152.0] }, color = [0.95, 0.3, 0.02, 1.0] },
+  { shape = { cylinder = { radius = 6.3, height = 9 } }, offset = { translation = [-71.0, -69.0, 169.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 9, height = 1.2 } }, offset = { translation = [-71.0, -69.0, 164.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 9, height = 1.2 } }, offset = { translation = [-71.0, -69.0, 173.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 2.5, height = 17 } }, offset = { translation = [-71.0, -69.0, 169.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [40, 30, 8] } }, offset = { translation = [-77.0, -71.0, 157.0] }, color = [0.95, 0.3, 0.02, 1.0] },
+  { shape = { box = { size = [42, 42, 40] } }, offset = { translation = [327.0, 307.0, 133.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [42.6, 42.6, 18.0] } }, offset = { translation = [327.0, 307.0, 133.0] }, color = [0.05, 0.055, 0.065, 1.0] },
+  { shape = { box = { size = [42.4, 42.4, 5] } }, offset = { translation = [327.0, 307.0, 150.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 11.34, height = 2.5 } }, offset = { translation = [327.0, 307.0, 154.2] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 2.5, height = 24 } }, offset = { translation = [327.0, 307.0, 165.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 7.5, height = 9 } }, offset = { translation = [327.0, 307.0, 169.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 10, height = 1.2 } }, offset = { translation = [327.0, 307.0, 164.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 10, height = 1.2 } }, offset = { translation = [327.0, 307.0, 174.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [16, 10, 8] } }, offset = { translation = [318.6, 307.0, 110.0] }, color = [0.8, 0.8, 0.78, 1.0] },
+  { shape = { box = { size = [52, 52, 6] } }, offset = { translation = [327.0, 307.0, 152.0] }, color = [0.95, 0.3, 0.02, 1.0] },
+  { shape = { cylinder = { radius = 6.3, height = 9 } }, offset = { translation = [321.0, -69.0, 169.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 9, height = 1.2 } }, offset = { translation = [321.0, -69.0, 164.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 9, height = 1.2 } }, offset = { translation = [321.0, -69.0, 173.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 2.5, height = 17 } }, offset = { translation = [321.0, -69.0, 169.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [40, 30, 8] } }, offset = { translation = [327.0, -71.0, 157.0] }, color = [0.95, 0.3, 0.02, 1.0] },
+  { shape = { box = { size = [376.048, 1.6, 6] } }, offset = { translation = [-80.0, 119.0, 165.0], rotation_euler_deg = [0, 0, -90.914] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [416.0, 1.6, 6] } }, offset = { translation = [125.0, -69.0, 165.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [376.048, 1.6, 6] } }, offset = { translation = [330.0, 119.0, 165.0], rotation_euler_deg = [0, 0, 90.914] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [404.0, 1.6, 6] } }, offset = { translation = [125.0, 319.0, 165.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [376.048, 1.6, 6] } }, offset = { translation = [-80.0, 119.0, 173.0], rotation_euler_deg = [0, 0, -90.914] }, color = [0.06, 0.02, 0.02, 1.0] },
+  { shape = { box = { size = [416.0, 1.6, 6] } }, offset = { translation = [125.0, -69.0, 173.0] }, color = [0.06, 0.02, 0.02, 1.0] },
+  { shape = { box = { size = [376.048, 1.6, 6] } }, offset = { translation = [330.0, 119.0, 173.0], rotation_euler_deg = [0, 0, 90.914] }, color = [0.06, 0.02, 0.02, 1.0] },
+  { shape = { box = { size = [404.0, 1.6, 6] } }, offset = { translation = [125.0, 319.0, 173.0] }, color = [0.06, 0.02, 0.02, 1.0] },
+  { shape = { box = { size = [6, 20, 10] } }, offset = { translation = [295.0, 285.0, 159.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [14, 1.4, 14] } }, offset = { translation = [295.0, 285.0, 155.0] }, color = [0.01, 0.16, 0.06, 1.0] },
+  { shape = { box = { size = [1, 17, 0.8] } }, offset = { translation = [295.0, 285.0, 165.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { sphere = { radius = 2 } }, offset = { translation = [295.0, 292.0, 165.5] }, color = [0.55, 0.02, 0.02, 1.0] },
+  { shape = { box = { size = [410.0, 380.0, 3] } }, offset = { translation = [125.0, 120.0, -428.0] }, color = [0.05, 0.055, 0.065, 1.0] },
+  { shape = { box = { size = [130, 100, 1.6] } }, offset = { translation = [65.0, 120.0, -416.0] }, color = [0.01, 0.16, 0.06, 1.0] },
+  { shape = { box = { size = [20, 20, 2] } }, offset = { translation = [55.0, 125.0, -414.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [10, 12, 2] } }, offset = { translation = [20.0, 100.0, -414.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [14, 8, 9] } }, offset = { translation = [20.0, 76.0, -411.0] }, color = [0.01, 0.25, 0.05, 1.0] },
+  { shape = { cylinder = { radius = 1.2, height = 0.5 } }, offset = { translation = [16.5, 76.0, -406.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.2, height = 0.5 } }, offset = { translation = [20.0, 76.0, -406.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.2, height = 0.5 } }, offset = { translation = [23.5, 76.0, -406.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [10, 12, 2] } }, offset = { translation = [40.0, 100.0, -414.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [14, 8, 9] } }, offset = { translation = [40.0, 76.0, -411.0] }, color = [0.01, 0.25, 0.05, 1.0] },
+  { shape = { cylinder = { radius = 1.2, height = 0.5 } }, offset = { translation = [36.5, 76.0, -406.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.2, height = 0.5 } }, offset = { translation = [40.0, 76.0, -406.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.2, height = 0.5 } }, offset = { translation = [43.5, 76.0, -406.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [10, 12, 2] } }, offset = { translation = [60.0, 100.0, -414.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [14, 8, 9] } }, offset = { translation = [60.0, 76.0, -411.0] }, color = [0.01, 0.25, 0.05, 1.0] },
+  { shape = { cylinder = { radius = 1.2, height = 0.5 } }, offset = { translation = [56.5, 76.0, -406.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.2, height = 0.5 } }, offset = { translation = [60.0, 76.0, -406.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.2, height = 0.5 } }, offset = { translation = [63.5, 76.0, -406.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [10, 12, 2] } }, offset = { translation = [80.0, 100.0, -414.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [14, 8, 9] } }, offset = { translation = [80.0, 76.0, -411.0] }, color = [0.01, 0.25, 0.05, 1.0] },
+  { shape = { cylinder = { radius = 1.2, height = 0.5 } }, offset = { translation = [76.5, 76.0, -406.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.2, height = 0.5 } }, offset = { translation = [80.0, 76.0, -406.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.2, height = 0.5 } }, offset = { translation = [83.5, 76.0, -406.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [10, 12, 2] } }, offset = { translation = [100.0, 100.0, -414.2] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [14, 8, 9] } }, offset = { translation = [100.0, 76.0, -411.0] }, color = [0.01, 0.25, 0.05, 1.0] },
+  { shape = { cylinder = { radius = 1.2, height = 0.5 } }, offset = { translation = [96.5, 76.0, -406.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.2, height = 0.5 } }, offset = { translation = [100.0, 76.0, -406.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.2, height = 0.5 } }, offset = { translation = [103.5, 76.0, -406.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [16, 16, 11] } }, offset = { translation = [120.0, 145.0, -409.6] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [9, 8, 4] } }, offset = { translation = [123.0, 118.0, -413.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [12, 8, 4] } }, offset = { translation = [10.0, 158.0, -413.2] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { sphere = { radius = 1.3 } }, offset = { translation = [30.0, 158.0, -414.2] }, color = [0.1, 0.9, 0.2, 1.0], material_name = "glow:power" },
+  { shape = { sphere = { radius = 1.3 } }, offset = { translation = [35.0, 158.0, -414.2] }, color = [0.1, 0.4, 0.9, 1.0], material_name = "glow:power" },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [4.0, 74.0, -414.8] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [4.0, 74.0, -413.7] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [4.0, 166.0, -414.8] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [4.0, 166.0, -413.7] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [126.0, 74.0, -414.8] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [126.0, 74.0, -413.7] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [126.0, 166.0, -414.8] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [126.0, 166.0, -413.7] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [95, 190, 45] } }, offset = { translation = [225.0, 120.0, -401.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [76.0, 95.0, 0.6] } }, offset = { translation = [225.0, 120.0, -378.3] }, color = [0.05, 0.055, 0.065, 1.0] },
+  { shape = { box = { size = [66.5, 3, 0.4] } }, offset = { translation = [225.0, 93.0, -377.8] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [66.5, 3, 0.4] } }, offset = { translation = [225.0, 102.0, -377.8] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [66.5, 3, 0.4] } }, offset = { translation = [225.0, 111.0, -377.8] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [66.5, 3, 0.4] } }, offset = { translation = [225.0, 120.0, -377.8] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [66.5, 3, 0.4] } }, offset = { translation = [225.0, 129.0, -377.8] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [66.5, 3, 0.4] } }, offset = { translation = [225.0, 138.0, -377.8] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [66.5, 3, 0.4] } }, offset = { translation = [225.0, 147.0, -377.8] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [85.5, 12, 18.0] } }, offset = { translation = [225.0, 19.0, -410.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [185.5, 33.0, -378.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [185.5, 33.0, -376.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [185.5, 207.0, -378.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [185.5, 207.0, -376.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [264.5, 33.0, -378.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [264.5, 33.0, -376.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [264.5, 207.0, -378.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [264.5, 207.0, -376.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [10, 60, 60] } }, offset = { translation = [339.0, 120.0, -390.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 25.8, height = 0.4 } }, offset = { translation = [333.7, 120.0, -390.0], rotation_euler_deg = [0, 90, 0] }, color = [0.05, 0.055, 0.065, 1.0] },
+  { shape = { cylinder = { radius = 7.8, height = 1.6 } }, offset = { translation = [333.7, 120.0, -390.0], rotation_euler_deg = [0, 90, 0] }, color = [0.3, 0.31, 0.34, 1.0], material_name = "spin:power" },
+  { shape = { box = { size = [0.5, 15.6, 6.6] } }, offset = { translation = [333.1, 135.0, -390.0] }, color = [0.55, 0.57, 0.6, 1.0], material_name = "spin:power" },
+  { shape = { box = { size = [0.5, 15.6, 6.6] } }, offset = { translation = [333.1, 124.635, -375.734], rotation_euler_deg = [72, 0, 0] }, color = [0.55, 0.57, 0.6, 1.0], material_name = "spin:power" },
+  { shape = { box = { size = [0.5, 15.6, 6.6] } }, offset = { translation = [333.1, 107.865, -381.183], rotation_euler_deg = [144, 0, 0] }, color = [0.55, 0.57, 0.6, 1.0], material_name = "spin:power" },
+  { shape = { box = { size = [0.5, 15.6, 6.6] } }, offset = { translation = [333.1, 107.865, -398.817], rotation_euler_deg = [216, 0, 0] }, color = [0.55, 0.57, 0.6, 1.0], material_name = "spin:power" },
+  { shape = { box = { size = [0.5, 15.6, 6.6] } }, offset = { translation = [333.1, 124.635, -404.266], rotation_euler_deg = [288, 0, 0] }, color = [0.55, 0.57, 0.6, 1.0], material_name = "spin:power" },
+  { shape = { box = { size = [400.0, 4, 80] } }, offset = { translation = [125.0, -86.0, -390.0] }, color = [0.05, 0.055, 0.065, 1.0] },
+  { shape = { box = { size = [104, 6, 62] } }, offset = { translation = [95.0, -90.0, -388.0] }, color = [0.05, 0.055, 0.065, 1.0] },
+  { shape = { box = { size = [92, 1, 50] } }, offset = { translation = [95.0, -93.2, -388.0] }, color = [0.02, 0.1, 0.28, 1.0], material_name = "glow:power" },
+  { shape = { box = { size = [64.4, 0.4, 4] } }, offset = { translation = [85.8, -93.9, -378.0] }, color = [0.2, 0.7, 0.9, 1.0], material_name = "glow:power" },
+  { shape = { box = { size = [41.4, 0.4, 4] } }, offset = { translation = [74.76, -93.9, -388.0] }, color = [0.7, 0.7, 0.7, 1.0], material_name = "glow:power" },
+  { shape = { cylinder = { radius = 8, height = 10 } }, offset = { translation = [159.0, -93.0, -398.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { box = { size = [54, 40, 54] } }, offset = { translation = [290.0, -99.0, -395.0] }, color = [0.85, 0.55, 0.02, 1.0] },
+  { shape = { cylinder = { radius = 16, height = 8 } }, offset = { translation = [290.0, -122.0, -395.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 19, height = 12 } }, offset = { translation = [290.0, -131.0, -395.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.55, 0.02, 0.02, 1.0] },
+  { shape = { sphere = { radius = 17 } }, offset = { translation = [290.0, -136.0, -395.0] }, color = [0.55, 0.02, 0.02, 1.0] },
+  { shape = { box = { size = [3, 390.0, 485.0] } }, offset = { translation = [-96.0, 120.0, -87.5] }, color = [0.45, 0.6, 0.75, 0.13] },
+  { shape = { box = { size = [3, 390.0, 485.0] } }, offset = { translation = [346.0, 120.0, -87.5] }, color = [0.45, 0.6, 0.75, 0.13] },
+  { shape = { box = { size = [420.0, 3, 485.0] } }, offset = { translation = [125.0, 326.0, -87.5] }, color = [0.45, 0.6, 0.75, 0.13] },
+  { shape = { box = { size = [420.0, 390.0, 3] } }, offset = { translation = [125.0, 120.0, 217.0] }, color = [0.35, 0.45, 0.55, 0.1] },
+  { shape = { box = { size = [20, 20, 60] } }, offset = { translation = [-85.0, -75.0, 185.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 58] } }, offset = { translation = [-95.1, -75.0, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 58] } }, offset = { translation = [-74.9, -75.0, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 58] } }, offset = { translation = [-85.0, -85.1, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 58] } }, offset = { translation = [-85.0, -64.9, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [-85.0, -75.0, 153.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [-85.0, -75.0, 216.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [20, 20, 60] } }, offset = { translation = [-85.0, 315.0, 185.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 58] } }, offset = { translation = [-95.1, 315.0, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 58] } }, offset = { translation = [-74.9, 315.0, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 58] } }, offset = { translation = [-85.0, 304.9, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 58] } }, offset = { translation = [-85.0, 325.1, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [-85.0, 315.0, 153.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [-85.0, 315.0, 216.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [20, 20, 60] } }, offset = { translation = [335.0, -75.0, 185.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 58] } }, offset = { translation = [324.9, -75.0, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 58] } }, offset = { translation = [345.1, -75.0, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 58] } }, offset = { translation = [335.0, -85.1, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 58] } }, offset = { translation = [335.0, -64.9, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [335.0, -75.0, 153.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [335.0, -75.0, 216.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [20, 20, 60] } }, offset = { translation = [335.0, 315.0, 185.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 58] } }, offset = { translation = [324.9, 315.0, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 5.6, 58] } }, offset = { translation = [345.1, 315.0, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 58] } }, offset = { translation = [335.0, 304.9, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 0.4, 58] } }, offset = { translation = [335.0, 325.1, 185.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [335.0, 315.0, 153.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 21, 3] } }, offset = { translation = [335.0, 315.0, 216.5] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [400.0, 20, 20] } }, offset = { translation = [125.0, -75.0, 210.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, -85.1, 210.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, -64.9, 210.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, -75.0, 199.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, -75.0, 220.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [-76.5, -75.0, 210.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [326.5, -75.0, 210.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [400.0, 20, 20] } }, offset = { translation = [125.0, 315.0, 210.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, 304.9, 210.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 5.6] } }, offset = { translation = [125.0, 325.1, 210.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, 315.0, 199.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, 315.0, 220.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [-76.5, 315.0, 210.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [326.5, 315.0, 210.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 4, height = 455.0 } }, offset = { translation = [-50.0, 293.0, -97.5] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -319.312] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -307.938] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -296.562] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -285.188] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -273.812] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -262.438] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -251.062] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -239.688] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -228.312] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -216.938] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -205.562] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -194.188] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -182.812] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -171.438] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -160.062] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -148.688] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -137.312] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -125.938] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -114.562] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -103.188] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -91.812] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -80.438] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -69.062] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -57.688] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -46.312] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -34.938] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -23.562] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -12.188] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, -0.812] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, 10.562] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, 21.938] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, 33.312] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, 44.688] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, 56.062] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, 67.438] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, 78.812] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, 90.188] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, 101.562] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, 112.938] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [-50.0, 293.0, 124.312] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 8, height = 24 } }, offset = { translation = [-50.0, 293.0, -338.0] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 8.6, height = 3 } }, offset = { translation = [-50.0, 293.0, -331.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 8.6, height = 3 } }, offset = { translation = [-50.0, 293.0, -345.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [42, 42, 34] } }, offset = { translation = [-50.0, 293.0, -369.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [42.6, 42.6, 15.3] } }, offset = { translation = [-50.0, 293.0, -369.0] }, color = [0.05, 0.055, 0.065, 1.0] },
+  { shape = { box = { size = [42.4, 42.4, 5] } }, offset = { translation = [-50.0, 293.0, -354.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 11.34, height = 2.5 } }, offset = { translation = [-50.0, 293.0, -350.8] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 2.5, height = 24 } }, offset = { translation = [-50.0, 293.0, -340.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [16, 10, 8] } }, offset = { translation = [-58.4, 293.0, -389.0] }, color = [0.8, 0.8, 0.78, 1.0] },
+  { shape = { cylinder = { radius = 5, height = 455.0 } }, offset = { translation = [-80.0, 293.0, -97.5] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 5, height = 455.0 } }, offset = { translation = [-20.0, 293.0, -97.5] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [26, 26, 10] } }, offset = { translation = [-50.0, 293.0, 95.0] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 8, height = 11 } }, offset = { translation = [-50.0, 293.0, 95.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 4, height = 11.6 } }, offset = { translation = [-50.0, 293.0, 95.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 4, height = 455.0 } }, offset = { translation = [300.0, 293.0, -97.5] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -319.312] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -307.938] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -296.562] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -285.188] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -273.812] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -262.438] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -251.062] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -239.688] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -228.312] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -216.938] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -205.562] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -194.188] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -182.812] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -171.438] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -160.062] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -148.688] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -137.312] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -125.938] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -114.562] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -103.188] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -91.812] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -80.438] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -69.062] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -57.688] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -46.312] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -34.938] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -23.562] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -12.188] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, -0.812] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, 10.562] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, 21.938] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, 33.312] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, 44.688] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, 56.062] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, 67.438] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, 78.812] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, 90.188] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, 101.562] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, 112.938] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 4.9, height = 1.4 } }, offset = { translation = [300.0, 293.0, 124.312] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 8, height = 24 } }, offset = { translation = [300.0, 293.0, -338.0] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 8.6, height = 3 } }, offset = { translation = [300.0, 293.0, -331.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 8.6, height = 3 } }, offset = { translation = [300.0, 293.0, -345.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [42, 42, 34] } }, offset = { translation = [300.0, 293.0, -369.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [42.6, 42.6, 15.3] } }, offset = { translation = [300.0, 293.0, -369.0] }, color = [0.05, 0.055, 0.065, 1.0] },
+  { shape = { box = { size = [42.4, 42.4, 5] } }, offset = { translation = [300.0, 293.0, -354.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 11.34, height = 2.5 } }, offset = { translation = [300.0, 293.0, -350.8] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 2.5, height = 24 } }, offset = { translation = [300.0, 293.0, -340.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [16, 10, 8] } }, offset = { translation = [291.6, 293.0, -389.0] }, color = [0.8, 0.8, 0.78, 1.0] },
+  { shape = { cylinder = { radius = 5, height = 455.0 } }, offset = { translation = [270.0, 293.0, -97.5] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 5, height = 455.0 } }, offset = { translation = [330.0, 293.0, -97.5] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [26, 26, 10] } }, offset = { translation = [300.0, 293.0, 95.0] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 8, height = 11 } }, offset = { translation = [300.0, 293.0, 95.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 4, height = 11.6 } }, offset = { translation = [300.0, 293.0, 95.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [46, 12, 12] } }, offset = { translation = [353.0, 130.0, 170] }, color = [0.05, 0.055, 0.065, 1.0] },
+  { shape = { cylinder = { radius = 5, height = 70 } }, offset = { translation = [375.0, 130.0, 170], rotation_euler_deg = [0, 90, 0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 100, height = 5 } }, offset = { translation = [346.0, 130.0, 170.0], rotation_euler_deg = [0, 90, 0] }, color = [0.05, 0.055, 0.065, 1.0], material_name = "spin:extruder" },
+  { shape = { cylinder = { radius = 28.0, height = 6 } }, offset = { translation = [346.0, 130.0, 170.0], rotation_euler_deg = [0, 90, 0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 100, height = 5 } }, offset = { translation = [412.0, 130.0, 170.0], rotation_euler_deg = [0, 90, 0] }, color = [0.05, 0.055, 0.065, 1.0], material_name = "spin:extruder" },
+  { shape = { cylinder = { radius = 28.0, height = 6 } }, offset = { translation = [412.0, 130.0, 170.0], rotation_euler_deg = [0, 90, 0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 82.0, height = 60 } }, offset = { translation = [379.0, 130.0, 170], rotation_euler_deg = [0, 90, 0] }, color = [0.95, 0.3, 0.02, 1.0], material_name = "spin:extruder" },
+  { shape = { cylinder = { radius = 30.0, height = 70 } }, offset = { translation = [379.0, 130.0, 170], rotation_euler_deg = [0, 90, 0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [127.475, 3, 3] } }, offset = { translation = [312.5, 120.0, 242.5], rotation_euler_deg = [0, 173.157, 0] }, color = [0.8, 0.8, 0.78, 1.0] },
+  { shape = { box = { size = [125.399, 3, 3] } }, offset = { translation = [187.5, 110.0, 240.0], rotation_euler_deg = [0, -175.426, 0] }, color = [0.8, 0.8, 0.78, 1.0] },
+]
+
+[[tree.links]]
+link_id = "bed"
+parent_joint = "joint_z"
+visual = [
+  { shape = { box = { size = [254.0, 224.0, 1.2] } }, offset = { translation = [125.0, 110.0, -0.6] }, color = [0.3, 0.2, 0.03, 1.0] },
+  { shape = { box = { size = [254.0, 224.0, 2] } }, offset = { translation = [125.0, 110.0, -4] }, color = [0.8, 0.12, 0.01, 1.0], material_name = "glow:bed_heater" },
+  { shape = { box = { size = [266.0, 236.0, 5] } }, offset = { translation = [125.0, 110.0, -8] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [3, 3, -4.5] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [3.0, 3.0, -3.4] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [3, 217.0, -4.5] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [3.0, 217.0, -3.4] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [247.0, 3, -4.5] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [247.0, 3.0, -3.4] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [247.0, 217.0, -4.5] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [247.0, 217.0, -3.4] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [20, 260.0, 20] } }, offset = { translation = [30.0, 130.0, -22] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 258.0, 5.6] } }, offset = { translation = [19.9, 130.0, -22.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 258.0, 5.6] } }, offset = { translation = [40.1, 130.0, -22.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 258.0, 0.4] } }, offset = { translation = [30.0, 130.0, -32.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 258.0, 0.4] } }, offset = { translation = [30.0, 130.0, -11.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [30.0, -1.5, -22.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [30.0, 261.5, -22.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [20, 260.0, 20] } }, offset = { translation = [220.0, 130.0, -22] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [0.4, 258.0, 5.6] } }, offset = { translation = [209.9, 130.0, -22.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [0.4, 258.0, 5.6] } }, offset = { translation = [230.1, 130.0, -22.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 258.0, 0.4] } }, offset = { translation = [220.0, 130.0, -32.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [5.6, 258.0, 0.4] } }, offset = { translation = [220.0, 130.0, -11.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [220.0, -1.5, -22.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [21, 3, 21] } }, offset = { translation = [220.0, 261.5, -22.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [400.0, 20, 40] } }, offset = { translation = [125.0, 275.0, -34] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 11.2] } }, offset = { translation = [125.0, 264.9, -34.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 0.4, 11.2] } }, offset = { translation = [125.0, 285.1, -34.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, 275.0, -54.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [398.0, 5.6, 0.4] } }, offset = { translation = [125.0, 275.0, -13.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 41] } }, offset = { translation = [-76.5, 275.0, -34.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 41] } }, offset = { translation = [326.5, 275.0, -34.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [84, 34, 34] } }, offset = { translation = [-50, 290.0, -34] }, color = [0.95, 0.3, 0.02, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 40 } }, offset = { translation = [-50, 293.0, -34] }, color = [0.62, 0.42, 0.1, 1.0] },
+  { shape = { box = { size = [84, 34, 34] } }, offset = { translation = [300.0, 290.0, -34] }, color = [0.95, 0.3, 0.02, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 40 } }, offset = { translation = [300.0, 293.0, -34] }, color = [0.62, 0.42, 0.1, 1.0] },
+]
+attachments = [
+  { workpiece_mount = { mount_id = "build_plate" } },
+]
+
+[[tree.links]]
+link_id = "y_carriage"
+parent_joint = "joint_y"
+visual = [
+  { shape = { box = { size = [365.0, 20, 20] } }, offset = { translation = [125.0, 24, 149.0] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { box = { size = [363.0, 0.4, 5.6] } }, offset = { translation = [125.0, 13.9, 149.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [363.0, 0.4, 5.6] } }, offset = { translation = [125.0, 34.1, 149.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [363.0, 5.6, 0.4] } }, offset = { translation = [125.0, 24.0, 138.9] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [363.0, 5.6, 0.4] } }, offset = { translation = [125.0, 24.0, 159.1] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [-59.0, 24.0, 149.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [3, 21, 21] } }, offset = { translation = [309.0, 24.0, 149.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [345.0, 8, 12] } }, offset = { translation = [125.0, 10, 149.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 2.4, height = 0.6 } }, offset = { translation = [-13.0, 14.2, 149.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.4, height = 0.6 } }, offset = { translation = [56.0, 14.2, 149.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.4, height = 0.6 } }, offset = { translation = [125.0, 14.2, 149.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.4, height = 0.6 } }, offset = { translation = [194.0, 14.2, 149.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.4, height = 0.6 } }, offset = { translation = [263.0, 14.2, 149.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [27, 34, 12] } }, offset = { translation = [-63.0, 18, 138.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [27, 4, 13] } }, offset = { translation = [-63.0, 0.0, 138.0] }, color = [0.55, 0.02, 0.02, 1.0] },
+  { shape = { box = { size = [27, 4, 13] } }, offset = { translation = [-63.0, 36.0, 138.0] }, color = [0.55, 0.02, 0.02, 1.0] },
+  { shape = { box = { size = [40, 52, 14] } }, offset = { translation = [-63.0, 18, 152.0] }, color = [0.95, 0.3, 0.02, 1.0] },
+  { shape = { cylinder = { radius = 5.6, height = 9 } }, offset = { translation = [-63.0, 6, 169.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 8, height = 1.2 } }, offset = { translation = [-63.0, 6.0, 164.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 8, height = 1.2 } }, offset = { translation = [-63.0, 6.0, 173.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 2.5, height = 17 } }, offset = { translation = [-63.0, 6, 169.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 5.6, height = 9 } }, offset = { translation = [-63.0, 30, 169.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 8, height = 1.2 } }, offset = { translation = [-63.0, 30.0, 164.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 8, height = 1.2 } }, offset = { translation = [-63.0, 30.0, 173.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 2.5, height = 17 } }, offset = { translation = [-63.0, 30, 169.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [27, 34, 12] } }, offset = { translation = [313.0, 18, 138.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [27, 4, 13] } }, offset = { translation = [313.0, 0.0, 138.0] }, color = [0.55, 0.02, 0.02, 1.0] },
+  { shape = { box = { size = [27, 4, 13] } }, offset = { translation = [313.0, 36.0, 138.0] }, color = [0.55, 0.02, 0.02, 1.0] },
+  { shape = { box = { size = [40, 52, 14] } }, offset = { translation = [313.0, 18, 152.0] }, color = [0.95, 0.3, 0.02, 1.0] },
+  { shape = { cylinder = { radius = 5.6, height = 9 } }, offset = { translation = [313.0, 6, 169.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 8, height = 1.2 } }, offset = { translation = [313.0, 6.0, 164.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 8, height = 1.2 } }, offset = { translation = [313.0, 6.0, 173.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 2.5, height = 17 } }, offset = { translation = [313.0, 6, 169.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 5.6, height = 9 } }, offset = { translation = [313.0, 30, 169.0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 8, height = 1.2 } }, offset = { translation = [313.0, 30.0, 164.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 8, height = 1.2 } }, offset = { translation = [313.0, 30.0, 173.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 2.5, height = 17 } }, offset = { translation = [313.0, 30, 169.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [11.617, 18, 10] } }, offset = { translation = [-37.917, 40.0, 165.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [11.617, 18, 10] } }, offset = { translation = [-23.75, 40.0, 165.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [11.617, 18, 10] } }, offset = { translation = [-9.583, 40.0, 165.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [11.617, 18, 10] } }, offset = { translation = [4.583, 40.0, 165.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [11.617, 18, 10] } }, offset = { translation = [18.75, 40.0, 165.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [11.617, 18, 10] } }, offset = { translation = [32.917, 40.0, 165.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [11.617, 18, 10] } }, offset = { translation = [47.083, 40.0, 165.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [11.617, 18, 10] } }, offset = { translation = [61.25, 40.0, 165.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [11.617, 18, 10] } }, offset = { translation = [75.417, 40.0, 165.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [11.617, 18, 10] } }, offset = { translation = [89.583, 40.0, 165.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [11.617, 18, 10] } }, offset = { translation = [103.75, 40.0, 165.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [11.617, 18, 10] } }, offset = { translation = [117.917, 40.0, 165.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+]
+
+[[tree.links]]
+link_id = "printhead"
+parent_joint = "joint_x"
+visual = [
+  { shape = { box = { size = [46, 12, 115.0] } }, offset = { translation = [0, 2, 85.5] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { box = { size = [50, 22, 40] } }, offset = { translation = [0, 4, 147.0] }, color = [0.95, 0.3, 0.02, 1.0] },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [-16, -6, 125.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [-16.0, -4.9, 125.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [-16, -6, 60], rotation_euler_deg = [-90, 0, 0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [-16.0, -4.9, 60.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [16, -6, 125.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [16.0, -4.9, 125.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 2.6, height = 2 } }, offset = { translation = [16, -6, 60], rotation_euler_deg = [-90, 0, 0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 1.17, height = 0.4 } }, offset = { translation = [16.0, -4.9, 60.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 0.5, height = 1.2 } }, offset = { translation = [0, -14, 0.6] }, color = [0.62, 0.42, 0.1, 1.0] },
+  { shape = { cylinder = { radius = 1.6, height = 1.2 } }, offset = { translation = [0, -14, 1.8] }, color = [0.62, 0.42, 0.1, 1.0] },
+  { shape = { cylinder = { radius = 3.5, height = 3 } }, offset = { translation = [0, -14, 4] }, color = [0.62, 0.42, 0.1, 1.0] },
+  { shape = { box = { size = [16, 20, 11] } }, offset = { translation = [0, -11, 11] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [17, 21, 5] } }, offset = { translation = [0, -11, 11] }, color = [0.45, 0.05, 0.03, 1.0], material_name = "glow:hotend" },
+  { shape = { cylinder = { radius = 3, height = 16 } }, offset = { translation = [0, -4, 11], rotation_euler_deg = [-90, 0, 0] }, color = [0.7, 0.28, 0.12, 1.0] },
+  { shape = { cylinder = { radius = 2, height = 8 } }, offset = { translation = [0, -14, 20] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 1.4 } }, offset = { translation = [0, -14, 24.0] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 1.4 } }, offset = { translation = [0, -14, 26.6] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 1.4 } }, offset = { translation = [0, -14, 29.2] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 1.4 } }, offset = { translation = [0, -14, 31.8] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 1.4 } }, offset = { translation = [0, -14, 34.4] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 1.4 } }, offset = { translation = [0, -14, 37.0] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 1.4 } }, offset = { translation = [0, -14, 39.6] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 1.4 } }, offset = { translation = [0, -14, 42.2] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 1.4 } }, offset = { translation = [0, -14, 44.8] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 11, height = 1.4 } }, offset = { translation = [0, -14, 47.4] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 5, height = 28 } }, offset = { translation = [0, -14, 36] }, color = [0.3, 0.31, 0.34, 1.0] },
+  { shape = { cylinder = { radius = 4, height = 8 } }, offset = { translation = [0, -14, 52] }, color = [0.62, 0.42, 0.1, 1.0] },
+  { shape = { cylinder = { radius = 2, height = 20 } }, offset = { translation = [0, -14, 62] }, color = [0.8, 0.8, 0.78, 1.0] },
+  { shape = { box = { size = [10, 26, 26] } }, offset = { translation = [-17, -14, 36] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 11.18, height = 0.4 } }, offset = { translation = [-22.3, -14.0, 36.0], rotation_euler_deg = [0, 90, 0] }, color = [0.05, 0.055, 0.065, 1.0] },
+  { shape = { cylinder = { radius = 3.38, height = 1.6 } }, offset = { translation = [-22.3, -14.0, 36.0], rotation_euler_deg = [0, 90, 0] }, color = [0.3, 0.31, 0.34, 1.0], material_name = "spin:hotend_fan" },
+  { shape = { box = { size = [0.5, 6.76, 2.86] } }, offset = { translation = [-22.9, -7.5, 36.0] }, color = [0.55, 0.57, 0.6, 1.0], material_name = "spin:hotend_fan" },
+  { shape = { box = { size = [0.5, 6.76, 2.86] } }, offset = { translation = [-22.9, -11.991, 42.182], rotation_euler_deg = [72, 0, 0] }, color = [0.55, 0.57, 0.6, 1.0], material_name = "spin:hotend_fan" },
+  { shape = { box = { size = [0.5, 6.76, 2.86] } }, offset = { translation = [-22.9, -19.259, 39.821], rotation_euler_deg = [144, 0, 0] }, color = [0.55, 0.57, 0.6, 1.0], material_name = "spin:hotend_fan" },
+  { shape = { box = { size = [0.5, 6.76, 2.86] } }, offset = { translation = [-22.9, -19.259, 32.179], rotation_euler_deg = [216, 0, 0] }, color = [0.55, 0.57, 0.6, 1.0], material_name = "spin:hotend_fan" },
+  { shape = { box = { size = [0.5, 6.76, 2.86] } }, offset = { translation = [-22.9, -11.991, 29.818], rotation_euler_deg = [288, 0, 0] }, color = [0.55, 0.57, 0.6, 1.0], material_name = "spin:hotend_fan" },
+  { shape = { box = { size = [22, 10, 16] } }, offset = { translation = [0, -30, 14], rotation_euler_deg = [-18, 0, 0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [30, 10, 30] } }, offset = { translation = [0, -37, 30] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { cylinder = { radius = 12.9, height = 0.4 } }, offset = { translation = [0.0, -42.3, 30.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.05, 0.055, 0.065, 1.0] },
+  { shape = { cylinder = { radius = 3.9, height = 1.6 } }, offset = { translation = [0.0, -42.3, 30.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.3, 0.31, 0.34, 1.0], material_name = "spin:part_fan" },
+  { shape = { box = { size = [7.8, 0.5, 3.3] } }, offset = { translation = [7.5, -42.9, 30.0] }, color = [0.55, 0.57, 0.6, 1.0], material_name = "spin:part_fan" },
+  { shape = { box = { size = [7.8, 0.5, 3.3] } }, offset = { translation = [2.318, -42.9, 37.133], rotation_euler_deg = [0, -72, 0] }, color = [0.55, 0.57, 0.6, 1.0], material_name = "spin:part_fan" },
+  { shape = { box = { size = [7.8, 0.5, 3.3] } }, offset = { translation = [-6.068, -42.9, 34.408], rotation_euler_deg = [0, -144, 0] }, color = [0.55, 0.57, 0.6, 1.0], material_name = "spin:part_fan" },
+  { shape = { box = { size = [7.8, 0.5, 3.3] } }, offset = { translation = [-6.068, -42.9, 25.592], rotation_euler_deg = [0, -216, 0] }, color = [0.55, 0.57, 0.6, 1.0], material_name = "spin:part_fan" },
+  { shape = { box = { size = [7.8, 0.5, 3.3] } }, offset = { translation = [2.318, -42.9, 22.867], rotation_euler_deg = [0, -288, 0] }, color = [0.55, 0.57, 0.6, 1.0], material_name = "spin:part_fan" },
+  { shape = { box = { size = [50, 28, 66] } }, offset = { translation = [0, -4, 72] }, color = [0.95, 0.3, 0.02, 1.0] },
+  { shape = { box = { size = [38, 6, 48] } }, offset = { translation = [0, -17, 74] }, color = [0.05, 0.055, 0.065, 1.0] },
+  { shape = { box = { size = [36, 20, 36] } }, offset = { translation = [0.0, 4.0, 76.0] }, color = [0.015, 0.015, 0.018, 1.0] },
+  { shape = { box = { size = [36.6, 9.0, 36.6] } }, offset = { translation = [0.0, 4.0, 76.0] }, color = [0.05, 0.055, 0.065, 1.0] },
+  { shape = { box = { size = [36.4, 5, 36.4] } }, offset = { translation = [0.0, 11.5, 76.0] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 9.72, height = 2.5 } }, offset = { translation = [0.0, 15.2, 76.0], rotation_euler_deg = [-90, 0, 0] }, color = [0.55, 0.57, 0.6, 1.0] },
+  { shape = { cylinder = { radius = 2.5, height = 24 } }, offset = { translation = [0, 26, 76], rotation_euler_deg = [-90, 0, 0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { box = { size = [16, 8, 10] } }, offset = { translation = [0.0, -9.0, 68.8] }, color = [0.8, 0.8, 0.78, 1.0] },
+  { shape = { cylinder = { radius = 4, height = 18 } }, offset = { translation = [0, -2, 112], rotation_euler_deg = [-90, 0, 0] }, color = [0.68, 0.7, 0.73, 1.0] },
+  { shape = { cylinder = { radius = 2, height = 60 } }, offset = { translation = [0, -2, 142] }, color = [0.8, 0.8, 0.78, 1.0] },
+  { shape = { box = { size = [14, 36, 22] } }, offset = { translation = [28, -20, 22] }, color = [0.95, 0.3, 0.02, 1.0], material_name = "spin:part_fan" },
+]
+attachments = [
+  { tool_mount = { mount_id = "hotend", offset = { translation = [0.0, 0.0, 0.0] }, tool_axis = [0.0, 0.0, -1.0] } },
+]
+
+[[tree.joints]]
+joint_id = "joint_z"
+parent_link = "frame"
+kind = "prismatic"
+axis_in_parent = [0.0, 0.0, -1.0]
+value_source = { solver_output = { joint = "z" } }
+limits = [0.0, 250.0]
+
+[[tree.joints]]
+joint_id = "joint_y"
+parent_link = "frame"
+kind = "prismatic"
+axis_in_parent = [0.0, 1.0, 0.0]
+value_source = { solver_output = { joint = "y" } }
+limits = [0.0, 250.0]
+
+[[tree.joints]]
+joint_id = "joint_x"
+parent_link = "y_carriage"
+kind = "prismatic"
+axis_in_parent = [1.0, 0.0, 0.0]
+value_source = { solver_output = { joint = "x" } }
+limits = [0.0, 250.0]
+
+[[tools]]
+mount_id = "hotend"
+attached_to = "printhead"
+accepts = ["extruder"]
+default_tool = "nozzle_0_4"
+tool_axis = [0.0, 0.0, -1.0]
+
+[[peripherals]]
+type = "extruder"
+peripheral_id = "extruder"
+name = "Extruder"
+attached_to = "printhead"
+actuator = 3
+filament_diameter_mm = 1.75
+nozzle_diameter_mm = 0.4
+hotend = "hotend"
+min_extrusion_temp_c = 170.0
+spool = { length_mm = 330000.0, material = "pla", density_g_cm3 = 1.24 }
+tool_mount = "hotend"
+retraction_detection_mm = 0.3
+
+[[peripherals]]
+type = "heater"
+peripheral_id = "hotend"
+name = "Hot end"
+attached_to = "printhead"
+config_name = "hotend"
+kind = "hotend"
+designator = "T"
+tool_id = 0
+heater_pin = "PE0"
+sensor_channel = "ADC1_1"
+max_temp_c = 290.0
+# Bench defaults for a hot end (ThermalModelParameters::defaults_for).
+thermal = { active_level = true, ambient_c = 25.0, time_constant_seconds = 150.0, full_power_rise_c = 500.0, initial_c = 25.0, reference_ohms = 100000.0, reference_c = 25.0, beta_kelvin = 4066.0, parallel_ohms = 0.0, pullup_ohms = 4700.0 }
+
+[[peripherals]]
+type = "heater"
+peripheral_id = "bed_heater"
+name = "Heated bed"
+attached_to = "bed"
+config_name = "bed"
+kind = "bed"
+designator = "B"
+heater_pin = "PE3"
+sensor_channel = "ADC1_3"
+max_temp_c = 120.0
+thermal = { active_level = true, ambient_c = 25.0, time_constant_seconds = 90.0, full_power_rise_c = 100.0, initial_c = 25.0, reference_ohms = 100000.0, reference_c = 25.0, beta_kelvin = 4066.0, parallel_ohms = 0.0, pullup_ohms = 4700.0 }
+
+[[peripherals]]
+type = "fan"
+peripheral_id = "part_fan"
+name = "Part fan"
+attached_to = "printhead"
+pwm_pin = "PE1"
+max_rpm = 6000.0
+
+[[inputs]]
+input_id = "x_min"
+pin = "PD0"
+active_level = true
+kind = { endstop = { endstop_id = "x_min" } }
+
+[[inputs]]
+input_id = "y_min"
+pin = "PI1"
+active_level = true
+kind = { endstop = { endstop_id = "y_min" } }
+
+[[inputs]]
+input_id = "z_min"
+pin = "PI0"
+active_level = true
+kind = { endstop = { endstop_id = "z_min" } }
+
+[[endstops]]
+endstop_id = "x_min"
+axis = "x"
+end = "min"
+input = "x_min"
+config_instance = "minx"
+trigger_position = 0.0
+
+[[endstops]]
+endstop_id = "y_min"
+axis = "y"
+end = "min"
+input = "y_min"
+config_instance = "miny"
+trigger_position = 0.0
+
+[[endstops]]
+endstop_id = "z_min"
+axis = "z"
+end = "min"
+input = "z_min"
+config_instance = "minz"
+trigger_position = 0.0
+
+[[workholding]]
+workholding_id = "build_plate"
+kind = "table"
+attached_to = "bed"
+footprint = { box = { size = [250.0, 220.0, 2.0] } }
+
+[[cameras]]
+camera_id = "overview"
+name = "Overview"
+attached_to = "frame"
+offset = { translation = [125.0, -420.0, 260.0], rotation_euler_deg = [60.0, 0.0, 0.0] }
+fov_deg = 50.0
+width = 1280
+height = 720
+
+[environment]
+floor = true
+light_direction = [0.3, -0.5, -0.8]
+
+[[processes]]
+process = "extrusion"
+tool_mount = "hotend"

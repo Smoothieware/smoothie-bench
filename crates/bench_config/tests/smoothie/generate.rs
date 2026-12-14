@@ -24,6 +24,26 @@ fn generate_and_check(definition: &MachineDefinition, label: &str) -> (String, O
     (config, simulation)
 }
 
+/// Prints what the generator makes of every template as JSON Lines (`type`, `template`, `config_ini`,
+/// `simulation_ini`), for `tools/machine_models/copy_generated_pairs.py` to store next to each `machine.toml` after a
+/// definition changed (the remote build cannot write into the source tree). Run with
+/// `cargo test -p bench_config --test smoothie -- --ignored --nocapture print_generated_template_pairs`.
+#[test]
+#[ignore = "prints files for a tool; run on demand"]
+fn print_generated_template_pairs() {
+    for template in MACHINE_TEMPLATES {
+        let definition = template.definition().unwrap();
+        let (config, simulation) = generate_and_check(&definition, template.template_id);
+        let line = serde_json::json!({
+            "type": "artifact",
+            "template": template.template_id,
+            "config_ini": config,
+            "simulation_ini": simulation,
+        });
+        println!("{line}");
+    }
+}
+
 #[test]
 fn template_pairs_match_the_generator_and_check_clean() {
     for template in MACHINE_TEMPLATES {

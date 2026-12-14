@@ -101,6 +101,108 @@ pub const MACHINE_TEMPLATES: &[MachineTemplate] = &[
         config_ini: include_str!("../templates/pick_place_scara/config.ini"),
         simulation_ini: None,
     },
+    MachineTemplate {
+        template_id: "bedslinger_220",
+        machine_toml: include_str!("../templates/bedslinger_220/machine.toml"),
+        config_ini: include_str!("../templates/bedslinger_220/config.ini"),
+        simulation_ini: Some(include_str!("../templates/bedslinger_220/simulation.ini")),
+    },
+    MachineTemplate {
+        template_id: "laser_co2_600",
+        machine_toml: include_str!("../templates/laser_co2_600/machine.toml"),
+        config_ini: include_str!("../templates/laser_co2_600/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "mill_atc_300",
+        machine_toml: include_str!("../templates/mill_atc_300/machine.toml"),
+        config_ini: include_str!("../templates/mill_atc_300/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "pick_place_gantry",
+        machine_toml: include_str!("../templates/pick_place_gantry/machine.toml"),
+        config_ini: include_str!("../templates/pick_place_gantry/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "prusa_mk4s",
+        machine_toml: include_str!("../templates/prusa_mk4s/machine.toml"),
+        config_ini: include_str!("../templates/prusa_mk4s/config.ini"),
+        simulation_ini: Some(include_str!("../templates/prusa_mk4s/simulation.ini")),
+    },
+    MachineTemplate {
+        template_id: "prusa_core_one",
+        machine_toml: include_str!("../templates/prusa_core_one/machine.toml"),
+        config_ini: include_str!("../templates/prusa_core_one/config.ini"),
+        simulation_ini: Some(include_str!("../templates/prusa_core_one/simulation.ini")),
+    },
+    MachineTemplate {
+        template_id: "ultimaker_s5",
+        machine_toml: include_str!("../templates/ultimaker_s5/machine.toml"),
+        config_ini: include_str!("../templates/ultimaker_s5/config.ini"),
+        simulation_ini: Some(include_str!("../templates/ultimaker_s5/simulation.ini")),
+    },
+    MachineTemplate {
+        template_id: "glowforge_pro",
+        machine_toml: include_str!("../templates/glowforge_pro/machine.toml"),
+        config_ini: include_str!("../templates/glowforge_pro/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "epilog_zing_24",
+        machine_toml: include_str!("../templates/epilog_zing_24/machine.toml"),
+        config_ini: include_str!("../templates/epilog_zing_24/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "universal_vls660",
+        machine_toml: include_str!("../templates/universal_vls660/machine.toml"),
+        config_ini: include_str!("../templates/universal_vls660/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "trotec_speedy_400",
+        machine_toml: include_str!("../templates/trotec_speedy_400/machine.toml"),
+        config_ini: include_str!("../templates/trotec_speedy_400/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "haas_vf2",
+        machine_toml: include_str!("../templates/haas_vf2/machine.toml"),
+        config_ini: include_str!("../templates/haas_vf2/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "haas_mini_mill",
+        machine_toml: include_str!("../templates/haas_mini_mill/machine.toml"),
+        config_ini: include_str!("../templates/haas_mini_mill/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "tormach_pcnc_1100",
+        machine_toml: include_str!("../templates/tormach_pcnc_1100/machine.toml"),
+        config_ini: include_str!("../templates/tormach_pcnc_1100/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "shapeoko_5_pro",
+        machine_toml: include_str!("../templates/shapeoko_5_pro/machine.toml"),
+        config_ini: include_str!("../templates/shapeoko_5_pro/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "onefinity_journeyman",
+        machine_toml: include_str!("../templates/onefinity_journeyman/machine.toml"),
+        config_ini: include_str!("../templates/onefinity_journeyman/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "shopbot_prsalpha",
+        machine_toml: include_str!("../templates/shopbot_prsalpha/machine.toml"),
+        config_ini: include_str!("../templates/shopbot_prsalpha/config.ini"),
+        simulation_ini: None,
+    },
 ];
 
 /// Looks up a template by id.
