@@ -73,6 +73,15 @@ pub(super) fn a_laser_warns_without_extraction() {
 
 #[test]
 pub(super) fn a_pick_and_place_warns_without_a_compressor() {
+    warns_until_a_compressor_is_owned("pick_place_scara");
+}
+
+#[test]
+pub(super) fn a_tool_changer_mill_warns_without_a_compressor() {
+    warns_until_a_compressor_is_owned("mill_atc_300");
+}
+
+fn warns_until_a_compressor_is_owned(machine_id: &str) {
     let mut e = engine();
     let order = |e: &mut bench_workshop::WorkshopEngine, key: &str, catalogue_id: String| {
         let lines = vec![OrderLine { catalogue_id, quantity: 1 }];
@@ -81,7 +90,7 @@ pub(super) fn a_pick_and_place_warns_without_a_compressor() {
         let open = Command::UnpackParcel { item_id: out.changed[0].clone() };
         e.apply(&batch(&format!("{key}-open"), vec![open]), None).expect("unpack").changed[0].clone()
     };
-    let machine = order(&mut e, "pp", "pick_place_scara".into());
+    let machine = order(&mut e, "pp", machine_id.into());
     let power = |on| Command::SetPower { item_id: machine.clone(), on };
     e.apply(&batch("pp-on", vec![power(true)]), None).expect("on");
     assert!(e.workshop().items[&machine].state.warning.as_deref().is_some_and(|w| w.contains("WKS_NO_AIR")));
@@ -94,7 +103,7 @@ pub(super) fn a_pick_and_place_warns_without_a_compressor() {
         .clone();
     order(&mut e, "pc", compressor);
     e.apply(&batch("pp-on-2", vec![power(true)]), None).expect("on");
-    assert!(e.workshop().items[&machine].state.warning.is_none());
+    assert!(e.workshop().items[&machine].state.warning.as_deref().is_none_or(|w| !w.contains("WKS_NO_AIR")));
 }
 
 #[test]
@@ -239,6 +248,7 @@ pub(super) fn a_nozzle_fits_a_printer_hot_end() {
         opened.changed.iter().find(|i| e.workshop().items[*i].catalogue_id == id).cloned().expect("item")
     };
     let (printer, n) = (by("printer_corexy_250"), by(&nozzle));
+    let (printer2, n2) = (printer.clone(), n.clone());
     e.apply(
         &batch(
             "nz-on",
@@ -250,6 +260,10 @@ pub(super) fn a_nozzle_fits_a_printer_hot_end() {
         None,
     )
     .expect("nozzle on the hot end");
+    assert!(
+        matches!(&e.workshop().items[&n2].location, Location::OnMachine { machine, mount: MachineMount::ToolMount } if *machine == printer2),
+        "the nozzle stays on the printer's tool mount"
+    );
 }
 
 #[test]

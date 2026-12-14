@@ -36,6 +36,9 @@ mod part;
 
 const RELEASE_CLEARANCE_MM: f64 = 0.05;
 const LOOKAHEAD_SECONDS: f64 = 0.1;
+/// Largest grant while a probing move is armed: a grant cannot be taken back, so it must not reach
+/// further than the warning the approach distance gives before contact.
+pub(super) const ARMED_WINDOW_US: u64 = (LOOKAHEAD_SECONDS * 1_000_000.0) as u64;
 const OVERSHOOT_TOLERANCE_MM: f64 = 0.002;
 
 #[derive(Default)]

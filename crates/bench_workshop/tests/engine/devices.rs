@@ -11,9 +11,9 @@ fn stock_tools_and_holds_follow_the_work_area_rules() {
         catalogue::entries().iter().find(|x| x.for_sale && pred(x)).map(|x| x.id.clone()).expect("entry")
     };
     let alu =
-        find(&|x| x.material.as_deref().is_some_and(|m| m.starts_with("aluminum")) && x.allowed.machine);
+        find(&|x| x.material.as_deref().is_some_and(|m| m.starts_with("aluminum")) && x.allowed.machine && x.size_mm[0].min(x.size_mm[1]) <= 100.0);
     let steel = find(&|x| x.material.as_deref().is_some_and(|m| m.starts_with("steel")) && x.allowed.machine);
-    let vise = find(&|x| x.compat.iter().any(|c| c == "holding:vise") && x.allowed.machine);
+    let vise = find(&|x| x.id == "vise_machine_100_mm" && x.allowed.machine);
     let tool = find(&|x| x.kind == catalogue::EntryKind::Tool && x.compat.iter().any(|c| c == "collet:er11"));
     let mut e = engine();
     // One order for everything, so there is one parcel and one unpacking.
@@ -67,6 +67,7 @@ fn stock_tools_and_holds_follow_the_work_area_rules() {
     let placed = e.workshop().items[&a].state.table_placement.expect("remembered");
     assert_eq!((placed.shift_x_mm, placed.turn_deg), (7.5, 15.0), "steps add up and turns wrap");
     assert!(e.apply(&nudge("n3", &a, f64::NAN, 0.0), None).is_err());
+    assert!(e.apply(&nudge("n5", &a, 5_000.0, 0.0), None).is_err(), "off the machine");
     assert!(e.apply(&nudge("n4", &t, 1.0, 0.0), None).is_err(), "a fitted tool is not on the work area");
     e.apply(&batch("p6", vec![Command::TakeOff { item_id: a.clone() }]), None).expect("taken off");
     assert!(e.workshop().items[&a].state.table_placement.is_none(), "a nudge ends off the table");
@@ -145,4 +146,87 @@ fn a_wireless_battery_drains_is_replaced_and_stays_out_of_undo() {
     let mill = order(&mut e, "o2", "mill_desktop_3axis", 1)[0].clone();
     let refused = e.apply(&batch("b3", vec![Command::SetBattery { item_id: mill, level: 1.0 }]), None);
     assert!(refused.is_err(), "a mill has no battery");
+}
+
+#[test]
+pub(super) fn stock_in_a_vise_warns_until_the_vise_is_tightened() {
+    use bench_workshop::model::{Hold, MachineMount};
+    let mut e = engine();
+    let one = |e: &mut WorkshopEngine, key: &str, id: &str| order(e, key, id, 1)[0].clone();
+    let mill = one(&mut e, "m", "mill_desktop_3axis");
+    let stock = one(&mut e, "s", "stock_aluminum_6061_block_100_x_100_x_20");
+    let vise = one(&mut e, "v", "vise_machine_100_mm");
+    let work = Location::OnMachine {
+        machine: mill.clone(),
+        mount: MachineMount::WorkArea { x_mm: 100.0, y_mm: 100.0, yaw_deg: 0.0 },
+    };
+    let apply = |e: &mut WorkshopEngine, key: &str, command: Command| e.apply(&batch(key, vec![command]), None).expect(key);
+    apply(&mut e, "vise-on", Command::MoveItem { item_id: vise, to: work.clone() });
+    apply(&mut e, "stock-on", Command::MoveItem { item_id: stock.clone(), to: work });
+    apply(&mut e, "vised", Command::SetHold { item_id: stock.clone(), hold: Hold::Vised });
+    assert!(!e.workshop().items[&stock].state.tight, "a new hold starts loose");
+    apply(&mut e, "power", Command::SetPower { item_id: mill.clone(), on: true });
+    let warning = |e: &WorkshopEngine| e.workshop().items[&mill].state.warning.clone().unwrap_or_default();
+    assert!(warning(&e).contains("WKS_LOOSE_WORK"), "{}", warning(&e));
+    apply(&mut e, "tight", Command::SetTight { item_id: stock.clone(), tight: true });
+    assert!(!warning(&e).contains("WKS_LOOSE_WORK"), "{}", warning(&e));
+    apply(&mut e, "loose", Command::SetTight { item_id: stock.clone(), tight: false });
+    assert!(warning(&e).contains("WKS_LOOSE_WORK"));
+    apply(&mut e, "tight-2", Command::SetTight { item_id: stock.clone(), tight: true });
+    apply(&mut e, "reheld", Command::SetHold { item_id: stock.clone(), hold: Hold::Vised });
+    assert!(e.workshop().items[&stock].state.tight, "holding it the same way again keeps it tight");
+    apply(&mut e, "resting", Command::SetHold { item_id: stock, hold: Hold::Resting });
+    assert!(!warning(&e).contains("WKS_LOOSE_WORK"), "loose stock lying on the table needs no knob");
+}
+
+#[test]
+pub(super) fn a_vise_refuses_stock_wider_than_its_jaws() {
+    use bench_workshop::catalogue;
+    use bench_workshop::model::{Hold, MachineMount};
+    let mut e = engine();
+    let wide = catalogue::entries()
+        .iter()
+        .find(|x| x.for_sale && x.kind == catalogue::EntryKind::Stock && (101.0..=250.0).contains(&x.size_mm[0].min(x.size_mm[1])))
+        .map(|x| x.id.clone())
+        .expect("a stock entry wider than a 100 mm vise and small enough for a mill");
+    let one = |e: &mut WorkshopEngine, key: &str, id: &str| order(e, key, id, 1)[0].clone();
+    let mill = one(&mut e, "m", "mill_desktop_3axis");
+    let vise = one(&mut e, "v", "vise_machine_100_mm");
+    let slab = one(&mut e, "w", &wide);
+    let block = one(&mut e, "b", "stock_aluminum_6061_block_100_x_100_x_20");
+    let work = |x: f64| Location::OnMachine {
+        machine: mill.clone(),
+        mount: MachineMount::WorkArea { x_mm: x, y_mm: 100.0, yaw_deg: 0.0 },
+    };
+    let go = |e: &mut WorkshopEngine, key: &str, command: Command| e.apply(&batch(key, vec![command]), None);
+    go(&mut e, "vise-on", Command::MoveItem { item_id: vise, to: work(100.0) }).expect("vise on");
+    let slab_id = slab.clone();
+    go(&mut e, "slab-on", Command::MoveItem { item_id: slab.clone(), to: work(100.0) }).expect("slab on");
+    let refused = go(&mut e, "slab-vised", Command::SetHold { item_id: slab, hold: Hold::Vised }).expect_err("too wide");
+    assert!(refused.message.contains("between the jaws"), "{}", refused.message);
+    // A 100 mm block does fit: it takes the slab's place.
+    go(&mut e, "slab-off", Command::TakeOff { item_id: slab_id }).expect("slab off");
+    go(&mut e, "block-on", Command::MoveItem { item_id: block.clone(), to: work(100.0) }).expect("block on");
+    go(&mut e, "block-vised", Command::SetHold { item_id: block, hold: Hold::Vised }).expect("fits");
+}
+
+#[test]
+pub(super) fn a_spindle_refuses_a_cutter_for_another_collet_size() {
+    use bench_workshop::catalogue;
+    use bench_workshop::model::MachineMount;
+    let mut e = engine();
+    let router_bit = catalogue::entries()
+        .iter()
+        .find(|x| x.for_sale && x.compat.iter().any(|c| c == "collet:er12"))
+        .map(|x| x.id.clone())
+        .expect("a cutter for an ER12 collet");
+    let mill = order(&mut e, "m", "mill_desktop_3axis", 1)[0].clone();
+    let bit = order(&mut e, "b", &router_bit, 1)[0].clone();
+    let refused = e
+        .apply(&batch("bit-on", vec![Command::MoveItem { item_id: bit, to: Location::OnMachine { machine: mill.clone(), mount: MachineMount::ToolMount } }]), None)
+        .expect_err("wrong collet");
+    assert!(refused.to_string().contains("ER12 collet") && refused.to_string().contains("ER11"), "{refused}");
+    let good = order(&mut e, "g", "endmill_3mm", 1)[0].clone();
+    e.apply(&batch("good-on", vec![Command::MoveItem { item_id: good, to: Location::OnMachine { machine: mill, mount: MachineMount::ToolMount } }]), None)
+        .expect("an ER11 end mill fits");
 }

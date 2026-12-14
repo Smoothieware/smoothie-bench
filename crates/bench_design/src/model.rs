@@ -119,6 +119,9 @@ pub struct CatalogueParameter {
 pub struct CataloguePreset {
     pub name: String,
     pub values: BTreeMap<String, CatalogueValue>,
+    /// Reference figures that hold for this size only, such as the mass of one carriage block.
+    #[serde(default)]
+    pub properties: BTreeMap<String, CatalogueProperty>,
 }
 
 /// A constant or an affine expression of one numeric parameter. Restricted arithmetic keeps the

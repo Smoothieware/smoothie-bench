@@ -63,3 +63,25 @@ async fn no_ui_directory_means_the_api_only() {
     let fx = fixture("noui", |_| {});
     assert_eq!(get(&fx, Method::GET, "/").await.status(), StatusCode::NOT_FOUND);
 }
+
+#[tokio::test]
+async fn control_app_is_served_under_control_and_only_when_staged() {
+    let dir = std::env::temp_dir().join(format!("bench-control-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("assets")).unwrap();
+    std::fs::write(dir.join("index.html"), "<html>control</html>").unwrap();
+    std::fs::write(dir.join("assets/x.js"), "1").unwrap();
+    let staged = fixture("control-staged", |config| config.control_dir = Some(dir.clone()));
+    for uri in ["/control", "/control/", "/control/?embed=1"] {
+        let page = get(&staged, Method::GET, uri).await;
+        assert_eq!(page.status(), StatusCode::OK, "{uri}");
+        assert_eq!(page.headers()[header::X_FRAME_OPTIONS], "SAMEORIGIN");
+        assert_eq!(text(page).await, "<html>control</html>");
+    }
+    assert_eq!(get(&staged, Method::GET, "/control/assets/x.js").await.status(), StatusCode::OK);
+    assert_eq!(get(&staged, Method::GET, "/control/assets/none.js").await.status(), StatusCode::NOT_FOUND);
+    assert_eq!(get(&staged, Method::GET, "/control/..%2f..%2fetc/passwd").await.status(), StatusCode::NOT_FOUND);
+    let bare = fixture("control-unstaged", |_| {});
+    assert_eq!(get(&bare, Method::GET, "/control/").await.status(), StatusCode::NOT_FOUND);
+    let _ = std::fs::remove_dir_all(&dir);
+}

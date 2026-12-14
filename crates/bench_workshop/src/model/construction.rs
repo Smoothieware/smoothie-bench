@@ -77,18 +77,18 @@ impl Workshop {
 }
 
 impl WorkbenchSpec {
-    /// The standard 1500 mm wooden bench with three drawers.
+    /// The standard wooden bench (2250 x 1050 mm) with five full-width drawers: thin ones up high, taller ones near the bottom.
     #[must_use]
     pub fn standard() -> Self {
-        let drawer = DrawerSpec { inner_x_mm: 600, inner_y_mm: 500, inner_z_mm: 120, mass_limit_g: 15_000 };
+        let drawer = |inner_z_mm| DrawerSpec { inner_x_mm: 2200, inner_y_mm: 900, inner_z_mm, mass_limit_g: 30_000 };
         Self {
             model: "bench_wood_1500".into(),
-            width_mm: 1500,
-            depth_mm: 700,
+            width_mm: 2250,
+            depth_mm: 1050,
             height_mm: 900,
-            wall_columns: 75,
+            wall_columns: 112,
             wall_rows: 50,
-            drawers: vec![drawer.clone(), drawer.clone(), drawer],
+            drawers: vec![drawer(60), drawer(60), drawer(90), drawer(160), drawer(220)],
         }
     }
 }

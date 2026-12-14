@@ -104,12 +104,22 @@ pub(crate) fn evaluate(
                     polygons_mm,
                 });
             }
+            let trim = head.plate.auto_trim
+                && matches!(head.plate.shape, PlateShape::Rectangle { .. })
+                && !footprints.is_empty();
+            let (perimeter_mm, trimmed) = match head.plate.shape {
+                PlateShape::Rectangle { width, depth } if trim => {
+                    let supports: Vec<_> = footprints.iter().map(|row| row.polygons_mm.clone()).collect();
+                    (crate::layout_trim::rectangle(width, depth, &supports), true)
+                }
+                _ => (perimeter_mm, false),
+            };
             let outline = DesignPlateOutline {
                 head_id: head.head_id.clone(),
                 perimeter_mm,
                 hinge_window_mm: hinge_window(&head.plate.shape),
                 footprints,
-                trimmed: false,
+                trimmed,
             };
             check_outline(design, head, &outline, findings);
             outline
@@ -134,12 +144,12 @@ fn check_outline(
 ) {
     use crate::generate::warning;
     use serde_json::json;
-    if head.plate.auto_trim {
+    if head.plate.auto_trim && !outline.trimmed {
         findings.push(warning(
             design,
             ("WIZ_PLATE_TRIM_UNAVAILABLE", "layout"),
             &head.head_id,
-            "The preview uses the full plate. Trimmed outlines are unavailable in this build.".into(),
+            "The preview uses the full plate. Trimmed outlines are only computed for rectangular plates that carry at least one tool.".into(),
             &json!([head.plate.shape, head.plate.auto_trim]),
             vec![],
             None,
@@ -149,7 +159,7 @@ fn check_outline(
         return;
     }
     for (index, footprint) in outline.footprints.iter().enumerate() {
-        if footprint.polygons_mm.iter().flatten().any(|point| !contains(&outline.perimeter_mm, *point)) {
+        if footprint.polygons_mm.iter().flatten().any(|point| !inside(&outline.perimeter_mm, *point)) {
             findings.push(warning(design, ("WIZ_PLATE_OVERHANG", "layout"), &footprint.tool_instance_id,
                 format!("The projected footprint of {} extends outside the plate.", footprint.tool_instance_id),
                 &json!([outline.perimeter_mm, footprint.polygons_mm]), vec![
@@ -239,6 +249,25 @@ fn project(visual: &VisualDefinition, mount: Transform) -> Vec<[f64; 2]> {
             [x + u, y + v]
         })
         .collect()
+}
+
+/// Whether a point lies inside a simple polygon, which may be concave (the trimmed outline), edges included.
+fn inside(polygon: &[[f64; 2]], [x, y]: [f64; 2]) -> bool {
+    if contains(polygon, [x, y]) {
+        return true;
+    }
+    let mut crossings = false;
+    for ([ax, ay], [bx, by]) in edges(polygon) {
+        let on_edge = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+        let within = x >= ax.min(bx) - 1e-8 && x <= ax.max(bx) + 1e-8 && y >= ay.min(by) - 1e-8 && y <= ay.max(by) + 1e-8;
+        if on_edge.abs() < 1e-8 && within {
+            return true;
+        }
+        if (ay > y) != (by > y) && x < ax + (y - ay) / (by - ay) * (bx - ax) {
+            crossings = !crossings;
+        }
+    }
+    crossings
 }
 
 fn contains(polygon: &[[f64; 2]], [x, y]: [f64; 2]) -> bool {

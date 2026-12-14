@@ -711,7 +711,7 @@ name = "{v}"
 category = "furniture"
 subcategory = "decoration"
 blurb = "For the look of the room only."
-tags = ["stool", "mat", "lamp", "clock", "poster", "plant", "mug", "radio", "cat"]
+tags = ["stool", "mat", "clock", "poster", "plant", "mug", "radio", "cat"]
 kind = "furniture"
 size_mm = [200, 200, 200]
 mass_g = 500
@@ -722,7 +722,6 @@ color = "#8a6f4d"
 variants = [
   "Stool",
   "Anti-fatigue mat",
-  "Task lamp",
   "Clock",
   "Whiteboard",
   "Calendar",
@@ -732,6 +731,62 @@ variants = [
   "Radio",
   "Workshop cat",
 ]
+
+[[family]]
+id = "desk_lamp"
+name = "{v}"
+category = "furniture"
+subcategory = "lighting"
+blurb = "A desk lamp that lights the bench. Drag its arms or head to aim it; the light and shadows follow."
+tags = ["lamp", "light", "desk lamp", "task lamp", "magnifier", "gooseneck", "swing arm"]
+kind = "furniture"
+size_mm = [260, 260, 40]
+mass_g = 900
+places = "s"
+support = "visual_only"
+shape = "box"
+color = "#1c1d20"
+variants = [
+  { v = "Swing-arm lamp", size_mm = [260, 260, 40], mass_g = 900 },
+  { v = "Gooseneck lamp", size_mm = [260, 260, 40], mass_g = 1100 },
+  { v = "Magnifier lamp", size_mm = [260, 260, 40], mass_g = 1500 },
+  { v = "Counterbalance lamp", size_mm = [300, 300, 40], mass_g = 1800 },
+]
+
+# The task lamp that benches used to be able to buy as a plain box: kept (not for sale) so that saved workshops
+# still know it; the room draws it as the swing-arm lamp.
+[[family]]
+id = "decoration_task_lamp"
+name = "Task lamp"
+category = "furniture"
+subcategory = "lighting"
+blurb = "The old task lamp, now drawn as the swing-arm lamp."
+tags = ["lamp"]
+kind = "furniture"
+size_mm = [260, 260, 40]
+mass_g = 900
+places = "s"
+support = "visual_only"
+shape = "box"
+color = "#1c1d20"
+sale = false
+
+# The soldering bench's magnifier lamp, also a plain box once: hidden the same way, drawn as the magnifier lamp.
+[[family]]
+id = "solder_gear_magnifier_lamp"
+name = "Magnifier lamp"
+category = "furniture"
+subcategory = "lighting"
+blurb = "The old magnifier lamp, now drawn as the desk magnifier lamp."
+tags = ["lamp"]
+kind = "furniture"
+size_mm = [260, 260, 40]
+mass_g = 1500
+places = "s"
+support = "visual_only"
+shape = "box"
+color = "#17181a"
+sale = false
 
 [[family]]
 id = "spare_hardware"

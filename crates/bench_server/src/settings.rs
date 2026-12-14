@@ -2,7 +2,7 @@
 //! file, then `SMOOTHIE_BENCH__SECTION__KEY` variables. A key is listed here once something reads it; any other
 //! key is refused, so that no setting is ever accepted without taking effect.
 use bench_types::system::{
-    ApiDefaults, PaceDefaults, RecorderDefaults, ResolutionDefaults, ServerSettingsView, SessionDefaults,
+    ApiDefaults, BoardsDefaults, PathsDefaults, RenderDefaults, PaceDefaults, RecorderDefaults, ResolutionDefaults, ServerSettingsView, SessionDefaults,
     ShutdownDeadlines, WorkpieceDefaults,
 };
 use serde_json::Value;
@@ -29,11 +29,22 @@ const PACE_LAG_RELEASE: &str = "pace.lag_release_us";
 /// The hold mark of the flow controller, µs (not configurable).
 const LAG_HOLD_US: u64 = 500_000;
 const ALLOW_SHUTDOWN: &str = "api.allow_shutdown_endpoint";
+const API_BIND: &str = "api.bind";
+const API_PORT: &str = "api.port";
+const SERVE_UI: &str = "api.serve_ui";
+const UI_DIR: &str = "api.ui_dir";
+const AUTOSTART: &str = "boards.autostart";
+const DATA_DIR: &str = "paths.data_dir";
+const PORT_BASE: &str = "boards.port_base";
+const FIRMWARE: &str = "boards.firmware";
+const ALLOW_UNPINNED: &str = "boards.allow_unpinned_firmware";
+const RENDER_BACKEND: &str = "render.backend";
+const RENDER_PROCESSES: &str = "render.processes";
 const BOARD_SHUTDOWN: &str = "shutdown.board_ms";
 const SIMULATOR_SHUTDOWN: &str = "shutdown.simulator_ms";
 
 /// Every key with its default and whether it may change while the server runs.
-fn defaults() -> [(&'static str, Value, bool); 16] {
+fn defaults() -> [(&'static str, Value, bool); 27] {
     [
         (AUTO_START, Value::Bool(false), true),
         (STRICT_COMPATIBILITY, Value::Bool(false), true),
@@ -49,6 +60,17 @@ fn defaults() -> [(&'static str, Value, bool); 16] {
         (PACE_LAG_ENGAGE, Value::from(250_000), true),
         (PACE_LAG_RELEASE, Value::from(100_000), true),
         (ALLOW_SHUTDOWN, Value::Bool(false), false),
+        (API_BIND, Value::from("127.0.0.1"), false),
+        (API_PORT, Value::from(9000), false),
+        (SERVE_UI, Value::Bool(true), false),
+        (UI_DIR, Value::from(""), false),
+        (AUTOSTART, Value::Bool(true), false),
+        (DATA_DIR, Value::from(""), false),
+        (PORT_BASE, Value::from(9014), false),
+        (FIRMWARE, Value::from(""), false),
+        (ALLOW_UNPINNED, Value::Bool(false), false),
+        (RENDER_BACKEND, Value::from("auto"), false),
+        (RENDER_PROCESSES, Value::from(1), false),
         (BOARD_SHUTDOWN, Value::from(3000), false),
         (SIMULATOR_SHUTDOWN, Value::from(5000), false),
     ]
@@ -71,6 +93,19 @@ fn resolution_problem(key: &str, value: &Value) -> Option<&'static str> {
         RES_PROBE_PITCH if !value.as_f64().is_some_and(|v| v > 0.0 && v <= 1.0) => {
             Some("must be above 0 and at most 1 mm")
         }
+        _ => None,
+    }
+}
+
+/// Why a value is out of range for a startup key; `None` for other keys and valid values.
+fn startup_problem(key: &str, value: &Value) -> Option<&'static str> {
+    let within = |range: std::ops::RangeInclusive<u64>| value.as_u64().is_some_and(|v| range.contains(&v));
+    match key {
+        API_PORT | PORT_BASE if !within(1..=65_535) => Some("must be between 1 and 65535"),
+        RENDER_BACKEND if !matches!(value.as_str(), Some("auto" | "gpu" | "software" | "off")) => {
+            Some("must be auto, gpu, software or off")
+        }
+        RENDER_PROCESSES if !within(1..=8) => Some("must be between 1 and 8"),
         _ => None,
     }
 }
@@ -162,7 +197,7 @@ impl Settings {
             {
                 return Err(format!("{key} must be one of {}", RESTART_POLICIES.join(", ")));
             }
-            if let Some(reason) = resolution_problem(key, &value) {
+            if let Some(reason) = resolution_problem(key, &value).or_else(|| startup_problem(key, &value)) {
                 return Err(format!("{key} {reason}"));
             }
             if key == DEFAULT_PITCH && !value.as_f64().is_some_and(|mm| (0.01..=1.0).contains(&mm)) {
@@ -199,6 +234,32 @@ impl Settings {
 
     fn entries(&self) -> MutexGuard<'_, BTreeMap<&'static str, Entry>> {
         self.entries.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Records a command-line flag, which wins over the file and the environment. Unknown keys are ignored.
+    pub fn flag(&mut self, key: &str, value: Value) {
+        let entries = self.entries.get_mut().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(entry) = entries.get_mut(key) {
+            *entry = Entry { value, source: "flag" };
+        }
+    }
+
+    /// The text of a key; empty if it is not text.
+    #[must_use]
+    pub fn text(&self, key: &str) -> String {
+        self.entries().get(key).and_then(|e| e.value.as_str().map(str::to_owned)).unwrap_or_default()
+    }
+
+    /// The number of a key; 0 if it is not a number.
+    #[must_use]
+    pub fn number(&self, key: &str) -> u16 {
+        self.entries().get(key).and_then(|e| e.value.as_u64()).and_then(|v| u16::try_from(v).ok()).unwrap_or(0)
+    }
+
+    /// Whether a switch is on.
+    #[must_use]
+    pub fn is_on(&self, key: &str) -> bool {
+        self.entries().get(key).is_some_and(|e| e.value == Value::Bool(true))
     }
 
     /// `recorder.auto_start`: record every new session.
@@ -278,8 +339,27 @@ impl Settings {
     pub fn view(&self) -> ServerSettingsView {
         let entries = self.entries();
         let enabled = |key: &str| entries.get(key).is_some_and(|entry| entry.value == Value::Bool(true));
+        let text = |key: &str| entries[key].value.as_str().unwrap_or_default().to_owned();
+        let number = |key: &str| entries[key].value.as_u64().and_then(|v| u16::try_from(v).ok()).unwrap_or(0);
         ServerSettingsView {
-            api: ApiDefaults { allow_shutdown_endpoint: enabled(ALLOW_SHUTDOWN) },
+            api: ApiDefaults {
+                bind: text(API_BIND),
+                port: number(API_PORT),
+                allow_shutdown_endpoint: enabled(ALLOW_SHUTDOWN),
+                serve_ui: enabled(SERVE_UI),
+                ui_dir: text(UI_DIR),
+            },
+            paths: PathsDefaults { data_dir: text(DATA_DIR) },
+            boards: BoardsDefaults {
+                port_base: number(PORT_BASE),
+                firmware: text(FIRMWARE),
+                allow_unpinned_firmware: enabled(ALLOW_UNPINNED),
+                autostart: enabled(AUTOSTART),
+            },
+            render: RenderDefaults {
+                backend: text(RENDER_BACKEND),
+                processes: u8::try_from(number(RENDER_PROCESSES)).unwrap_or(1),
+            },
             shutdown: deadlines(&entries),
             session: SessionDefaults {
                 strict_compatibility: enabled(STRICT_COMPATIBILITY),
@@ -411,4 +491,31 @@ impl Settings {
 fn deadlines(entries: &BTreeMap<&str, Entry>) -> ShutdownDeadlines {
     let ms = |key| entries[key].value.as_u64().and_then(|ms| u32::try_from(ms).ok()).unwrap();
     ShutdownDeadlines { board_ms: ms(BOARD_SHUTDOWN), simulator_ms: ms(SIMULATOR_SHUTDOWN) }
+}
+
+#[cfg(test)]
+mod startup_key_tests {
+    use super::*;
+
+    #[test]
+    fn startup_keys_come_from_the_file_and_a_flag_wins_over_it() {
+        let folder = std::env::temp_dir().join(format!("bench-startup-keys-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).expect("folder");
+        let path = folder.join("smoothie-bench.toml");
+        std::fs::write(&path, "[api]\nport = 9100\n[boards]\nport_base = 9200\n").expect("write");
+        let mut settings = Settings::load(&path, &[]).expect("load");
+        assert_eq!(settings.number("api.port"), 9100);
+        settings.flag("api.port", Value::from(9300));
+        let view = settings.view();
+        assert_eq!((view.api.port, view.boards.port_base), (9300, 9200));
+        assert_eq!(view.sources["api.port"], "flag");
+        assert!(settings.patch(&serde_json::json!({"api": {"port": 9400}})).is_err(), "restart only");
+        assert!(settings.is_on("api.serve_ui") && settings.is_on("boards.autostart"));
+        std::fs::write(&path, "[api]\nserve_ui = false\n[boards]\nautostart = false\n").expect("write");
+        let off = Settings::load(&path, &[]).expect("load");
+        assert!(!off.is_on("api.serve_ui") && !off.view().boards.autostart);
+        std::fs::write(&path, "[api]\nport = 70000\n").expect("write");
+        assert!(Settings::load(&path, &[]).is_err());
+        std::fs::remove_dir_all(&folder).expect("cleanup");
+    }
 }

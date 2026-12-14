@@ -42,8 +42,11 @@ fn resolve(root: &Path, request_path: &str) -> Option<PathBuf> {
 /// The router fallback: the UI when one is configured, else the usual 404.
 pub async fn serve(State(state): State<Shared>, method: Method, uri: Uri) -> Response {
     let not_found = || ApiError::not_found("not_found", "no such route").into_response();
-    let Some(root) = state.config.ui_dir.as_ref() else { return not_found() };
     let path = uri.path();
+    if path == "/control" || path.starts_with("/control/") {
+        return serve_control(&state, &method, &path["/control".len()..]).await;
+    }
+    let Some(root) = state.config.ui_dir.as_ref() else { return not_found() };
     if path == "/api" || path.starts_with("/api/") || !matches!(method, Method::GET | Method::HEAD) {
         return not_found();
     }
@@ -61,5 +64,28 @@ pub async fn serve(State(state): State<Shared>, method: Method, uri: Uri) -> Res
     let headers = response.headers_mut();
     headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type(&file)));
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    response
+}
+
+/// `/control/*`: the staged smoothie-control web app (a file by path, `index.html` for `/control/` itself).
+/// The page is embedded by the workshop, so it is served same-origin and with a strict frame policy.
+async fn serve_control(state: &Shared, method: &Method, inner: &str) -> Response {
+    let not_found = || ApiError::not_found("control_not_staged", "the smoothie-control web build is not staged (run tools/stage_control.sh)").into_response();
+    let Some(root) = state.config.control_dir.as_ref() else { return not_found() };
+    if !matches!(*method, Method::GET | Method::HEAD) {
+        return not_found();
+    }
+    let Some(mut file) = resolve(root, inner) else { return not_found() };
+    if inner.is_empty() || inner.ends_with('/') || file.is_dir() {
+        file = root.join(inner.trim_start_matches('/')).join("index.html");
+    }
+    let Ok(bytes) = tokio::fs::read(&file).await else { return not_found() };
+    let cache = if inner.starts_with("/assets/") { "public, max-age=31536000, immutable" } else { "no-cache" };
+    let body = if *method == Method::HEAD { Vec::new() } else { bytes };
+    let mut response = (StatusCode::OK, body).into_response();
+    let headers = response.headers_mut();
+    headers.insert(header::CONTENT_TYPE, HeaderValue::from_static(content_type(&file)));
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static(cache));
+    headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("SAMEORIGIN"));
     response
 }

@@ -285,6 +285,8 @@ impl Geometry {
                 let z = sz * f64::from(i) / 16.0;
                 [z, radius_at(z)]
             }).collect(),
+            operating_x: None,
+            point_labels: Vec::new(),
             source: format!("{SOURCE} Samples 16 radial rings in 24 directions. Collision and physical clearance are outside the sampled envelope."),
         });
         let mut calibration = estimate(

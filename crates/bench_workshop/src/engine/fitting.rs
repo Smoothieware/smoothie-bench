@@ -18,7 +18,7 @@ pub(super) fn missing_fitting(shop: &Workshop, machine: &ItemId) -> Option<Strin
     let has_tag = |tag: &'static str| {
         move |e: &catalogue::ShopEntry, _: &crate::model::MachineMount| e.tags.iter().any(|t| t == tag)
     };
-    if is("plotter") && !fitted(&has_tag("pen")) {
+    let missing = if is("plotter") && !fitted(&has_tag("pen")) {
         Some("WKS_NO_PEN: no pen is in the holder.".into())
     } else if is("printer") && !fitted(&has_tag("spool")) {
         Some("WKS_NO_FILAMENT: no filament spool is on the printer.".into())
@@ -30,11 +30,32 @@ pub(super) fn missing_fitting(shop: &Workshop, machine: &ItemId) -> Option<Strin
         Some("WKS_NO_TOOL: no cutter is in the tool holder.".into())
     } else {
         None
+    };
+    match (missing, loose_work(shop, machine)) {
+        (Some(missing), Some(loose)) => Some(format!("{missing} {loose}")),
+        (one, other) => one.or(other),
     }
 }
 
+/// Stock that clamps or a vise are meant to hold but whose knob or screw was never tightened.
+fn loose_work(shop: &Workshop, machine: &ItemId) -> Option<String> {
+    let mut loose: Vec<&str> = shop
+        .items
+        .values()
+        .filter(|i| {
+            i.kind == crate::model::ItemKind::Stock
+                && matches!(&i.location, Location::OnMachine { machine: m, .. } if m == machine)
+                && matches!(i.state.hold, crate::model::Hold::Clamped | crate::model::Hold::Vised)
+                && !i.state.tight
+        })
+        .map(|i| i.name.as_str())
+        .collect();
+    loose.sort_unstable();
+    (!loose.is_empty()).then(|| format!("WKS_LOOSE_WORK: {} is in a clamp or vise that is not tightened.", loose.join(", ")))
+}
+
 /// Codes of the fitting warnings; they come and go as items are fitted or taken off a switched-on machine.
-const FITTING_CODES: [&str; 3] = ["WKS_NO_PEN", "WKS_NO_FILAMENT", "WKS_NO_TOOL"];
+const FITTING_CODES: [&str; 4] = ["WKS_NO_PEN", "WKS_NO_FILAMENT", "WKS_NO_TOOL", "WKS_LOOSE_WORK"];
 
 /// Removes the fitting sentences from a warning text.
 fn without_fitting_warnings(warning: &str) -> Option<String> {
@@ -63,6 +84,15 @@ pub(super) fn refresh_fitting_warning(shop: &mut Workshop, machine: &ItemId, cha
         item.state.warning = now;
         changed.push(machine.clone());
     }
+}
+
+/// [`refresh_fitting_warning`] for the machine an item sits on, when it sits on one.
+pub(super) fn refresh_for_item(shop: &mut Workshop, item_id: &ItemId, changed: &mut Vec<ItemId>) {
+    let machine = match shop.items.get(item_id).map(|i| &i.location) {
+        Some(Location::OnMachine { machine, .. }) => machine.clone(),
+        _ => return,
+    };
+    refresh_fitting_warning(shop, &machine, changed);
 }
 
 /// Whether an item blows air: an air-assist pump or any compressor.

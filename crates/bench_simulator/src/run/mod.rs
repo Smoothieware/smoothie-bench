@@ -44,6 +44,9 @@ pub(crate) use part::pump_items;
 use part::{dispatch, no_definition};
 
 const ITEMS_PER_PUMP: usize = 64;
+/// A turn also ends once its items took this long, so control requests are answered between them even when
+/// each item is heavy (full-resolution replay); item order, and so the result, does not change.
+const PUMP_TIME_BUDGET: std::time::Duration = std::time::Duration::from_millis(50);
 
 /// Longest spool a replacement accepts (10 km), mm.
 const MAX_SPOOL_MM: f64 = 1.0e7;

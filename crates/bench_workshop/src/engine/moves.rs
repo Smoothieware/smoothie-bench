@@ -21,6 +21,7 @@ pub(super) fn move_item(
     }
     let target = snap_drawer(to.clone());
     check_placement(shop, item, &target)?;
+    let from = item.location.clone();
     let autoglue = shop.settings.autoglue;
     let is_stock = catalogue::entry(&item_mut(shop, item_id)?.catalogue_id)
         .is_some_and(|e| e.kind == catalogue::EntryKind::Stock);
@@ -53,6 +54,7 @@ pub(super) fn move_item(
         _ => None,
     };
     changed.push(item_id.clone());
+    crate::gravity::carry(shop, item_id, &from, changed)?;
     for machine in came_from.iter().chain(goes_to.iter()) {
         super::fitting::refresh_fitting_warning(shop, machine, changed);
     }

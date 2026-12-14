@@ -282,10 +282,26 @@
 "properties": {
 "allow_shutdown_endpoint": {
 "type": "boolean"
+},
+"bind": {
+"type": "string"
+},
+"port": {
+"type": "number"
+},
+"serve_ui": {
+"type": "boolean"
+},
+"ui_dir": {
+"type": "string"
 }
 },
 "required": [
-"allow_shutdown_endpoint"
+"bind",
+"port",
+"allow_shutdown_endpoint",
+"serve_ui",
+"ui_dir"
 ],
 "type": "object"
 },
@@ -1161,6 +1177,29 @@
 "urls",
 "is_lan_exposed",
 "session_id"
+],
+"type": "object"
+},
+"BoardsDefaults": {
+"properties": {
+"allow_unpinned_firmware": {
+"type": "boolean"
+},
+"autostart": {
+"type": "boolean"
+},
+"firmware": {
+"type": "string"
+},
+"port_base": {
+"type": "number"
+}
+},
+"required": [
+"port_base",
+"firmware",
+"allow_unpinned_firmware",
+"autostart"
 ],
 "type": "object"
 },
@@ -4545,6 +4584,22 @@
 "label": {
 "type": "string"
 },
+"operating_x": {
+"oneOf": [
+{
+"type": "number"
+},
+{
+"type": "null"
+}
+]
+},
+"point_labels": {
+"items": {
+"type": "string"
+},
+"type": "array"
+},
 "series": {
 "items": {
 "maxItems": 2,
@@ -4577,7 +4632,9 @@
 "x_unit",
 "y_unit",
 "series",
-"source"
+"source",
+"operating_x",
+"point_labels"
 ],
 "type": "object"
 },
@@ -4675,6 +4732,12 @@
 },
 "DesignEvaluation": {
 "properties": {
+"axis_choices": {
+"items": {
+"$ref": "#/components/schemas/AxisDesign"
+},
+"type": "array"
+},
 "capability": {
 "oneOf": [
 {
@@ -4758,6 +4821,7 @@
 "plate_outlines",
 "charts",
 "estimates",
+"axis_choices",
 "wiring",
 "ready"
 ],
@@ -11140,6 +11204,17 @@
 ],
 "type": "object"
 },
+"PathsDefaults": {
+"properties": {
+"data_dir": {
+"type": "string"
+}
+},
+"required": [
+"data_dir"
+],
+"type": "object"
+},
 "PeripheralDefinition": {
 "oneOf": [
 {
@@ -13285,6 +13360,21 @@
 ],
 "type": "string"
 },
+"RenderDefaults": {
+"properties": {
+"backend": {
+"type": "string"
+},
+"processes": {
+"type": "number"
+}
+},
+"required": [
+"backend",
+"processes"
+],
+"type": "object"
+},
 "ResampleRequest": {
 "properties": {
 "pitch_mm": {
@@ -15004,11 +15094,20 @@
 "api": {
 "$ref": "#/components/schemas/ApiDefaults"
 },
+"boards": {
+"$ref": "#/components/schemas/BoardsDefaults"
+},
 "pace": {
 "$ref": "#/components/schemas/PaceDefaults"
 },
+"paths": {
+"$ref": "#/components/schemas/PathsDefaults"
+},
 "recorder": {
 "$ref": "#/components/schemas/RecorderDefaults"
+},
+"render": {
+"$ref": "#/components/schemas/RenderDefaults"
 },
 "resolution": {
 "$ref": "#/components/schemas/ResolutionDefaults"
@@ -15031,6 +15130,9 @@
 },
 "required": [
 "api",
+"paths",
+"boards",
+"render",
 "shutdown",
 "session",
 "recorder",

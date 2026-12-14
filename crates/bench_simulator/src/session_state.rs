@@ -24,13 +24,19 @@ pub fn state_path(journal: &Path) -> PathBuf {
     journal.with_file_name("checkpoint-state.sbpk")
 }
 
+/// The state file written before the current one, used when the current one cannot be.
+#[must_use]
+pub fn previous_path(journal: &Path) -> PathBuf {
+    journal.with_file_name("checkpoint-state.prev.sbpk")
+}
+
 /// The hash that ties a state to the setup in force when it was taken.
 #[must_use]
 pub fn definition_hash(setup_json: &str) -> u64 {
     crc64(setup_json.as_bytes())
 }
 
-/// Replaces the state file atomically.
+/// Replaces the state file atomically, keeping the one it replaces as [`previous_path`].
 ///
 /// # Errors
 /// The file could not be encoded or written.
@@ -46,6 +52,10 @@ pub fn write(journal: &Path, definition_hash: u64, offset: u64, state: Vec<u8>) 
     bytes.extend(postcard::to_stdvec(&body).map_err(std::io::Error::other)?);
     let crc = crc64(&bytes);
     bytes.extend_from_slice(&crc.to_le_bytes());
+    match std::fs::rename(state_path(journal), previous_path(journal)) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
     write_atomic(&state_path(journal), &bytes).map_err(std::io::Error::other)?;
     Ok(bytes.len() as u64)
 }
@@ -59,12 +69,12 @@ pub struct Saved {
     pub state: Vec<u8>,
 }
 
-/// Reads the state file; `Ok(None)` when there is none.
+/// Reads the state file at `path`; `Ok(None)` when there is none.
 ///
 /// # Errors
 /// Why the file cannot be used.
-pub fn read(journal: &Path, definition_hash: u64) -> Result<Option<Saved>, &'static str> {
-    let bytes = match std::fs::read(state_path(journal)) {
+pub fn read(path: &Path, definition_hash: u64) -> Result<Option<Saved>, &'static str> {
+    let bytes = match std::fs::read(path) {
         Ok(bytes) => bytes,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(_) => return Err("it could not be read"),

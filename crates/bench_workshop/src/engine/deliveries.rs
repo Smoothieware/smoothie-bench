@@ -353,6 +353,8 @@ impl WorkshopEngine {
         let mut working = self.shop.clone();
         let mut changed = Vec::new();
         let result = batch.commands.iter().try_for_each(|c| apply_one(&mut working, c, &mut changed));
+        // Whatever lost its support in this batch falls.
+        crate::gravity::settle(&mut working, &mut changed);
         let reply = result.map(|()| {
             working.revision = self.shop.revision + 1;
             let before = std::mem::replace(&mut self.shop, working);

@@ -123,8 +123,48 @@ pub struct RecorderDefaults {
 #[derive(Debug, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../../../shared-types/generated/")]
 pub struct ApiDefaults {
+    /// Listen address of the API and UI.
+    pub bind: String,
+    /// Listen port of the API and UI.
+    pub port: u16,
     /// Enables the HTTP shutdown endpoint.
     pub allow_shutdown_endpoint: bool,
+    /// Serves the built UI at `/`.
+    pub serve_ui: bool,
+    /// Folder of the built UI; empty means the one next to the server.
+    pub ui_dir: String,
+}
+
+/// Folder settings, read at startup.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../shared-types/generated/")]
+pub struct PathsDefaults {
+    /// Data directory; empty means the default folder.
+    pub data_dir: String,
+}
+
+/// Board settings, read at startup.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../shared-types/generated/")]
+pub struct BoardsDefaults {
+    /// Host HTTP port of the first board; its WebSocket port is the next one.
+    pub port_base: u16,
+    /// Firmware executable; empty means the one next to the server.
+    pub firmware: String,
+    /// Accept a firmware that does not match the pinned build record.
+    pub allow_unpinned_firmware: bool,
+    /// Starts the boards marked to start with the server.
+    pub autostart: bool,
+}
+
+/// Renderer settings, read at startup.
+#[derive(Debug, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../shared-types/generated/")]
+pub struct RenderDefaults {
+    /// `auto`, `gpu`, `software` or `off`.
+    pub backend: String,
+    /// Number of renderer processes, 1 to 8.
+    pub processes: u8,
 }
 
 /// Time allowed for each child to exit before being killed.
@@ -143,6 +183,12 @@ pub struct ShutdownDeadlines {
 pub struct ServerSettingsView {
     /// Server API settings.
     pub api: ApiDefaults,
+    /// Folders.
+    pub paths: PathsDefaults,
+    /// Board startup settings.
+    pub boards: BoardsDefaults,
+    /// Renderer startup settings.
+    pub render: RenderDefaults,
     /// Child shutdown deadlines.
     pub shutdown: ShutdownDeadlines,
     /// Session defaults.

@@ -14,7 +14,7 @@ places = "sd"
 support = "rule"
 shape = "parcel"
 color = "#c79a5b"
-bundle = [{ id = "mill_desktop_3axis", quantity = 1 }, { id = "vise_machine_75_mm", quantity = 1 }, { id = "endmill_3mm", quantity = 1 }, { id = "stock_aluminum_6061_block_100_x_100_x_20", quantity = 1 }, { id = "caliper_150", quantity = 1 }]
+bundle = [{ id = "mill_desktop_3axis", quantity = 1 }, { id = "vise_machine_100_mm", quantity = 1 }, { id = "endmill_3mm", quantity = 1 }, { id = "stock_aluminum_6061_block_100_x_100_x_20", quantity = 1 }, { id = "caliper_150", quantity = 1 }]
 
 [[family]]
 id = "kit_first_printer"

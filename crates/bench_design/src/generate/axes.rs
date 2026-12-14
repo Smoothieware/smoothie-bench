@@ -102,6 +102,31 @@ pub(super) fn resolve(
     resolved.try_into().ok()
 }
 
+/// The saved axis row of each of X, Y and Z, or the default the generator uses in its place.
+pub(super) fn choices(
+    design: &MachineDesign,
+    frame: &CatalogueFrameClass,
+    settings: &BTreeMap<String, CatalogueValue>,
+) -> Vec<AxisDesign> {
+    ["x", "y", "z"]
+        .into_iter()
+        .enumerate()
+        .filter_map(|(index, name)| {
+            let saved = design.axes.iter().find(|row| row.axis_group == name).cloned();
+            saved.or_else(|| default_choice(design, frame, settings, name, index as u8).ok())
+        })
+        .collect()
+}
+
+/// The saved tower row, or the shared default of the three linear delta towers.
+pub(super) fn tower_choices(
+    design: &MachineDesign,
+    frame: &CatalogueFrameClass,
+    travel_mm: f64,
+) -> Vec<AxisDesign> {
+    vec![design.axes.first().cloned().unwrap_or_else(|| tower_choice(frame, travel_mm))]
+}
+
 pub(super) fn resolve_towers(
     design: &MachineDesign,
     frame: &CatalogueFrameClass,

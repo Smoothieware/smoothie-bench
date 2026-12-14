@@ -144,6 +144,12 @@ pub(super) fn generate(
     let Some(mut axes) = resolved else {
         return;
     };
+    if rotary.is_none() {
+        result.axis_choices = match &delta {
+            Some(geometry) => axes::tower_choices(&request.design, frame, geometry.required_stroke()),
+            None => axes::choices(&request.design, frame, settings),
+        };
+    }
     if let Some(geometry) = &rotary {
         geometry.prepare_axes(&mut axes);
     }
@@ -184,7 +190,7 @@ pub(super) fn generate(
     let wiring_needs: Vec<_> =
         devices.iter().map(|device| (device.tool.choice, device.role.wiring())).collect();
     let wiring =
-        electronics::solve(&request.design.electronics, &spindle_pins, (&wiring_needs, probe.map(|row| row.choice)), if trunnion { 6 } else { 3 }, &mut result.findings);
+        electronics::solve(&request.design.electronics, &spindle_pins, (&wiring_needs, probe.map(|row| row.choice)), if trunnion { 6 } else { 3 }, &set.outputs, &mut result.findings);
     let library = ToolLibrary::builtin();
     let chosen = request.design.starting_tool.as_deref();
     let cutter_for = |device: &Device<'_, '_>| {
@@ -216,8 +222,10 @@ pub(super) fn generate(
     if trunnion {
         super::trunnion::install(&mut definition);
     }
+    // The point the side camera looks at: the tip of the starting tool.
+    let aim = [mounting.translation[0], mounting.translation[1], mounting.translation[2] + crate::layout::contact_offset(tool)];
     for device in &devices {
-        tools::attach(&mut definition, head, device, cutter_for(device));
+        tools::attach(&mut definition, head, device, cutter_for(device), aim);
     }
     if let Some(geometry) = &delta {
         geometry.install(request, &mut definition, &axes, frame, result);
@@ -226,7 +234,11 @@ pub(super) fn generate(
     if let Some(geometry) = &rotary {
         geometry.install(request, &mut definition, frame, result);
     }
+    if delta.is_none() && rotary.is_none() {
+        super::screw_chart::evaluate(&request.design, &axes, &result.axis_choices, catalogue, &mut result.charts, &mut result.findings);
+    }
     super::changer::install(&mut definition, &set.changers, &devices, &mut result.findings);
+    super::accessories::install(&mut definition, &set.outputs, &wiring, &mut result.findings);
     if let Some(probe) = probe {
         touch_probe::add(head, probe, &wiring, &mut definition, &mut result.findings);
     }
@@ -280,18 +292,39 @@ pub(super) fn generate(
         });
     } else if rotary.is_none() {
         if !is_column_mill(&request.design) {
-            result.charts = beam_charts(frame, axes[0].rail_mm, request.design.purpose.tolerance_mm);
+            result.charts.extend(beam_charts(frame, axes[0].rail_mm, request.design.purpose.tolerance_mm));
         }
         result.capability = Some(capability(frame, &axes, tool, !is_column_mill(&request.design)));
-        result.estimates.extend(super::physics::evaluate(
+        let (estimates, mass_charts) = super::physics::evaluate(
             request,
             &definition,
             catalogue,
             frame,
-            &axes,
+            (&axes, &result.axis_choices),
             tools,
             cutter,
-        ));
+        );
+        for row in &estimates {
+            let (Some(axis_name), Some(margin), Some(torque)) = (row.axis.as_deref(), row.margin, row.value) else { continue };
+            if row.id != "ideal_motor_torque_known" || margin >= 0.0 {
+                continue;
+            }
+            result.findings.push(super::advice::warning(
+                &request.design,
+                ("WIZ_MOTOR_TORQUE_LOW", "axes"),
+                axis_name,
+                format!(
+                    "The {} motor's holding torque is {:.2} N·m below the {torque:.2} N·m the known moving mass needs, so it could not hold it still; choose a larger motor or a drive with more reduction.",
+                    axis_name.to_uppercase(),
+                    -margin
+                ),
+                &serde_json::json!([axis_name, (torque * 1000.0).round(), (margin * 1000.0).round()]),
+                row.sources.clone(),
+                None,
+            ));
+        }
+        result.estimates.extend(estimates);
+        result.charts.extend(mass_charts);
         result.reach_areas.push(DesignReachArea {
             tool_instance_id: spindle.clone(),
             min_mm: [mounting.translation[0], mounting.translation[1]],

@@ -1,6 +1,7 @@
 //! First-order design estimates from the known components of the generated Cartesian tree.
-use super::{axes::RouterAxis, DesignRequest, ResolvedTool};
-use crate::{Catalogue, CatalogueFrameClass};
+use super::{axes::RouterAxis, DesignChart, DesignRequest, ResolvedTool};
+use crate::{Catalogue, CatalogueFrameClass, CatalogueValue};
+use bench_config::definition::design::AxisDesign;
 use bench_config::definition::{JointValueSource, KinematicTreeDefinition};
 use bench_config::tool_library::ToolDefinition;
 use serde::{Deserialize, Serialize};
@@ -72,10 +73,55 @@ pub(super) fn estimate(
 }
 
 struct MemberMass {
-    link: &'static str,
+    link: String,
     name: String,
     mass: Option<f64>,
     sources: Vec<String>,
+}
+
+/// The guide carriage blocks of one axis, when the chosen guide size has a sourced block mass. They ride on
+/// the link that the axis moves.
+fn carriage_mass(
+    axis: &RouterAxis,
+    choices: &[AxisDesign],
+    catalogue: &Catalogue,
+    tree: &KinematicTreeDefinition,
+) -> Option<MemberMass> {
+    let choice = choices.iter().find(|row| row.axis_group == axis.name)?;
+    let entry = catalogue.get(&choice.guide.catalogue_id)?;
+    // The chosen value of a parameter, else the catalogue default.
+    let chosen = super::values(&choice.guide.params);
+    let param = |key: &str| {
+        super::number(&chosen, key).or_else(|| {
+            let default = entry.params.iter().find(|row| row.key == key)?.default.clone();
+            match default {
+                CatalogueValue::Number(value) => Some(value),
+                _ => None,
+            }
+        })
+    };
+    let width = param("rail_width_mm")?;
+    let preset = entry
+        .presets
+        .iter()
+        .find(|preset| super::number(&preset.values, "rail_width_mm") == Some(width))?;
+    let block = preset.properties.get("carriage_mass_kg")?.value;
+    let blocks = param("rail_count")? * param("carriage_count")?;
+    let joint = tree.joints.iter().find(
+        |joint| matches!(joint.value_source, JointValueSource::Axis { axis: id } if id == axis.axis.axis_id),
+    )?;
+    let link = tree.links.iter().find(|row| row.parent_joint.as_ref() == Some(&joint.joint_id))?;
+    Some(MemberMass {
+        link: link.link_id.as_str().to_owned(),
+        name: format!("{} guide carriage blocks ({blocks:.0} × {block:.3} kg)", axis.name.to_uppercase()),
+        mass: Some(blocks * block),
+        sources: entry
+            .sources
+            .iter()
+            .filter(|source| source.fields.iter().any(|field| field.contains("carriage_mass_kg")))
+            .map(|source| source.reference.clone())
+            .collect(),
+    })
 }
 
 fn moves_with<'a>(tree: &'a KinematicTreeDefinition, link: &'a str, axis: &RouterAxis) -> bool {
@@ -114,7 +160,7 @@ fn frame_sources(request: &DesignRequest, catalogue: &Catalogue, frame: &Catalog
 
 fn tool_mass(tool: &ResolvedTool<'_>) -> MemberMass {
     MemberMass {
-        link: "head",
+        link: "head".into(),
         name: tool.entry.name.clone(),
         mass: tool.part.mass_kg,
         sources: tool
@@ -132,40 +178,41 @@ pub(super) fn evaluate(
     definition: &bench_config::MachineDefinition,
     catalogue: &Catalogue,
     frame: &CatalogueFrameClass,
-    axes: &[RouterAxis; 3],
+    axes_and_choices: (&[RouterAxis; 3], &[AxisDesign]),
     tools: (&ResolvedTool<'_>, Option<&ResolvedTool<'_>>),
     cutter: Option<&ToolDefinition>,
-) -> Vec<DesignEstimate> {
+) -> (Vec<DesignEstimate>, Vec<DesignChart>) {
+    let (axes, choices) = axes_and_choices;
     let sources = frame_sources(request, catalogue, frame);
     let mut masses = vec![
         MemberMass {
-            link: "gantry",
+            link: "gantry".into(),
             name: "One gantry beam".into(),
             mass: frame.moving_beam_mass_kg(axes[0].rail_mm),
             sources: sources.clone(),
         },
         MemberMass {
-            link: "gantry",
+            link: "gantry".into(),
             name: "Gantry hardware and joints".into(),
             mass: None,
             sources: Vec::new(),
         },
         MemberMass {
-            link: "x_carriage",
+            link: "x_carriage".into(),
             name: "X carriage and guides".into(),
             mass: None,
             sources: Vec::new(),
         },
         MemberMass {
-            link: "head",
+            link: "head".into(),
             name: "Plate, mounts and Z carriage".into(),
             mass: None,
             sources: Vec::new(),
         },
-        MemberMass { link: "table", name: "Table and workholding".into(), mass: None, sources: Vec::new() },
-        MemberMass { link: "saddle", name: "Saddle and guides".into(), mass: None, sources: Vec::new() },
+        MemberMass { link: "table".into(), name: "Table and workholding".into(), mass: None, sources: Vec::new() },
+        MemberMass { link: "saddle".into(), name: "Saddle and guides".into(), mass: None, sources: Vec::new() },
         MemberMass {
-            link: "table",
+            link: "table".into(),
             name: "Declared part mass".into(),
             mass: Some(request.design.purpose.part_mass_kg),
             sources: vec!["Wizard Purpose answers, declared part mass.".into()],
@@ -175,9 +222,14 @@ pub(super) fn evaluate(
     if let Some(probe) = tools.1 {
         masses.push(tool_mass(probe));
     }
+    for axis in axes {
+        masses.extend(carriage_mass(axis, choices, catalogue, &definition.tree));
+    }
     let mut estimates = Vec::new();
+    let charts: Vec<DesignChart> = axes.iter().filter_map(|axis| mass_chart(axis, &definition.tree, &masses)).collect();
     for axis in axes {
         axis_estimates(axis, &definition.tree, &masses, &mut estimates);
+        motor_torque_margin(axis, catalogue, &mut estimates);
         if moves_with(&definition.tree, "table", axis) && axis.name != "z" {
             estimates.push(tipping_estimate(&request.design, axis));
         }
@@ -241,7 +293,7 @@ pub(super) fn evaluate(
         row.unavailable_reason = Some(reason);
         estimates.push(row);
     }
-    estimates
+    (estimates, charts)
 }
 
 fn tipping_estimate(
@@ -271,6 +323,67 @@ fn tipping_estimate(
     row
 }
 
+/// Compares the ideal load torque of an axis with the holding torque of its motor's reference model, when it has one.
+///
+/// Holding torque is the most a stepper gives at standstill; at speed less is available, so a positive margin is
+/// necessary but not sufficient, while a negative one means the motor cannot even hold the known load.
+fn motor_torque_margin(axis: &RouterAxis, catalogue: &Catalogue, estimates: &mut [DesignEstimate]) {
+    let Some(entry) = catalogue.get(&axis.motor_id) else { return };
+    let Some(holding) = entry.properties.get("reference_holding_torque_nm") else { return };
+    let Some(row) = estimates
+        .iter_mut()
+        .rev()
+        .find(|row| row.id == "ideal_motor_torque_known" && row.axis.as_deref() == Some(axis.name))
+    else {
+        return;
+    };
+    let Some(torque) = row.value else { return };
+    row.margin = Some(holding.value - torque);
+    row.inputs.push(format!("Holding torque of the reference {} motor {:.3} N·m", entry.name, holding.value));
+    row.sources.extend(
+        entry
+            .sources
+            .iter()
+            .filter(|source| source.fields.iter().any(|field| field.contains("reference_holding_torque_nm")))
+            .map(|source| source.reference.clone()),
+    );
+    row.assumptions.push(
+        "Margin is the reference motor's holding torque minus the ideal load torque; holding torque is the standstill maximum and falls with speed."
+            .into(),
+    );
+}
+
+/// One point per part of known mass that moves with the axis: x is the part's number, y its mass.
+fn mass_chart(axis: &RouterAxis, tree: &KinematicTreeDefinition, masses: &[MemberMass]) -> Option<DesignChart> {
+    let driven: Vec<_> = masses.iter().filter(|row| moves_with(tree, &row.link, axis)).collect();
+    let known: Vec<_> = driven.iter().filter_map(|row| row.mass.map(|mass| (row.name.as_str(), mass))).collect();
+    if known.is_empty() {
+        return None;
+    }
+    let unknown = driven.len() - known.len();
+    let mut sources: Vec<String> = Vec::new();
+    for row in &driven {
+        for source in &row.sources {
+            if !sources.contains(source) {
+                sources.push(source.clone());
+            }
+        }
+    }
+    Some(DesignChart {
+        id: format!("moving_mass_parts_{}", axis.name),
+        label: format!(
+            "{} moving mass by part; {unknown} more part(s) have no known mass",
+            axis.name.to_uppercase()
+        ),
+        x_unit: "part number".into(),
+        y_unit: "kg".into(),
+        series: known.iter().enumerate().map(|(index, (_, mass))| [(index + 1) as f64, *mass]).collect(),
+        source: sources.join(" | "),
+        operating_x: None,
+        point_labels: known.iter().map(|(name, _)| (*name).to_string()).collect(),
+    })
+}
+
 fn axis_estimates(
     axis: &RouterAxis,
     tree: &KinematicTreeDefinition,
@@ -297,7 +410,7 @@ fn axis_estimates(
     );
     result.push(pulse);
 
-    let driven: Vec<_> = masses.iter().filter(|row| moves_with(tree, row.link, axis)).collect();
+    let driven: Vec<_> = masses.iter().filter(|row| moves_with(tree, &row.link, axis)).collect();
     let known: Vec<_> = driven.iter().filter_map(|row| row.mass.map(|mass| (*row, mass))).collect();
     let partial = (!known.is_empty()).then(|| known.iter().map(|(_, mass)| *mass).sum::<f64>());
     let mut mass = estimate(

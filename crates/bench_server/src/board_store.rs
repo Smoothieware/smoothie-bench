@@ -84,7 +84,13 @@ impl BoardStore {
     pub fn list(&self) -> Result<Vec<BoardDefinition>, StoreError> {
         let mut boards = Vec::new();
         for index in 0..=u8::MAX {
-            match self.read(&BoardId::from_index(index)) {
+            let id = BoardId::from_index(index);
+            // A board being written or moved by another request can fail one read; a second read settles it.
+            let read = match self.read(&id) {
+                Err(StoreError::Io(_)) => self.read(&id),
+                other => other,
+            };
+            match read {
                 Ok(board) => boards.push(board),
                 Err(StoreError::NotFound(_)) => {}
                 Err(e) => return Err(e),

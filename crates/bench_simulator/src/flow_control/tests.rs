@@ -44,3 +44,55 @@ fn held_time_distinguishes_overlapping_wall_clock_causes() {
         BTreeMap::from([(FlowCause::UserPause, 400), (FlowCause::CompatibilityBlocked, 400)]),
     );
 }
+
+/// PG23: a hold cause is acted on by the very sample that first sees it, so the latency is the sampling
+/// period of the control loop (`TICK_MS`) plus at most one loop turn, under the 150 ms gate.
+#[test]
+fn a_hold_cause_withholds_grants_on_the_sample_that_sees_it() {
+    let mut controller = FlowControl::new(FlowConfig::default());
+    controller.on_sample(&LoadSample::default(), 0, 0);
+    assert_eq!(controller.state().state, FlowStateKind::Running);
+    controller.on_sample(&LoadSample { compatibility_blocked: true, ..LoadSample::default() }, TICK_MS, 0);
+    assert_eq!(controller.state().state, FlowStateKind::Held);
+    const { assert!(TICK_MS < 150) };
+}
+
+/// PG23 for every hold cause: grants are withheld by the first sample whose cause is in force. The causes
+/// that are debounced by design (queue 200 ms above the high mark, memory 2 s over budget) hold on the first
+/// sample after their own persistence time, never later.
+#[test]
+fn every_hold_cause_withholds_grants_on_its_first_sample_in_force() {
+    let cfg = FlowConfig::default();
+    let idle = LoadSample::default();
+    let immediate: [(&str, LoadSample); 5] = [
+        ("user pause", LoadSample { user_paused: true, ..idle }),
+        ("compatibility", LoadSample { compatibility_blocked: true, ..idle }),
+        ("recovering", LoadSample { simulator_recovering: true, ..idle }),
+        ("refinement backlog", LoadSample { critical_refine_late: true, ..idle }),
+        ("lag", LoadSample { lag_ms: cfg.lag_hold_ms + 1.0, ..idle }),
+    ];
+    for (name, sample) in immediate {
+        let mut controller = FlowControl::new(cfg);
+        controller.on_sample(&idle, 0, 0);
+        controller.on_sample(&sample, TICK_MS, 0);
+        assert_eq!(controller.state().state, FlowStateKind::Held, "{name}");
+    }
+    let debounced: [(&str, LoadSample, u64); 2] = [
+        ("queue", LoadSample { queue_fill: 0.9, ..idle }, 200),
+        ("memory", LoadSample { over_budget: true, budget_ratio: 1.2, ..idle }, 2000),
+    ];
+    for (name, sample, persist_ms) in debounced {
+        let mut controller = FlowControl::new(cfg);
+        controller.on_sample(&idle, 0, 0);
+        let mut held_at = None;
+        for t in (0..=persist_ms + 2 * TICK_MS).step_by(TICK_MS as usize) {
+            controller.on_sample(&sample, t, 0);
+            if controller.state().state == FlowStateKind::Held {
+                held_at = Some(t);
+                break;
+            }
+        }
+        let held_at = held_at.unwrap_or_else(|| panic!("{name} never held"));
+        assert!(held_at <= persist_ms + TICK_MS, "{name} held at {held_at} ms, persistence {persist_ms} ms");
+    }
+}

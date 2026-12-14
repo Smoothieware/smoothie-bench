@@ -145,10 +145,17 @@ fn apply_one(shop: &mut Workshop, command: &Command, changed: &mut Vec<ItemId>) 
                 let air = shop.items.values().any(|i| {
                     !matches!(i.location, Location::Trash) && !i.state.sealed && fitting::gives_air(i)
                 });
+                let owned = |name: &str| shop.items.values().any(|i| {
+                    !matches!(i.location, Location::Trash) && !i.state.sealed && i.name == name
+                });
+                let key = owned("Key switch");
+                let enclosed = owned("Enclosure") && !owned("Interlock switch");
                 let missing: Vec<&str> = [
                     (!extraction).then_some("WKS_NO_EXTRACTION: no fume extraction is fitted."),
                     (!air).then_some("WKS_NO_AIR: no air-assist pump or compressor for the cut."),
                     (!goggles).then_some("Wear laser goggles: none are in the workshop."),
+                    (!key).then_some("WKS_NO_KEY: no key switch keeps the laser from being started by anyone."),
+                    enclosed.then_some("WKS_NO_INTERLOCK: the enclosure has no interlock switch on its lid."),
                 ]
                 .into_iter()
                 .flatten()
@@ -156,16 +163,17 @@ fn apply_one(shop: &mut Workshop, command: &Command, changed: &mut Vec<ItemId>) 
                 let item = item_mut(shop, item_id)?;
                 item.state.warning = (!missing.is_empty()).then(|| missing.join(" "));
             }
-            let is_pick_and_place = catalogue::entry(&item_mut(shop, item_id)?.catalogue_id)
-                .is_some_and(|e| e.tags.iter().any(|t| t == "pick and place"));
-            if *on && is_pick_and_place {
+            // Vacuum nozzles and a power drawbar both run on compressed air.
+            let uses_air = catalogue::entry(&item_mut(shop, item_id)?.catalogue_id)
+                .is_some_and(|e| e.tags.iter().any(|t| t == "pick and place" || t == "atc"));
+            if *on && uses_air {
                 let has_compressor = shop.items.values().any(|i| {
                     !matches!(i.location, Location::Trash)
                         && !i.state.sealed
                         && i.catalogue_id.contains("compressor")
                 });
                 item_mut(shop, item_id)?.state.warning = (!has_compressor)
-                    .then(|| "WKS_NO_AIR: no compressor in the workshop for its vacuum and air.".into());
+                    .then(|| "WKS_NO_AIR: no compressor in the workshop for its air.".into());
             }
             if *on {
                 if let Some(missing) = fitting::missing_fitting(shop, item_id) {
@@ -252,6 +260,7 @@ fn apply_one(shop: &mut Workshop, command: &Command, changed: &mut Vec<ItemId>) 
         Command::SetTight { item_id, tight } => {
             item_mut(shop, item_id)?.state.tight = *tight;
             changed.push(item_id.clone());
+            fitting::refresh_for_item(shop, item_id, changed);
             Ok(())
         }
         Command::SetHold { item_id, hold } => {
@@ -261,8 +270,14 @@ fn apply_one(shop: &mut Workshop, command: &Command, changed: &mut Vec<ItemId>) 
                 moves::use_solvent(shop, item_id, *hold, changed);
                 moves::use_adhesive(shop, *hold, changed)?;
             }
-            item_mut(shop, item_id)?.state.hold = *hold;
+            let held = item_mut(shop, item_id)?;
+            // A new way of holding starts loose: the knob or screw is tightened by hand.
+            if held.state.hold != *hold {
+                held.state.tight = false;
+            }
+            held.state.hold = *hold;
             changed.push(item_id.clone());
+            fitting::refresh_for_item(shop, item_id, changed);
             Ok(())
         }
         Command::FillCoolant { item_id } => moves::fill_coolant(shop, item_id, changed),
@@ -555,6 +570,7 @@ fn rotate_item(
     }
     let yaw = ((yaw_deg + 180.0).rem_euclid(360.0)) - 180.0;
     let item = item_mut(shop, item_id)?;
+    let from = item.location.clone();
     match &mut item.location {
         Location::Surface { yaw_deg, .. } | Location::Drawer { yaw_deg, .. } => *yaw_deg = yaw,
         _ => {
@@ -565,5 +581,6 @@ fn rotate_item(
         }
     }
     changed.push(item_id.clone());
-    Ok(())
+    // What lies on it turns with it.
+    crate::gravity::carry(shop, item_id, &from, changed)
 }

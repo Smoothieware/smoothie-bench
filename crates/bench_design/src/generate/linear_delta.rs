@@ -269,6 +269,8 @@ impl Geometry {
             x_unit: "mm".into(),
             y_unit: "mm".into(),
             series,
+            operating_x: None,
+            point_labels: Vec::new(),
             source: "Nominal linear delta arm geometry and both carriage travel limits. Interference, tooling and deformation require separate checks.".into(),
         });
     }

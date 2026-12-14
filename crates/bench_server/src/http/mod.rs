@@ -85,6 +85,8 @@ pub struct ApiConfig {
     pub board_port_base: u16,
     /// Directory of the built UI served by the main process (`None`: the API only).
     pub ui_dir: Option<PathBuf>,
+    /// Directory of the built smoothie-control web app served under `/control/` (`None`: not staged).
+    pub control_dir: Option<PathBuf>,
     /// The one origin allowed by CORS (the Vite dev server), if any.
     pub dev_origin: Option<String>,
     /// Outbound WebSocket queue per connection, in messages.
@@ -105,6 +107,7 @@ impl Default for ApiConfig {
             api_port: None,
             board_port_base: bench_boards::ports::DEFAULT_PORT_BASE,
             ui_dir: None,
+            control_dir: None,
             dev_origin: None,
             ws_queue: 64,
             ws_slow_timeout: Duration::from_secs(10),

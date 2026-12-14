@@ -130,3 +130,31 @@ pub(super) fn a_laser_warns_about_air_until_a_pump_is_owned() {
         .expect("on again");
     assert!(!warning_of(&e, &laser).is_some_and(|w| w.contains("WKS_NO_AIR")));
 }
+
+#[test]
+pub(super) fn a_laser_warns_without_a_key_switch_or_a_lid_interlock() {
+    use bench_workshop::catalogue;
+    let id_of = |wanted: &dyn Fn(&catalogue::ShopEntry) -> bool| {
+        catalogue::entries().iter().find(|x| x.for_sale && wanted(x)).expect("entry").id.clone()
+    };
+    let laser_id = id_of(&|x| x.kind == catalogue::EntryKind::Machine && x.tags.iter().any(|t| t == "laser"));
+    let key_id = id_of(&|x| x.name == "Key switch");
+    let box_id = id_of(&|x| x.name == "Enclosure");
+    let lock_id = id_of(&|x| x.name == "Interlock switch");
+    let power = |e: &mut WorkshopEngine, k: &str, laser: &bench_workshop::model::ItemId, on: bool| {
+        e.apply(&batch(k, vec![Command::SetPower { item_id: laser.clone(), on }]), None).expect("power");
+    };
+    let mut e = engine();
+    let laser = one(&mut e, "m", &laser_id);
+    power(&mut e, "on", &laser, true);
+    assert!(warning_of(&e, &laser).is_some_and(|w| w.contains("WKS_NO_KEY") && !w.contains("WKS_NO_INTERLOCK")));
+    power(&mut e, "off", &laser, false);
+    one(&mut e, "k", &key_id);
+    one(&mut e, "b", &box_id);
+    power(&mut e, "on2", &laser, true);
+    assert!(warning_of(&e, &laser).is_some_and(|w| !w.contains("WKS_NO_KEY") && w.contains("WKS_NO_INTERLOCK")));
+    power(&mut e, "off2", &laser, false);
+    one(&mut e, "l", &lock_id);
+    power(&mut e, "on3", &laser, true);
+    assert!(!warning_of(&e, &laser).is_some_and(|w| w.contains("WKS_NO_KEY") || w.contains("WKS_NO_INTERLOCK")));
+}

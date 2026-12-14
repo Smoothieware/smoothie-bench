@@ -1,5 +1,6 @@
 //! Placement rules (plan 20 section 20.4): fit, wall cells, drawer limits and bench mass limit.
 use crate::catalogue::{self, ShopEntry, WALL_GRAMS_PER_CELL};
+use crate::gravity;
 use crate::model::{
     HangerKind, Item, ItemId, Location, SlotId, SlotKind, WorkbenchSpec, Workshop, DRAWER_GRID_MM,
 };
@@ -43,7 +44,7 @@ fn surface_of(shop: &Workshop, slot: &SlotId, item: &Item) -> Result<(f64, f64, 
     }
 }
 
-fn overlap(a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)) -> bool {
+pub(crate) fn overlap(a: (f64, f64, f64, f64), b: (f64, f64, f64, f64)) -> bool {
     // (x, y, half width, half depth)
     (a.0 - b.0).abs() < a.2 + b.2 && (a.1 - b.1).abs() < a.3 + b.3
 }
@@ -66,7 +67,7 @@ pub fn check_placement(shop: &Workshop, item: &Item, to: &Location) -> Result<()
     match to {
         Location::Trash | Location::Floor { .. } | Location::Inside { .. } => Ok(()),
         Location::OnMachine { machine, mount } => check_on_machine(shop, item, entry, machine, mount),
-        Location::Surface { slot, x_mm, y_mm, yaw_deg, .. } => {
+        Location::Surface { slot, x_mm, y_mm, yaw_deg, stacked_on } => {
             let (top_w, top_d, mass_limit) = surface_of(shop, slot, item)?;
             let on_bench = matches!(shop.slot(slot).map(|s| &s.kind), Some(SlotKind::Workbench(_)));
             if on_bench && !entry.allowed.surface {
@@ -92,15 +93,31 @@ pub fn check_placement(shop: &Workshop, item: &Item, to: &Location) -> Result<()
                 ));
             }
             let me = (*x_mm, *y_mm, hw, hd);
+            let is_under =
+                |o: &Item| gravity::footprint(o).is_some_and(|(s, there)| s == slot && overlap(me, there));
+            // The underside is at the top of what it lies on, and nothing may cross that height range.
+            let base = match stacked_on {
+                None => 0.0,
+                Some(below) => {
+                    let support = shop.items.get(below).filter(|o| {
+                        below != &item.item_id
+                            && !gravity::is_above(shop, below, &item.item_id)
+                            && is_under(o)
+                    });
+                    let Some(support) = support else {
+                        return Err(Refusal::new(RefusalCode::NoRoom, "There is nothing there to lie on.")
+                            .with_items([below.clone()]));
+                    };
+                    gravity::base_mm(shop, below) + gravity::height_of(support)
+                }
+            };
             let blockers: Vec<ItemId> = others()
-                .filter_map(|o| match &o.location {
-                    Location::Surface { slot: s, x_mm: ox, y_mm: oy, yaw_deg: oyaw, .. } if s == slot => {
-                        let oe = catalogue::entry(&o.catalogue_id)?;
-                        let (ow, od) = rotated_extent(oe, *oyaw);
-                        overlap(me, (*ox, *oy, ow / 2.0, od / 2.0)).then(|| o.item_id.clone())
-                    }
-                    _ => None,
+                .filter(|o| is_under(o) && !gravity::is_above(shop, &o.item_id, &item.item_id))
+                .filter(|o| {
+                    let other = gravity::base_mm(shop, &o.item_id);
+                    gravity::heights_cross(base, entry.size_mm[2], other, gravity::height_of(o))
                 })
+                .map(|o| o.item_id.clone())
                 .collect();
             if blockers.is_empty() {
                 Ok(())
@@ -159,10 +176,8 @@ pub fn check_placement(shop: &Workshop, item: &Item, to: &Location) -> Result<()
                 .get(usize::from(*drawer))
                 .ok_or_else(|| Refusal::new(RefusalCode::UnknownId, "That drawer does not exist."))?;
             let (w, d) = (entry.size_mm[0], entry.size_mm[1]);
-            if w > f64::from(spec.inner_x_mm)
-                || d > f64::from(spec.inner_y_mm)
-                || entry.size_mm[2] > f64::from(spec.inner_z_mm)
-            {
+            // Height is not checked: drawers take things of any height for now.
+            if w > f64::from(spec.inner_x_mm) || d > f64::from(spec.inner_y_mm) {
                 return Err(Refusal::new(
                     RefusalCode::DrawerTooSmall,
                     format!("{} is larger than the drawer.", entry.name),
@@ -447,6 +462,15 @@ fn check_on_machine(
                     format!("{} does not go in the spindle.", entry.name),
                 ));
             }
+            let collet_of = |compat: &[String]| compat.iter().find_map(|c| c.strip_prefix("collet:").map(str::to_uppercase));
+            if let (Some(needs), Some(has)) = (collet_of(&entry.compat), catalogue::entry(&host.catalogue_id).and_then(|e| collet_of(&e.compat))) {
+                if needs != has {
+                    return Err(Refusal::new(
+                        RefusalCode::LocationNotAllowed,
+                        format!("{} needs an {needs} collet; this spindle takes {has}.", entry.name),
+                    ));
+                }
+            }
             let taken: Vec<ItemId> = others
                 .filter(|o| matches!(&o.location, Location::OnMachine { machine: m, mount: MachineMount::ToolMount } if m == machine))
                 .map(|o| o.item_id.clone())
@@ -506,6 +530,35 @@ fn check_on_machine(
     }
 }
 
+/// The jaw width in millimetres a vise's name declares ("100 mm", "Toolmaker 75 mm"); its opening is taken to be that wide.
+fn jaw_width_mm(name: &str) -> Option<f64> {
+    let words: Vec<&str> = name.split_whitespace().collect();
+    words.windows(2).find(|w| w[1].eq_ignore_ascii_case("mm")).and_then(|w| w[0].parse().ok())
+}
+
+/// Stock lies flat in a vise, so the shorter side across the table has to fit between the widest jaws on the machine.
+fn check_jaws(shop: &Workshop, item: &Item, machine: &ItemId) -> Result<(), Refusal> {
+    let widest = shop
+        .items
+        .values()
+        .filter(|o| matches!(&o.location, Location::OnMachine { machine: m, .. } if m == machine))
+        .filter_map(|o| catalogue::entry(&o.catalogue_id))
+        .filter(|e| e.compat.iter().any(|c| c == "holding:vise"))
+        .filter_map(|e| jaw_width_mm(&e.name))
+        .fold(None, |best: Option<f64>, w| Some(best.map_or(w, |b| b.max(w))));
+    let Some(opening) = widest else { return Ok(()) };
+    let Some(entry) = catalogue::entry(&item.catalogue_id) else { return Ok(()) };
+    let side = entry.size_mm[0].min(entry.size_mm[1]);
+    if side > opening {
+        return Err(Refusal::new(
+            RefusalCode::InvalidCommand,
+            format!("{} is {side:.0} mm across and the vise opens {opening:.0} mm: it does not fit between the jaws.", item.name),
+        )
+        .with_items([item.item_id.clone()]));
+    }
+    Ok(())
+}
+
 /// Whether `hold` is possible for the stock `item`, given the other items on the same machine (plan 20 part 4, 23.1).
 ///
 /// # Errors
@@ -526,7 +579,7 @@ pub fn check_hold(shop: &Workshop, item: &Item, hold: crate::model::Hold) -> Res
     };
     match hold {
         Hold::Resting | Hold::Glued | Hold::Taped => Ok(()),
-        Hold::Vised if has_holder("holding:vise") => Ok(()),
+        Hold::Vised if has_holder("holding:vise") => check_jaws(shop, item, machine),
         Hold::Vised => Err(Refusal::new(RefusalCode::InvalidCommand, "Put a vise on the work area first.")),
         Hold::Clamped if has_holder("holding:clamp") => Ok(()),
         Hold::Clamped => Err(Refusal::new(RefusalCode::InvalidCommand, "Put clamps on the work area first.")),

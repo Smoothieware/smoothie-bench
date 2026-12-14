@@ -78,6 +78,15 @@ fn project(machine: &MachineStateView, fields: &[&str]) -> Result<Value, ApiErro
     Ok(Value::Object(out))
 }
 
+/// A session whose simulator is still starting has no snapshot for a moment: wait for the first one instead of
+/// answering 503, which browsers log as an error even when the caller retries.
+async fn first_snapshot(handle: &SessionHandle) -> Option<std::sync::Arc<bench_types::snapshot::Snapshot>> {
+    let mut snapshots = handle.snapshots.clone();
+    let seen = tokio::time::timeout(std::time::Duration::from_secs(8), snapshots.wait_for(Option::is_some)).await;
+    let seen = seen.ok()?.ok()?;
+    seen.clone()
+}
+
 /// `GET /sessions/{id}/state`.
 pub async fn state(
     State(state): State<Shared>,
@@ -85,9 +94,12 @@ pub async fn state(
     Query(query): Query<StateQuery>,
 ) -> Result<Response, ApiError> {
     let handle = session(&state, &id)?;
-    let snapshot = handle
-        .latest()
-        .ok_or_else(|| ApiError::simulator_unavailable("the simulator has not published a snapshot yet"))?;
+    let first = match handle.latest() {
+        Some(snapshot) => Some(snapshot),
+        None => first_snapshot(&handle).await,
+    };
+    let snapshot =
+        first.ok_or_else(|| ApiError::simulator_unavailable("the simulator has not published a snapshot yet"))?;
     let mut response = if let Some(fields) = projection(query.fields.as_deref())? {
         let machine = snapshot.machine.as_ref().map(|machine| project(machine, &fields)).transpose()?;
         let mut value =

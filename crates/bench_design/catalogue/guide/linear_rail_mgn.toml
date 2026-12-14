@@ -74,12 +74,21 @@ reference = "https://hiwin.com/products/linear-guideways/mg-series/ — MGN12C d
 fields = ["properties.reference_dynamic_load_n", "params.rail_width_mm"]
 estimate = false
 
+[[sources]]
+reference = "HIWIN Linear Guideways catalogue GW-11-5-EN-2207-K, table 3.79 'Dimensions of the block' (page 97): block weight of the C (standard) blocks, MGN07C 0.010 kg, MGN09C 0.020 kg, MGN12C 0.030 kg, MGN15C 0.060 kg. Hand-read from the page; the carriage only, not the rail."
+fields = ["presets.properties.carriage_mass_kg"]
+estimate = false
+
 [[presets]]
 name = "MGN7"
 
 [presets.values]
 rail_width_mm = 7
 carriage_length_mm = 22.5
+
+[presets.properties.carriage_mass_kg]
+value = 0.01
+unit = "kg"
 
 [[presets]]
 name = "MGN9"
@@ -88,6 +97,10 @@ name = "MGN9"
 rail_width_mm = 9
 carriage_length_mm = 28.9
 
+[presets.properties.carriage_mass_kg]
+value = 0.02
+unit = "kg"
+
 [[presets]]
 name = "MGN12"
 
@@ -95,12 +108,20 @@ name = "MGN12"
 rail_width_mm = 12
 carriage_length_mm = 34.7
 
+[presets.properties.carriage_mass_kg]
+value = 0.03
+unit = "kg"
+
 [[presets]]
 name = "MGN15"
 
 [presets.values]
 rail_width_mm = 15
 carriage_length_mm = 42.1
+
+[presets.properties.carriage_mass_kg]
+value = 0.06
+unit = "kg"
 
 [properties]
 

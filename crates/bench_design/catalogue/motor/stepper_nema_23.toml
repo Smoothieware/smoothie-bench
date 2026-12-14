@@ -95,3 +95,30 @@ estimate = true
 reference = "https://www.orientalmotor.com/stepper-motors/2-phase-stepper-motors-pkp-series-unipolar.html — reference 1.8° full-step motor geometry. Exact performance requires a specific motor and test voltage."
 fields = ["params.steps_per_rev"]
 estimate = false
+
+[[sources]]
+reference = "https://catalog.orientalmotor.com/printitem/56_4-60mm-frame-stepper-motors/60mm-pkp-series-2-phase-bipolar-stepper-motors/pkp266d28m2 — reference PKP266D28M2 motor only (2.22 in frame, 3.48 in long): holding torque 198 oz-in, 2.8 A/phase, 2.4 V winding, 2.9 mH/phase, rotor inertia 2.2 oz-in², converted to SI. 2.4 V is the winding rating, separate from the driver supply."
+fields = ["properties.reference_holding_torque_nm", "properties.reference_phase_current_a", "properties.reference_winding_voltage_v", "properties.reference_phase_inductance_h", "properties.reference_rotor_inertia_kg_m2"]
+estimate = false
+
+[properties]
+
+[properties.reference_holding_torque_nm]
+value = 1.398
+unit = "N·m"
+
+[properties.reference_phase_current_a]
+value = 2.8
+unit = "A"
+
+[properties.reference_winding_voltage_v]
+value = 2.4
+unit = "V"
+
+[properties.reference_phase_inductance_h]
+value = 0.0029
+unit = "H"
+
+[properties.reference_rotor_inertia_kg_m2]
+value = 4.02e-05
+unit = "kg·m²"

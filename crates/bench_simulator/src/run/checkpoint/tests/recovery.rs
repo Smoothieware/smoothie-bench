@@ -3,7 +3,7 @@
 use super::*;
 use crate::recovery::{Recovered, Recorder};
 use crate::session_journal::{journal_path, read_items_with_ends};
-use crate::session_state::{self, state_path};
+use crate::session_state::{self, previous_path, state_path};
 use crate::sink::{ReturnOp, ReturnSink};
 use bench_ingest::pipeline::PipelineItem;
 use bench_types::{LogEvent, RecordingLogger};
@@ -103,7 +103,7 @@ fn recover(dir: &Path, json: &str) -> (Recovered, Vec<u8>, String) {
 #[test]
 fn recovery_uses_an_intact_state_file_and_ignores_any_other() {
     type Spoil = (&'static str, fn(&Path), &'static str);
-    let spoil: [Spoil; 4] = [
+    let spoil: [Spoil; 5] = [
         ("intact", |_| {}, "from the state file"),
         (
             "corrupt",
@@ -115,6 +115,14 @@ fn recovery_uses_an_intact_state_file_and_ignores_any_other() {
                 std::fs::write(path, bytes).unwrap();
             },
             "checksum does not match",
+        ),
+        (
+            "previous",
+            |journal| {
+                std::fs::copy(state_path(journal), previous_path(journal)).unwrap();
+                std::fs::write(state_path(journal), b"torn").unwrap();
+            },
+            "from the state file",
         ),
         (
             "truncated",
@@ -130,6 +138,7 @@ fn recovery_uses_an_intact_state_file_and_ignores_any_other() {
             |journal| {
                 let (_, ends, _) = read_items_with_ends(journal);
                 session_state::write(journal, 1, ends[3], vec![1, 2, 3]).unwrap();
+                std::fs::remove_file(previous_path(journal)).unwrap();
             },
             "another machine setup",
         ),
@@ -138,19 +147,22 @@ fn recovery_uses_an_intact_state_file_and_ignores_any_other() {
         let dir = data_dir(name);
         let json = live_session(&dir, 6);
         let journal = journal_path(&dir, MACHINE);
+        let _ = std::fs::remove_file(previous_path(&journal));
         damage(&journal);
         let copy = std::fs::read(&journal).unwrap();
         let (recovered, state, decisions) = recover(&dir, &json);
         assert!(decisions.contains(expected), "{name}: {decisions}");
-        assert_eq!(name == "intact", !decisions.contains(", 0 of them"), "{name}: {decisions}");
+        let restored = name == "intact" || name == "previous";
+        assert_eq!(restored, !decisions.contains(", 0 of them"), "{name}: {decisions}");
         let _ = std::fs::remove_file(state_path(&journal));
+        let _ = std::fs::remove_file(previous_path(&journal));
         std::fs::write(&journal, copy).unwrap();
         let (whole, whole_state, _) = recover(&dir, &json);
         assert_eq!(recovered, whole, "{name}");
         // Pacing runs only live, so only a state-file recovery can remember that the grants were throttled.
         let differing = crate::run::state_differences(&state, &whole_state);
         assert!(
-            differing.iter().all(|field| name == "intact" && *field == "warnings"),
+            differing.iter().all(|field| restored && *field == "warnings"),
             "{name}: state differs from a whole replay: {differing:?}"
         );
         let _ = std::fs::remove_dir_all(dir);

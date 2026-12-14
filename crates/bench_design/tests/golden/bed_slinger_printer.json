@@ -1,0 +1,1196 @@
+{
+ "codes": [],
+ "definition": {
+  "actuators": [
+   {
+    "actuator": 0,
+    "board": null,
+    "direction_sign": 1,
+    "gear_ratio": 1.0,
+    "role": {
+     "motion": {
+      "axis": "x"
+     }
+    },
+    "steps_per_unit": 800.0,
+    "unit": "millimetre"
+   },
+   {
+    "actuator": 1,
+    "board": null,
+    "direction_sign": 1,
+    "gear_ratio": 1.0,
+    "role": {
+     "motion": {
+      "axis": "y"
+     }
+    },
+    "steps_per_unit": 800.0,
+    "unit": "millimetre"
+   },
+   {
+    "actuator": 2,
+    "board": null,
+    "direction_sign": 1,
+    "gear_ratio": 1.0,
+    "role": {
+     "motion": {
+      "axis": "z"
+     }
+    },
+    "steps_per_unit": 800.0,
+    "unit": "millimetre"
+   },
+   {
+    "actuator": 3,
+    "board": null,
+    "direction_sign": 1,
+    "gear_ratio": 1.0,
+    "role": {
+     "extruder": {
+      "extruder_id": "spindle"
+     }
+    },
+    "steps_per_unit": 93.0,
+    "unit": "millimetre"
+   }
+  ],
+  "axes": [
+   {
+    "axis_id": "x",
+    "home_direction": "min",
+    "home_position": 0.0,
+    "kind": "linear",
+    "max": 250.0,
+    "max_acceleration": 1000.0,
+    "max_speed": 62.5,
+    "min": 0.0,
+    "rotary_wraps": false
+   },
+   {
+    "axis_id": "y",
+    "home_direction": "min",
+    "home_position": 0.0,
+    "kind": "linear",
+    "max": 220.0,
+    "max_acceleration": 1000.0,
+    "max_speed": 62.5,
+    "min": 0.0,
+    "rotary_wraps": false
+   },
+   {
+    "axis_id": "z",
+    "home_direction": "max",
+    "home_position": 0.0,
+    "kind": "linear",
+    "max": 0.0,
+    "max_acceleration": 500.0,
+    "max_speed": 30.0,
+    "min": -250.0,
+    "rotary_wraps": false
+   }
+  ],
+  "cameras": [],
+  "description": "",
+  "design": {
+   "accessories": [],
+   "acknowledgements": [],
+   "architecture": {
+    "catalogue_id": "bed_slinger",
+    "params": {}
+   },
+   "axes": [],
+   "catalogue_version": "5ef15356ad3bb95f87e9565dae6315706f2ff378ce51e18b070673584083ccd2",
+   "design_version": 1,
+   "electronics": {
+    "auto_assign": true,
+    "board_ids": [],
+    "pin_assignments": {}
+   },
+   "frame_class": "light",
+   "generated_fields": {
+    "/actuators": "f4db1589df2d9d881dcfac2eaa7f587d9ada259b813992fe79690b3846e56b43",
+    "/actuators/@actuator=0": "8e83687640adfe7fdb422dbe86713d9da87165de1428fa063d153fe099e94493",
+    "/actuators/@actuator=0/actuator": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+    "/actuators/@actuator=0/board": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "/actuators/@actuator=0/direction_sign": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "/actuators/@actuator=0/gear_ratio": "d0ff5974b6aa52cf562bea5921840c032a860a91a3512f7fe8f768f6bbe005f6",
+    "/actuators/@actuator=0/role": "f608517c6286369ad97c11fe76597c00077e0afc417eca90fe950955c8a78d10",
+    "/actuators/@actuator=0/role/motion": "459f32be3da93ed638c956a68eb25d38ad43cd6dc458a21a23dc65b7661c6317",
+    "/actuators/@actuator=0/role/motion/axis": "ba2df4903a2c14e86dc3bcca58911b44ac1d2514b7227bf6eb08cfb978f55a1b",
+    "/actuators/@actuator=0/steps_per_unit": "1cc2116f6570d13cd1d3e09892b8afd6dc709b8b1c08f8e4c35eece3ec019299",
+    "/actuators/@actuator=0/unit": "8c52240bb5856493ace89f3ccaf2a7578aa2614ad1b087fc1a14b459cfe0e44f",
+    "/actuators/@actuator=1": "8b2cd94ddf85b93140e2beb1e0c8c87e8305a2ac0c4a25b1ffcc92e07099366d",
+    "/actuators/@actuator=1/actuator": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "/actuators/@actuator=1/board": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "/actuators/@actuator=1/direction_sign": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "/actuators/@actuator=1/gear_ratio": "d0ff5974b6aa52cf562bea5921840c032a860a91a3512f7fe8f768f6bbe005f6",
+    "/actuators/@actuator=1/role": "90f1b153abe53c16932434301357e66a65734f3d6af0b59876e24b4f40430754",
+    "/actuators/@actuator=1/role/motion": "c2a6d9d0c7a14020f0ca0c61d611510e7de4928ed26403334ac6acb73e0ecdd2",
+    "/actuators/@actuator=1/role/motion/axis": "2bc983a5942276eb00a75e2113a69694318cd28c7de0fc83c0598d9db50eb777",
+    "/actuators/@actuator=1/steps_per_unit": "1cc2116f6570d13cd1d3e09892b8afd6dc709b8b1c08f8e4c35eece3ec019299",
+    "/actuators/@actuator=1/unit": "8c52240bb5856493ace89f3ccaf2a7578aa2614ad1b087fc1a14b459cfe0e44f",
+    "/actuators/@actuator=2": "13097a914a04339f81637a568a645b0ee24e426c28e29d36673d7f3eff57ec56",
+    "/actuators/@actuator=2/actuator": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "/actuators/@actuator=2/board": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "/actuators/@actuator=2/direction_sign": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "/actuators/@actuator=2/gear_ratio": "d0ff5974b6aa52cf562bea5921840c032a860a91a3512f7fe8f768f6bbe005f6",
+    "/actuators/@actuator=2/role": "7cd3da21b4a08d127ded3d0e02e7fe410f487efc8c3e65c1f21fde5463873be5",
+    "/actuators/@actuator=2/role/motion": "56ae857a469aa5a2339a32b6ee0b384589ab8f103f778169c18fe5a06c1cc03a",
+    "/actuators/@actuator=2/role/motion/axis": "20c400557af0eddc0be4d9e0ae86f7ccc2890e8a285005aea2a752951ed94bed",
+    "/actuators/@actuator=2/steps_per_unit": "1cc2116f6570d13cd1d3e09892b8afd6dc709b8b1c08f8e4c35eece3ec019299",
+    "/actuators/@actuator=2/unit": "8c52240bb5856493ace89f3ccaf2a7578aa2614ad1b087fc1a14b459cfe0e44f",
+    "/actuators/@actuator=3": "ca138096beac247be80eb0c46c136816eaadfb49ba05a3930e502b16b7152957",
+    "/actuators/@actuator=3/actuator": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+    "/actuators/@actuator=3/board": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "/actuators/@actuator=3/direction_sign": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "/actuators/@actuator=3/gear_ratio": "d0ff5974b6aa52cf562bea5921840c032a860a91a3512f7fe8f768f6bbe005f6",
+    "/actuators/@actuator=3/role": "73a968b15f8586df477812f58dc12dbd8f649899db902ba5007c3bdb1b1a8ac2",
+    "/actuators/@actuator=3/role/extruder": "7252ebabaf3854cf1d342a62094616ee57496492671175ad7a227cf9fcc1f16a",
+    "/actuators/@actuator=3/role/extruder/extruder_id": "77352a7db9fc47195398edae3e388e04055d9c5848381ab6836ea88b1a03e02f",
+    "/actuators/@actuator=3/steps_per_unit": "6e5f8fa0684c4deb678c7010a5892421d77daa3029c0254bdcf577cb64212915",
+    "/actuators/@actuator=3/unit": "8c52240bb5856493ace89f3ccaf2a7578aa2614ad1b087fc1a14b459cfe0e44f",
+    "/axes": "10d6c4e0d7b7e6690143e55c038466971b11c610ae258cce95f51323936d4b5a",
+    "/axes/@axis_id=\"x\"": "22c29311dea2a4fb6ffd5b21d9f8e5ffa9cbc46e7da708c4d67cca63d39badca",
+    "/axes/@axis_id=\"x\"/axis_id": "ba2df4903a2c14e86dc3bcca58911b44ac1d2514b7227bf6eb08cfb978f55a1b",
+    "/axes/@axis_id=\"x\"/home_direction": "1c26d9265cb7df4974aba68adfedb98765d646bb57bed0a050150c1b243e7f9f",
+    "/axes/@axis_id=\"x\"/home_position": "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7",
+    "/axes/@axis_id=\"x\"/kind": "4dd109ad15a2481c6cd88948a95b3116061fd1b966bef5c92481ec848e167829",
+    "/axes/@axis_id=\"x\"/max": "3df1dc9cdcd0f04ab1b117b6d0a2541083972aed2d05c8b75577bf4a1ce55972",
+    "/axes/@axis_id=\"x\"/max_acceleration": "4250638e192f9a123203e510b554639f0912688ad6ccdb3de696ba913112612a",
+    "/axes/@axis_id=\"x\"/max_speed": "bff1c57ce1058197ad064590893a945a6729b9a15769d826f422128eabb6438d",
+    "/axes/@axis_id=\"x\"/min": "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7",
+    "/axes/@axis_id=\"x\"/rotary_wraps": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+    "/axes/@axis_id=\"y\"": "1cf9edd643725156209700dc06c9485d06c797cf008d841aa5a167d9f2b8ca62",
+    "/axes/@axis_id=\"y\"/axis_id": "2bc983a5942276eb00a75e2113a69694318cd28c7de0fc83c0598d9db50eb777",
+    "/axes/@axis_id=\"y\"/home_direction": "1c26d9265cb7df4974aba68adfedb98765d646bb57bed0a050150c1b243e7f9f",
+    "/axes/@axis_id=\"y\"/home_position": "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7",
+    "/axes/@axis_id=\"y\"/kind": "4dd109ad15a2481c6cd88948a95b3116061fd1b966bef5c92481ec848e167829",
+    "/axes/@axis_id=\"y\"/max": "2e634014062b7f607fa5b4e8bfc47722568aefcfc497ef6c9df061978160e0d5",
+    "/axes/@axis_id=\"y\"/max_acceleration": "4250638e192f9a123203e510b554639f0912688ad6ccdb3de696ba913112612a",
+    "/axes/@axis_id=\"y\"/max_speed": "bff1c57ce1058197ad064590893a945a6729b9a15769d826f422128eabb6438d",
+    "/axes/@axis_id=\"y\"/min": "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7",
+    "/axes/@axis_id=\"y\"/rotary_wraps": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+    "/axes/@axis_id=\"z\"": "e57fdaa5462bc4ee0949281fb177e2d3dcaec60dffe349144b489a7e17b8f2db",
+    "/axes/@axis_id=\"z\"/axis_id": "20c400557af0eddc0be4d9e0ae86f7ccc2890e8a285005aea2a752951ed94bed",
+    "/axes/@axis_id=\"z\"/home_direction": "9f8bce6a0f469f0a823a32bc247b3419317ad5a7d73802e0d910cf7458989b9b",
+    "/axes/@axis_id=\"z\"/home_position": "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7",
+    "/axes/@axis_id=\"z\"/kind": "4dd109ad15a2481c6cd88948a95b3116061fd1b966bef5c92481ec848e167829",
+    "/axes/@axis_id=\"z\"/max": "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7",
+    "/axes/@axis_id=\"z\"/max_acceleration": "474ef07736571f2a9a2a80d85f1c2c1b27977e8ad22f943de7563c8b7a2bd8de",
+    "/axes/@axis_id=\"z\"/max_speed": "26c9a96ce053a14dd88a71a4830c9cbed7e1fed7e3f3f8a0b0b6a58f3f0f02e6",
+    "/axes/@axis_id=\"z\"/min": "bf97215d8825ab4323e95279a6b30cd45bc5b7cb87793f3e810e78356a82bea9",
+    "/axes/@axis_id=\"z\"/rotary_wraps": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+    "/endstops": "eb8aa6abdb1d78f4a02d5bcb541d43c848fe20e6232712b95227fc28587242c9",
+    "/inputs": "09a4f5928a786459e58dbb79a5cd66814489334075834f3bee636218ba7cfddd",
+    "/inputs/@input_id=\"x_min\"": "459b09c3c28e04e1788ae18522de58ce09cf2c5d87839bfc24e5fdc102e8e773",
+    "/inputs/@input_id=\"x_min\"/active_level": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+    "/inputs/@input_id=\"x_min\"/input_id": "c763ecdfe18663d1ee4f0b6cadd9b390459f433d7660a9c2cdeafffbeac13ccf",
+    "/inputs/@input_id=\"x_min\"/kind": "a17667e24485b2f9e2667c439c049c883b211babaa66061dd9133f5db6977323",
+    "/inputs/@input_id=\"x_min\"/kind/endstop": "fe7f6155b0b490095498c3bf4be47944bf5e4e6f7ecf2b4dd6e9beea17df8f98",
+    "/inputs/@input_id=\"x_min\"/kind/endstop/endstop_id": "c763ecdfe18663d1ee4f0b6cadd9b390459f433d7660a9c2cdeafffbeac13ccf",
+    "/inputs/@input_id=\"x_min\"/latency_us": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "/inputs/@input_id=\"x_min\"/pin": "88be072be25c94e938bbaa13c6eb724c9914ddf0232bcc107d59379d4565a03e",
+    "/inputs/@input_id=\"y_min\"": "932ca3ea158524aeb9b6ea1a5919685909b7252677f83c3770c63eea26ed440c",
+    "/inputs/@input_id=\"y_min\"/active_level": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+    "/inputs/@input_id=\"y_min\"/input_id": "ad92eb99584efafdb82cacfb420faea036a561e8d4d35e3c156b91182dd0b710",
+    "/inputs/@input_id=\"y_min\"/kind": "8ef591da19d73cbf0df38374a9c2eaa0be4d753c11551261d5aecfd76700c725",
+    "/inputs/@input_id=\"y_min\"/kind/endstop": "b8d6217c04ce7b108172e0d5dd2016124274038d64590215b781e6b65c995bcb",
+    "/inputs/@input_id=\"y_min\"/kind/endstop/endstop_id": "ad92eb99584efafdb82cacfb420faea036a561e8d4d35e3c156b91182dd0b710",
+    "/inputs/@input_id=\"y_min\"/latency_us": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "/inputs/@input_id=\"y_min\"/pin": "cc99757032f3a70c03753e06d0bf1ec3400bb68779a0b6c51a37206796a7231f",
+    "/inputs/@input_id=\"z_max\"": "9e453e3c73a7137aa968e573c0a86bc0a19f1cafc249d9471dad55247b39349e",
+    "/inputs/@input_id=\"z_max\"/active_level": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+    "/inputs/@input_id=\"z_max\"/input_id": "1d172d971eb2cb86c3d59809df03f888592f6e9bf8dcdb92505c169a21581b7e",
+    "/inputs/@input_id=\"z_max\"/kind": "928a94581c69fe85dc33b59949454773368e94dcd905eff9556fe30818c93066",
+    "/inputs/@input_id=\"z_max\"/kind/endstop": "0b1b5dd5f5081fcd2640af8ad51030aea6e3ab0c01908b4ebb7df414c24c4d6f",
+    "/inputs/@input_id=\"z_max\"/kind/endstop/endstop_id": "1d172d971eb2cb86c3d59809df03f888592f6e9bf8dcdb92505c169a21581b7e",
+    "/inputs/@input_id=\"z_max\"/latency_us": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "/inputs/@input_id=\"z_max\"/pin": "333c9f861ba83253c5e9fd9e58e404f20bce55788f7c703c603cdf2d637c010b",
+    "/kinematics": "7bb444d026adeb4bb12cc5cbc64df924b743c363933c1b485b21f3a5d3ec1848",
+    "/kinematics/type": "dd1ea1784f6124658511060022acae69c59a3832cbad8c4b59c22112847fa0c2",
+    "/peripherals": "d9a073ce994a9fc23ccbdb5e2c8edc68079679b5573d2819d8ea940ed9e2677b",
+    "/peripherals/@actuator=3": "ffbfa4ed6a781a95898f52ea5b327d5200167e21e92c25207b69412b648c9769",
+    "/peripherals/@actuator=3/actuator": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+    "/peripherals/@actuator=3/attached_to": "db5ef3a0f2df755f0b6116e53d23bd1ac2b6b33e3f36358d3207b9ce5068dec0",
+    "/peripherals/@actuator=3/filament_diameter_mm": "f4881c772c8950930750e103abbe15b6720b84168921e66850d5800500ea0865",
+    "/peripherals/@actuator=3/hotend": "c4745b1d217a21692ff392e242828e7a4aaa530a3fcf7daf1955df393cb8241f",
+    "/peripherals/@actuator=3/min_extrusion_temp_c": "fd91ce9f7f9b8567eb93faebc7c89f33306d3600eb3d1d1e3e56ad2465fbc3ad",
+    "/peripherals/@actuator=3/name": "f79f5a8916d7fedd4ba4b6481b9189581b87b2eeaaef92e170f53473221b2bba",
+    "/peripherals/@actuator=3/nozzle_diameter_mm": "f3e360d89952f40d3b79d0b07dd0b94f1cbf9017cba5d2a5f8128e4146d6e3c1",
+    "/peripherals/@actuator=3/peripheral_id": "77352a7db9fc47195398edae3e388e04055d9c5848381ab6836ea88b1a03e02f",
+    "/peripherals/@actuator=3/retraction_detection_mm": "221764976efe04132774d96b0253cc31434c5261737469324f222621baf34b20",
+    "/peripherals/@actuator=3/spool": "b4de6b05bb2ed25bd6137ce2d345f426970a66647817a1cc737a365c98eaf625",
+    "/peripherals/@actuator=3/spool/density_g_cm3": "c63c003345e87abc48ff29c2f2c972ebc69ac5e9fd3793b15d39f9f9889f709e",
+    "/peripherals/@actuator=3/spool/length_mm": "f131b39a32387f7c0555919566b8f1a118f134db50bed7927e0054f84273d069",
+    "/peripherals/@actuator=3/spool/material": "6afa87c6c168d8ec7cab9230a3f1b9b84f2026dc0cc1fc966d3409d20753e2b6",
+    "/peripherals/@actuator=3/tool_mount": "77352a7db9fc47195398edae3e388e04055d9c5848381ab6836ea88b1a03e02f",
+    "/peripherals/@actuator=3/type": "c3fc1e9798b676a8dc863c717b2e228fb6884d08debad1e214aeaa0c1df04ca5",
+    "/peripherals/@peripheral_id=\"hotend\"": "be2897a6e9f0eb66cf66db6e19987d826005a9d867049369e592140ba0dbc57e",
+    "/peripherals/@peripheral_id=\"hotend\"/attached_to": "db5ef3a0f2df755f0b6116e53d23bd1ac2b6b33e3f36358d3207b9ce5068dec0",
+    "/peripherals/@peripheral_id=\"hotend\"/config_name": "c4745b1d217a21692ff392e242828e7a4aaa530a3fcf7daf1955df393cb8241f",
+    "/peripherals/@peripheral_id=\"hotend\"/designator": "57cb45de78dd46c65752468897bbc5ca4c01cffaf1dec35653e040bf7d8de523",
+    "/peripherals/@peripheral_id=\"hotend\"/heater_pin": "8373f45fda26b3a168f02497a11a77cd0778d4f22de00411eb23b0393b6c1bce",
+    "/peripherals/@peripheral_id=\"hotend\"/kind": "c4745b1d217a21692ff392e242828e7a4aaa530a3fcf7daf1955df393cb8241f",
+    "/peripherals/@peripheral_id=\"hotend\"/max_temp_c": "a970559125d5ccd0dbbbb7685636bbcae5ce7cac4e8d1c6954d2467616a9db8c",
+    "/peripherals/@peripheral_id=\"hotend\"/name": "54e083b0573e90290ae32cf80c010b4ffe98292591e8ab262c568e6d11613dbc",
+    "/peripherals/@peripheral_id=\"hotend\"/peripheral_id": "c4745b1d217a21692ff392e242828e7a4aaa530a3fcf7daf1955df393cb8241f",
+    "/peripherals/@peripheral_id=\"hotend\"/sensor_channel": "f0e1c5064e6007ec314e6b81a944ad0fc096f84c8a61a4c18ade9f27cf37c1a0",
+    "/peripherals/@peripheral_id=\"hotend\"/thermal": "54186092881f5d873f96f0e0759d777c2ca3b3d545e8b24ea5c885a8916d87f1",
+    "/peripherals/@peripheral_id=\"hotend\"/thermal/active_level": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+    "/peripherals/@peripheral_id=\"hotend\"/thermal/ambient_c": "00c10b58d5c431fee46080cd1ce96bf2fd15a683255e9fc30ee0f672dad91424",
+    "/peripherals/@peripheral_id=\"hotend\"/thermal/beta_kelvin": "a82517c2abd55ff02ee0252755cff70628a3634a90f67500daa34ef7420220c5",
+    "/peripherals/@peripheral_id=\"hotend\"/thermal/full_power_rise_c": "474ef07736571f2a9a2a80d85f1c2c1b27977e8ad22f943de7563c8b7a2bd8de",
+    "/peripherals/@peripheral_id=\"hotend\"/thermal/heater_fault": "82fbb169e798324839513347c048ecc9c91a6574588e1760f13d6b9650c328bf",
+    "/peripherals/@peripheral_id=\"hotend\"/thermal/initial_c": "00c10b58d5c431fee46080cd1ce96bf2fd15a683255e9fc30ee0f672dad91424",
+    "/peripherals/@peripheral_id=\"hotend\"/thermal/parallel_ohms": "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7",
+    "/peripherals/@peripheral_id=\"hotend\"/thermal/pullup_ohms": "adc582be1544e3401f57641563a33f6b179bbd67bda54141895eec166f5bd960",
+    "/peripherals/@peripheral_id=\"hotend\"/thermal/reference_c": "00c10b58d5c431fee46080cd1ce96bf2fd15a683255e9fc30ee0f672dad91424",
+    "/peripherals/@peripheral_id=\"hotend\"/thermal/reference_ohms": "e910c00f2d31b04b7683331e8671b1bdcfdad2b68108f73dff56ef956babb496",
+    "/peripherals/@peripheral_id=\"hotend\"/thermal/sensor_fault": "82fbb169e798324839513347c048ecc9c91a6574588e1760f13d6b9650c328bf",
+    "/peripherals/@peripheral_id=\"hotend\"/thermal/sensor_lag_seconds": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "/peripherals/@peripheral_id=\"hotend\"/thermal/time_constant_seconds": "66878467e390f2065e90a537777ad96d723fab1b0d61fb2e8078d0bb68015483",
+    "/peripherals/@peripheral_id=\"hotend\"/tool_id": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+    "/peripherals/@peripheral_id=\"hotend\"/type": "87c648a4666c8f92e33d45133c9666bc422709e51ae8a317591f00ae1e7e66d4",
+    "/power_on": "74e5b2dc934f6c7d293a76d7c6c38b1513fedc1d1bf59ec4ab5e7f12380d5dcb",
+    "/power_on/actuator_positions": "53131924f71367ddf36fcdd725a8e85d976d1c43fe3dbab52e880b7eb372f628",
+    "/power_on/assumed_firmware_zero": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+    "/power_on/homed": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+    "/probes": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "/processes": "d08eff795656418bb2bb097f86f1f511f89d3260b2c43f5d5ff6d55c2c6ac400",
+    "/processes/@process=\"extrusion\"": "6619dbf9efaaf18a43e44fcef5dbde9329bf739a4d349651103ffba9a8dace7d",
+    "/processes/@process=\"extrusion\"/process": "32f4f4798ec3f515ab95f107aea568ace7b7931a525d3f940569075fe0bf8430",
+    "/processes/@process=\"extrusion\"/tool_mount": "77352a7db9fc47195398edae3e388e04055d9c5848381ab6836ea88b1a03e02f",
+    "/tools": "5023d2531ab1839d5b7b90d8a54abee421aff3873f42435f87286a1d4f93f42a",
+    "/tools/@mount_id=\"spindle\"": "bd6adc29765f7daab9af346ae7223e35f7ef14c1671d0904e66c1b8374e26bdc",
+    "/tools/@mount_id=\"spindle\"/accepts": "9e9f399f2bf3b8dc0ccca3158bb9b3dabe39c2d93b4fc221b1919fb14166ad4e",
+    "/tools/@mount_id=\"spindle\"/attached_to": "db5ef3a0f2df755f0b6116e53d23bd1ac2b6b33e3f36358d3207b9ce5068dec0",
+    "/tools/@mount_id=\"spindle\"/default_tool": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "/tools/@mount_id=\"spindle\"/mount_id": "77352a7db9fc47195398edae3e388e04055d9c5848381ab6836ea88b1a03e02f",
+    "/tools/@mount_id=\"spindle\"/selected_when": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "/tools/@mount_id=\"spindle\"/tool_axis": "bd142b6c3ab2499e64259b0e2f168cf6198a5d75dce6088a7ab6ebcc90e3f83e",
+    "/tree": "91379757dbdfef698e1e6c26050f4762a92401c1ef5240c397da75fb288fee77",
+    "/tree/joints": "5ceab067d984aa88c0dae09440dbd98d3a4a57167c9b6da691ee4626bafe962c",
+    "/tree/joints/@joint_id=\"gantry_fixed\"": "0825546204b28e233db59ff0946bc11ac393f9bbcfdeedf19020734c056d1f4b",
+    "/tree/joints/@joint_id=\"gantry_fixed\"/axis_in_parent": "e4aea449125555e5faa564f372700a986bbcdaa343ca808bd9166d50fa51c2bb",
+    "/tree/joints/@joint_id=\"gantry_fixed\"/joint_id": "1ca4764e734115fffa6583a2c5a0c918385a48c25ba53c0597fe1e7e45982d76",
+    "/tree/joints/@joint_id=\"gantry_fixed\"/kind": "12aff05139e917c8d6fe0daaa3e2191c2ee3434e51a6a5b5f67e001847ebd5aa",
+    "/tree/joints/@joint_id=\"gantry_fixed\"/limits": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "/tree/joints/@joint_id=\"gantry_fixed\"/offset": "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7",
+    "/tree/joints/@joint_id=\"gantry_fixed\"/parent_link": "6403d742dd3b2c3057824808325fa33bf51bd2508d294e9d2204b12a7e0cf79f",
+    "/tree/joints/@joint_id=\"gantry_fixed\"/scale": "d0ff5974b6aa52cf562bea5921840c032a860a91a3512f7fe8f768f6bbe005f6",
+    "/tree/joints/@joint_id=\"gantry_fixed\"/value_source": "a4e9a313ef3e9f6b50e48dcbf220ffe1177ae3fb06e8c172490d85ae0fc4189b",
+    "/tree/joints/@joint_id=\"gantry_fixed\"/value_source/constant": "d8b42cb220d5fd5974287c09df934755174112a8bea29ae02ca97dd50ea1d337",
+    "/tree/joints/@joint_id=\"gantry_fixed\"/value_source/constant/value": "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7",
+    "/tree/joints/@joint_id=\"joint_x\"": "9064557ef16ce81001e47f84474b30c90896fc5eb631ba433542ea9f2711a59c",
+    "/tree/joints/@joint_id=\"joint_x\"/axis_in_parent": "4038c71f32b1e0b99e22be8120608645adba7fe339e63085b8c9ca1580576685",
+    "/tree/joints/@joint_id=\"joint_x\"/joint_id": "da70021004e9ff5d9e3742855205c60c73fbae81d99b4e88417e42c7f249970f",
+    "/tree/joints/@joint_id=\"joint_x\"/kind": "0e693fd92d564d0fe7000777b898087e141b607ff632f500982b5495457a6014",
+    "/tree/joints/@joint_id=\"joint_x\"/limits": "d18e8a3e16c8f23332762f749480c9042d505c5000db8d0e70ad794e5ad4c8e2",
+    "/tree/joints/@joint_id=\"joint_x\"/offset": "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7",
+    "/tree/joints/@joint_id=\"joint_x\"/parent_link": "22f8ec7910fa22abcce49b966c34bd24c6007b20db5bc39fe03ff1626d02d510",
+    "/tree/joints/@joint_id=\"joint_x\"/scale": "d0ff5974b6aa52cf562bea5921840c032a860a91a3512f7fe8f768f6bbe005f6",
+    "/tree/joints/@joint_id=\"joint_x\"/value_source": "4ad377904f8e8acc403bbd3a9cc8f009193d4edf6cf5d20f1d352c93b08dd3ef",
+    "/tree/joints/@joint_id=\"joint_x\"/value_source/axis": "459f32be3da93ed638c956a68eb25d38ad43cd6dc458a21a23dc65b7661c6317",
+    "/tree/joints/@joint_id=\"joint_x\"/value_source/axis/axis": "ba2df4903a2c14e86dc3bcca58911b44ac1d2514b7227bf6eb08cfb978f55a1b",
+    "/tree/joints/@joint_id=\"joint_y\"": "e498c275e9c1c923889fe150a8975183e880b3b25f5340eaef363ad59fcbeeee",
+    "/tree/joints/@joint_id=\"joint_y\"/axis_in_parent": "004e2f42564fbe6ea18942985a3bdb121323e1f481eaf0032808529c16239d32",
+    "/tree/joints/@joint_id=\"joint_y\"/joint_id": "0a4bc91b6369ddc6bbe747774611006e3fd5166a06fccd429acd45f3625a4f9a",
+    "/tree/joints/@joint_id=\"joint_y\"/kind": "0e693fd92d564d0fe7000777b898087e141b607ff632f500982b5495457a6014",
+    "/tree/joints/@joint_id=\"joint_y\"/limits": "066f4d8eca803400defd7ca6abb57d7d2d813fed2821bdba7e1fa0ab43893ab5",
+    "/tree/joints/@joint_id=\"joint_y\"/offset": "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7",
+    "/tree/joints/@joint_id=\"joint_y\"/parent_link": "6403d742dd3b2c3057824808325fa33bf51bd2508d294e9d2204b12a7e0cf79f",
+    "/tree/joints/@joint_id=\"joint_y\"/scale": "d0ff5974b6aa52cf562bea5921840c032a860a91a3512f7fe8f768f6bbe005f6",
+    "/tree/joints/@joint_id=\"joint_y\"/value_source": "c73f0a91a7fe5c1624a1d8ac3dab05f4f1f0f2413af69e1e3904a6b1e2f3c03d",
+    "/tree/joints/@joint_id=\"joint_y\"/value_source/axis": "c2a6d9d0c7a14020f0ca0c61d611510e7de4928ed26403334ac6acb73e0ecdd2",
+    "/tree/joints/@joint_id=\"joint_y\"/value_source/axis/axis": "2bc983a5942276eb00a75e2113a69694318cd28c7de0fc83c0598d9db50eb777",
+    "/tree/joints/@joint_id=\"joint_z\"": "a23eb70e74ff0b815f75c29f0af16b17ce9efc898eb456e9baf40c9b8a66ae50",
+    "/tree/joints/@joint_id=\"joint_z\"/axis_in_parent": "e4aea449125555e5faa564f372700a986bbcdaa343ca808bd9166d50fa51c2bb",
+    "/tree/joints/@joint_id=\"joint_z\"/joint_id": "bd0c7f0196c0141ac0458cf2094339c5f711a19082bee21c9c4bfe2210663f9e",
+    "/tree/joints/@joint_id=\"joint_z\"/kind": "0e693fd92d564d0fe7000777b898087e141b607ff632f500982b5495457a6014",
+    "/tree/joints/@joint_id=\"joint_z\"/limits": "fd49ec4f6c78e3380bd574b8a1719b88831ea7c7f8c8649bb08d2a819e939ea7",
+    "/tree/joints/@joint_id=\"joint_z\"/offset": "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7",
+    "/tree/joints/@joint_id=\"joint_z\"/parent_link": "2f3c6bd6dfc0bdce36fdc1f71b8878b9a2b5de783ee5d6bf137f98351403ea39",
+    "/tree/joints/@joint_id=\"joint_z\"/scale": "d0ff5974b6aa52cf562bea5921840c032a860a91a3512f7fe8f768f6bbe005f6",
+    "/tree/joints/@joint_id=\"joint_z\"/value_source": "6684c5f0a19206627f1a08a6856a8bef74172b328113b499085eb92c20a7a2ed",
+    "/tree/joints/@joint_id=\"joint_z\"/value_source/axis": "56ae857a469aa5a2339a32b6ee0b384589ab8f103f778169c18fe5a06c1cc03a",
+    "/tree/joints/@joint_id=\"joint_z\"/value_source/axis/axis": "20c400557af0eddc0be4d9e0ae86f7ccc2890e8a285005aea2a752951ed94bed",
+    "/tree/links": "167bae4457706402efa9103511df1cce2abea2334489c3b27876e7da6f25e33f",
+    "/tree/links/@link_id=\"frame\"": "c08d764693a04ebd20bc4443987d11fcfe3fc1596d3a35a160619267ed6e3802",
+    "/tree/links/@link_id=\"frame\"/attachments": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "/tree/links/@link_id=\"frame\"/collision": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "/tree/links/@link_id=\"frame\"/link_id": "6403d742dd3b2c3057824808325fa33bf51bd2508d294e9d2204b12a7e0cf79f",
+    "/tree/links/@link_id=\"frame\"/origin": "fb8ad46cb626a4c45d5fdad1bd3e6d722e06e33a0dc72678f15b8db6331af8ab",
+    "/tree/links/@link_id=\"frame\"/origin/rotation_euler_deg": "c42502d9a3cb8c3bf47febeb675bdc762ad27556b8519ed160a0030d65e25a28",
+    "/tree/links/@link_id=\"frame\"/origin/translation": "c42502d9a3cb8c3bf47febeb675bdc762ad27556b8519ed160a0030d65e25a28",
+    "/tree/links/@link_id=\"frame\"/parent_joint": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "/tree/links/@link_id=\"frame\"/visual": "cbcd52af9d3545701ce6786ed22ff844e6606dcba12b310617c894fdcde85d70",
+    "/tree/links/@link_id=\"gantry\"": "059622882a52196f67966ccd28371b6334a81436382fefaf1754943424313297",
+    "/tree/links/@link_id=\"gantry\"/attachments": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "/tree/links/@link_id=\"gantry\"/collision": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "/tree/links/@link_id=\"gantry\"/link_id": "22f8ec7910fa22abcce49b966c34bd24c6007b20db5bc39fe03ff1626d02d510",
+    "/tree/links/@link_id=\"gantry\"/origin": "fb8ad46cb626a4c45d5fdad1bd3e6d722e06e33a0dc72678f15b8db6331af8ab",
+    "/tree/links/@link_id=\"gantry\"/origin/rotation_euler_deg": "c42502d9a3cb8c3bf47febeb675bdc762ad27556b8519ed160a0030d65e25a28",
+    "/tree/links/@link_id=\"gantry\"/origin/translation": "c42502d9a3cb8c3bf47febeb675bdc762ad27556b8519ed160a0030d65e25a28",
+    "/tree/links/@link_id=\"gantry\"/parent_joint": "1ca4764e734115fffa6583a2c5a0c918385a48c25ba53c0597fe1e7e45982d76",
+    "/tree/links/@link_id=\"gantry\"/visual": "ad083437444f27d6637e15fd2229c8fc810b9a9062effb81166bcd9d80aa99da",
+    "/tree/links/@link_id=\"head\"": "d7110f3896e763e4ffb8c199228a59a054615e1d974fee12cc34d323847fdec9",
+    "/tree/links/@link_id=\"head\"/attachments": "3e6792d72333ea3a40652ccaf99f785ca4cef01eb145c6ac3981ee87af639fe7",
+    "/tree/links/@link_id=\"head\"/attachments/@tool_mount.mount_id=\"spindle\"": "60dd1b825d6ebf675650da3bf17db21a01469dadd8098f86e3d935badc071b50",
+    "/tree/links/@link_id=\"head\"/attachments/@tool_mount.mount_id=\"spindle\"/tool_mount": "d9c860efa8c5fb1f87286b36474c6dd7c3045924d5daf5244d3436dba0b7d409",
+    "/tree/links/@link_id=\"head\"/attachments/@tool_mount.mount_id=\"spindle\"/tool_mount/mount_id": "77352a7db9fc47195398edae3e388e04055d9c5848381ab6836ea88b1a03e02f",
+    "/tree/links/@link_id=\"head\"/attachments/@tool_mount.mount_id=\"spindle\"/tool_mount/offset": "29623ed1854c1b8da34f183f500a5370aa9257ed03d5877b80f0cfde5f61de73",
+    "/tree/links/@link_id=\"head\"/attachments/@tool_mount.mount_id=\"spindle\"/tool_mount/offset/rotation_euler_deg": "c42502d9a3cb8c3bf47febeb675bdc762ad27556b8519ed160a0030d65e25a28",
+    "/tree/links/@link_id=\"head\"/attachments/@tool_mount.mount_id=\"spindle\"/tool_mount/offset/translation": "56179fbda7caf4bdc899f07f8fd85bfea973d0123ba372f4db14acfe9676bbb1",
+    "/tree/links/@link_id=\"head\"/attachments/@tool_mount.mount_id=\"spindle\"/tool_mount/tool_axis": "bd142b6c3ab2499e64259b0e2f168cf6198a5d75dce6088a7ab6ebcc90e3f83e",
+    "/tree/links/@link_id=\"head\"/collision": "a06f5bcd0db83362681b5448c401edaf09191a436f1456385d0fc5a663093401",
+    "/tree/links/@link_id=\"head\"/link_id": "db5ef3a0f2df755f0b6116e53d23bd1ac2b6b33e3f36358d3207b9ce5068dec0",
+    "/tree/links/@link_id=\"head\"/origin": "fb8ad46cb626a4c45d5fdad1bd3e6d722e06e33a0dc72678f15b8db6331af8ab",
+    "/tree/links/@link_id=\"head\"/origin/rotation_euler_deg": "c42502d9a3cb8c3bf47febeb675bdc762ad27556b8519ed160a0030d65e25a28",
+    "/tree/links/@link_id=\"head\"/origin/translation": "c42502d9a3cb8c3bf47febeb675bdc762ad27556b8519ed160a0030d65e25a28",
+    "/tree/links/@link_id=\"head\"/parent_joint": "bd0c7f0196c0141ac0458cf2094339c5f711a19082bee21c9c4bfe2210663f9e",
+    "/tree/links/@link_id=\"head\"/visual": "83c09711d17e946d9f7836e26a399c1f1ea0743769aaa19d7efc3ba120fe394e",
+    "/tree/links/@link_id=\"table\"": "1c7190b28f3d0a91d9b98b94a9ca58bfa855aee7f6383d9545663f801b87177b",
+    "/tree/links/@link_id=\"table\"/attachments": "0b6eeafaf5e292373ff2d8e9eae88d0b4526fff85e8d88bbb2cde92d8e95df06",
+    "/tree/links/@link_id=\"table\"/attachments/@workpiece_mount.mount_id=\"table_mount\"": "f59d699d3aa850ca23a541e95a813c5f6d133f1baaa988be436e784ee3d8596b",
+    "/tree/links/@link_id=\"table\"/attachments/@workpiece_mount.mount_id=\"table_mount\"/workpiece_mount": "870dd4e8d4e0a7a4caec9adf202d5fef754bd32a3300c8271ef2d3753010a487",
+    "/tree/links/@link_id=\"table\"/attachments/@workpiece_mount.mount_id=\"table_mount\"/workpiece_mount/mount_id": "f592943f44305a27b5e553d2565dcde531dd2c6f81108651e91f1cf1c8c22dc5",
+    "/tree/links/@link_id=\"table\"/attachments/@workpiece_mount.mount_id=\"table_mount\"/workpiece_mount/offset": "229f69e5b55de9e12e1934a0762c74bbbc9b6512c5fe39aaa20fb2f9c316db2c",
+    "/tree/links/@link_id=\"table\"/attachments/@workpiece_mount.mount_id=\"table_mount\"/workpiece_mount/offset/rotation_euler_deg": "c42502d9a3cb8c3bf47febeb675bdc762ad27556b8519ed160a0030d65e25a28",
+    "/tree/links/@link_id=\"table\"/attachments/@workpiece_mount.mount_id=\"table_mount\"/workpiece_mount/offset/translation": "1e4de926a525cc581e6bdc6da49eb8ac4ff291642a0b712cf8d42c7345f39444",
+    "/tree/links/@link_id=\"table\"/collision": "bd16fd2071e54b0cf6cfe9a5aa80bfee9f9fe8d30a0e3004344d22b89a491c70",
+    "/tree/links/@link_id=\"table\"/link_id": "3eb9810d90d9957321787ba381c23730abce62667d462bd8f2ce8917d6dbea63",
+    "/tree/links/@link_id=\"table\"/origin": "fb8ad46cb626a4c45d5fdad1bd3e6d722e06e33a0dc72678f15b8db6331af8ab",
+    "/tree/links/@link_id=\"table\"/origin/rotation_euler_deg": "c42502d9a3cb8c3bf47febeb675bdc762ad27556b8519ed160a0030d65e25a28",
+    "/tree/links/@link_id=\"table\"/origin/translation": "c42502d9a3cb8c3bf47febeb675bdc762ad27556b8519ed160a0030d65e25a28",
+    "/tree/links/@link_id=\"table\"/parent_joint": "0a4bc91b6369ddc6bbe747774611006e3fd5166a06fccd429acd45f3625a4f9a",
+    "/tree/links/@link_id=\"table\"/visual": "0c6e7e62c141acac07170ac1469e2a229db338a2dfe363adc97145c00aa478bf",
+    "/tree/links/@link_id=\"x_carriage\"": "b007959c5c0c4f6e22692269bdc17a2f75742eee4b243ed3fd25d31fa2b3969e",
+    "/tree/links/@link_id=\"x_carriage\"/attachments": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "/tree/links/@link_id=\"x_carriage\"/collision": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "/tree/links/@link_id=\"x_carriage\"/link_id": "2f3c6bd6dfc0bdce36fdc1f71b8878b9a2b5de783ee5d6bf137f98351403ea39",
+    "/tree/links/@link_id=\"x_carriage\"/origin": "fb8ad46cb626a4c45d5fdad1bd3e6d722e06e33a0dc72678f15b8db6331af8ab",
+    "/tree/links/@link_id=\"x_carriage\"/origin/rotation_euler_deg": "c42502d9a3cb8c3bf47febeb675bdc762ad27556b8519ed160a0030d65e25a28",
+    "/tree/links/@link_id=\"x_carriage\"/origin/translation": "c42502d9a3cb8c3bf47febeb675bdc762ad27556b8519ed160a0030d65e25a28",
+    "/tree/links/@link_id=\"x_carriage\"/parent_joint": "da70021004e9ff5d9e3742855205c60c73fbae81d99b4e88417e42c7f249970f",
+    "/tree/links/@link_id=\"x_carriage\"/visual": "93318826f11841be4c32221c45cc9f9ce7ed4be7ea7462fc5190dce27a679d19",
+    "/tree/root": "6403d742dd3b2c3057824808325fa33bf51bd2508d294e9d2204b12a7e0cf79f",
+    "/workholding": "d638a6acecb0ef5124134577e8de4c84c4f7edb33531fd6fc43c492cfeca3839",
+    "/workholding/@workholding_id=\"table\"": "dad5e59b81c749dd917f01933119e366b0de23d2f78644fe37ea79f8bb19fe27",
+    "/workholding/@workholding_id=\"table\"/attached_to": "3eb9810d90d9957321787ba381c23730abce62667d462bd8f2ce8917d6dbea63",
+    "/workholding/@workholding_id=\"table\"/conductive": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+    "/workholding/@workholding_id=\"table\"/footprint": "8ff508b4a478acfb36f9ec1328472e394c13e4a98111f239ef05e25f84401e0e",
+    "/workholding/@workholding_id=\"table\"/footprint/box": "545e9f0d72c1f926fc89724d6622d388484719fac6b28f6379c7c2674c98f973",
+    "/workholding/@workholding_id=\"table\"/footprint/box/size": "a27e47475721d6944c577590e40854b99fa3a3d38b676b5ae1a4f1cc085859be",
+    "/workholding/@workholding_id=\"table\"/kind": "3eb9810d90d9957321787ba381c23730abce62667d462bd8f2ce8917d6dbea63",
+    "/workholding/@workholding_id=\"table\"/mount_offset": "229f69e5b55de9e12e1934a0762c74bbbc9b6512c5fe39aaa20fb2f9c316db2c",
+    "/workholding/@workholding_id=\"table\"/mount_offset/rotation_euler_deg": "c42502d9a3cb8c3bf47febeb675bdc762ad27556b8519ed160a0030d65e25a28",
+    "/workholding/@workholding_id=\"table\"/mount_offset/translation": "1e4de926a525cc581e6bdc6da49eb8ac4ff291642a0b712cf8d42c7345f39444",
+    "/workholding/@workholding_id=\"table\"/workholding_id": "3eb9810d90d9957321787ba381c23730abce62667d462bd8f2ce8917d6dbea63"
+   },
+   "heads": [
+    {
+     "head_id": "main",
+     "heights": [],
+     "placements": [],
+     "plate": {
+      "auto_trim": false,
+      "material": "aluminium",
+      "shape": {
+       "rectangle": {
+        "depth": 100.0,
+        "width": 140.0
+       }
+      },
+      "thickness_mm": 8.0
+     }
+    }
+   ],
+   "progress": {
+    "completed_steps": [],
+    "current_step": "purpose"
+   },
+   "purpose": {
+    "enclosed": null,
+    "footprint_limit_mm": null,
+    "mains_power_w": null,
+    "materials": [],
+    "part_mass_kg": 0.0,
+    "part_size_mm": [
+     200.0,
+     150.0,
+     40.0
+    ],
+    "priority": "balanced",
+    "processes": [
+     "extrusion"
+    ],
+    "tolerance_mm": 0.1
+   },
+   "tools": [
+    {
+     "catalogue_id": "fdm_direct_drive",
+     "mounting": {
+      "head": {
+       "head_id": "main"
+      }
+     },
+     "params": {},
+     "tool_instance_id": "spindle"
+    }
+   ]
+  },
+  "endstops": [
+   {
+    "actuator": null,
+    "axis": "x",
+    "config_instance": "minx",
+    "end": "min",
+    "endstop_id": "x_min",
+    "hysteresis": 0.05,
+    "input": "x_min",
+    "position_basis": "axis",
+    "trigger_position": 0.0
+   },
+   {
+    "actuator": null,
+    "axis": "y",
+    "config_instance": "miny",
+    "end": "min",
+    "endstop_id": "y_min",
+    "hysteresis": 0.05,
+    "input": "y_min",
+    "position_basis": "axis",
+    "trigger_position": 0.0
+   },
+   {
+    "actuator": null,
+    "axis": "z",
+    "config_instance": "maxz",
+    "end": "max",
+    "endstop_id": "z_max",
+    "hysteresis": 0.05,
+    "input": "z_max",
+    "position_basis": "axis",
+    "trigger_position": 0.0
+   }
+  ],
+  "environment": {
+   "enclosure": null,
+   "floor": true,
+   "light_direction": [
+    0.3,
+    -0.5,
+    -0.8
+   ]
+  },
+  "field_notes": [],
+  "inputs": [
+   {
+    "active_level": true,
+    "input_id": "x_min",
+    "kind": {
+     "endstop": {
+      "endstop_id": "x_min"
+     }
+    },
+    "latency_us": null,
+    "pin": "PD0"
+   },
+   {
+    "active_level": true,
+    "input_id": "y_min",
+    "kind": {
+     "endstop": {
+      "endstop_id": "y_min"
+     }
+    },
+    "latency_us": null,
+    "pin": "PI1"
+   },
+   {
+    "active_level": true,
+    "input_id": "z_max",
+    "kind": {
+     "endstop": {
+      "endstop_id": "z_max"
+     }
+    },
+    "latency_us": null,
+    "pin": "PH15"
+   }
+  ],
+  "kinematics": {
+   "type": "cartesian"
+  },
+  "machine_id": "desktop_bed_slinger_printer",
+  "name": "Desktop bed slinger printer",
+  "peripherals": [
+   {
+    "actuator": 3,
+    "attached_to": "head",
+    "filament_diameter_mm": 1.75,
+    "hotend": "hotend",
+    "min_extrusion_temp_c": 170.0,
+    "name": "Direct-drive FDM extruder",
+    "nozzle_diameter_mm": 0.4,
+    "peripheral_id": "spindle",
+    "retraction_detection_mm": 0.3,
+    "spool": {
+     "density_g_cm3": 1.24,
+     "length_mm": 330000.0,
+     "material": "pla"
+    },
+    "tool_mount": "spindle",
+    "type": "extruder"
+   },
+   {
+    "attached_to": "head",
+    "config_name": "hotend",
+    "designator": "T",
+    "heater_pin": "PE0",
+    "kind": "hotend",
+    "max_temp_c": 300.0,
+    "name": "Hot end",
+    "peripheral_id": "hotend",
+    "sensor_channel": "ADC1_1",
+    "thermal": {
+     "active_level": true,
+     "ambient_c": 25.0,
+     "beta_kelvin": 4066.0,
+     "full_power_rise_c": 500.0,
+     "heater_fault": "normal",
+     "initial_c": 25.0,
+     "parallel_ohms": 0.0,
+     "pullup_ohms": 4700.0,
+     "reference_c": 25.0,
+     "reference_ohms": 100000.0,
+     "sensor_fault": "normal",
+     "sensor_lag_seconds": null,
+     "time_constant_seconds": 150.0
+    },
+    "tool_id": 0,
+    "type": "heater"
+   }
+  ],
+  "pin_bindings": [],
+  "power_on": {
+   "actuator_positions": [
+    [
+     0,
+     125.0
+    ],
+    [
+     1,
+     110.0
+    ],
+    [
+     2,
+     -125.0
+    ]
+   ],
+   "assumed_firmware_zero": true,
+   "homed": false
+  },
+  "probes": [],
+  "processes": [
+   {
+    "process": "extrusion",
+    "tool_mount": "spindle"
+   }
+  ],
+  "schema_version": 2,
+  "tools": [
+   {
+    "accepts": [
+     "extruder"
+    ],
+    "attached_to": "head",
+    "default_tool": null,
+    "mount_id": "spindle",
+    "selected_when": null,
+    "tool_axis": [
+     0.0,
+     0.0,
+     -1.0
+    ]
+   }
+  ],
+  "tree": {
+   "joints": [
+    {
+     "axis_in_parent": [
+      0.0,
+      -1.0,
+      0.0
+     ],
+     "joint_id": "joint_y",
+     "kind": "prismatic",
+     "limits": [
+      0.0,
+      220.0
+     ],
+     "offset": 0.0,
+     "parent_link": "frame",
+     "scale": 1.0,
+     "value_source": {
+      "axis": {
+       "axis": "y"
+      }
+     }
+    },
+    {
+     "axis_in_parent": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "joint_id": "gantry_fixed",
+     "kind": "fixed",
+     "limits": null,
+     "offset": 0.0,
+     "parent_link": "frame",
+     "scale": 1.0,
+     "value_source": {
+      "constant": {
+       "value": 0.0
+      }
+     }
+    },
+    {
+     "axis_in_parent": [
+      1.0,
+      0.0,
+      0.0
+     ],
+     "joint_id": "joint_x",
+     "kind": "prismatic",
+     "limits": [
+      0.0,
+      250.0
+     ],
+     "offset": 0.0,
+     "parent_link": "gantry",
+     "scale": 1.0,
+     "value_source": {
+      "axis": {
+       "axis": "x"
+      }
+     }
+    },
+    {
+     "axis_in_parent": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "joint_id": "joint_z",
+     "kind": "prismatic",
+     "limits": [
+      -250.0,
+      0.0
+     ],
+     "offset": 0.0,
+     "parent_link": "x_carriage",
+     "scale": 1.0,
+     "value_source": {
+      "axis": {
+       "axis": "z"
+      }
+     }
+    }
+   ],
+   "links": [
+    {
+     "attachments": [],
+     "collision": [],
+     "link_id": "frame",
+     "origin": {
+      "rotation_euler_deg": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "parent_joint": null,
+     "visual": [
+      {
+       "color": [
+        0.2,
+        0.26,
+        0.31,
+        1.0
+       ],
+       "material_name": null,
+       "offset": {
+        "rotation_euler_deg": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "translation": [
+         125.0,
+         0.0,
+         -279.75
+        ]
+       },
+       "shape": {
+        "box": {
+         "size": [
+          350.0,
+          540.0,
+          20.0
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "attachments": [
+      {
+       "workpiece_mount": {
+        "mount_id": "table_mount",
+        "offset": {
+         "rotation_euler_deg": [
+          0.0,
+          0.0,
+          0.0
+         ],
+         "translation": [
+          0.0,
+          0.0,
+          -265.75
+         ]
+        }
+       }
+      }
+     ],
+     "collision": [
+      {
+       "conductive": true,
+       "offset": {
+        "rotation_euler_deg": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "translation": [
+         125.0,
+         110.0,
+         -267.75
+        ]
+       },
+       "shape": {
+        "box": {
+         "size": [
+          350.0,
+          320.0,
+          4.0
+         ]
+        }
+       }
+      }
+     ],
+     "link_id": "table",
+     "origin": {
+      "rotation_euler_deg": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "parent_joint": "joint_y",
+     "visual": [
+      {
+       "color": [
+        0.45,
+        0.48,
+        0.5,
+        1.0
+       ],
+       "material_name": null,
+       "offset": {
+        "rotation_euler_deg": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "translation": [
+         125.0,
+         110.0,
+         -267.75
+        ]
+       },
+       "shape": {
+        "box": {
+         "size": [
+          350.0,
+          320.0,
+          4.0
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "attachments": [],
+     "collision": [],
+     "link_id": "gantry",
+     "origin": {
+      "rotation_euler_deg": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "parent_joint": "gantry_fixed",
+     "visual": [
+      {
+       "color": [
+        0.24,
+        0.42,
+        0.54,
+        1.0
+       ],
+       "material_name": null,
+       "offset": {
+        "rotation_euler_deg": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "translation": [
+         125.0,
+         -20.0,
+         10.0
+        ]
+       },
+       "shape": {
+        "box": {
+         "size": [
+          370.0,
+          20.0,
+          20.0
+         ]
+        }
+       }
+      },
+      {
+       "color": [
+        0.24,
+        0.42,
+        0.54,
+        1.0
+       ],
+       "material_name": null,
+       "offset": {
+        "rotation_euler_deg": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "translation": [
+         -50.0,
+         -20.0,
+         -127.875
+        ]
+       },
+       "shape": {
+        "box": {
+         "size": [
+          20.0,
+          20.0,
+          275.75
+         ]
+        }
+       }
+      },
+      {
+       "color": [
+        0.24,
+        0.42,
+        0.54,
+        1.0
+       ],
+       "material_name": null,
+       "offset": {
+        "rotation_euler_deg": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "translation": [
+         300.0,
+         -20.0,
+         -127.875
+        ]
+       },
+       "shape": {
+        "box": {
+         "size": [
+          20.0,
+          20.0,
+          275.75
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "attachments": [],
+     "collision": [],
+     "link_id": "x_carriage",
+     "origin": {
+      "rotation_euler_deg": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "parent_joint": "joint_x",
+     "visual": [
+      {
+       "color": [
+        0.24,
+        0.42,
+        0.54,
+        1.0
+       ],
+       "material_name": null,
+       "offset": {
+        "rotation_euler_deg": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "translation": [
+         0.0,
+         -10.0,
+         -170.0
+        ]
+       },
+       "shape": {
+        "box": {
+         "size": [
+          20.0,
+          10.0,
+          360.0
+         ]
+        }
+       }
+      }
+     ]
+    },
+    {
+     "attachments": [
+      {
+       "tool_mount": {
+        "mount_id": "spindle",
+        "offset": {
+         "rotation_euler_deg": [
+          0.0,
+          0.0,
+          0.0
+         ],
+         "translation": [
+          0.0,
+          50.0,
+          -15.75
+         ]
+        },
+        "tool_axis": [
+         0.0,
+         0.0,
+         -1.0
+        ]
+       }
+      }
+     ],
+     "collision": [
+      {
+       "conductive": true,
+       "offset": {
+        "rotation_euler_deg": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "translation": [
+         0.0,
+         50.0,
+         -4.0
+        ]
+       },
+       "shape": {
+        "box": {
+         "size": [
+          140.0,
+          100.0,
+          8.0
+         ]
+        }
+       }
+      }
+     ],
+     "link_id": "head",
+     "origin": {
+      "rotation_euler_deg": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "translation": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "parent_joint": "joint_z",
+     "visual": [
+      {
+       "color": [
+        0.62,
+        0.66,
+        0.7,
+        1.0
+       ],
+       "material_name": null,
+       "offset": {
+        "rotation_euler_deg": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "translation": [
+         0.0,
+         50.0,
+         -4.0
+        ]
+       },
+       "shape": {
+        "box": {
+         "size": [
+          140.0,
+          100.0,
+          8.0
+         ]
+        }
+       }
+      },
+      {
+       "color": [
+        0.17,
+        0.33,
+        0.52,
+        1.0
+       ],
+       "material_name": null,
+       "offset": {
+        "rotation_euler_deg": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "translation": [
+         0.0,
+         50.0,
+         31.5
+        ]
+       },
+       "shape": {
+        "box": {
+         "size": [
+          48.0,
+          42.0,
+          63.0
+         ]
+        }
+       }
+      },
+      {
+       "color": [
+        0.62,
+        0.29,
+        0.11,
+        1.0
+       ],
+       "material_name": null,
+       "offset": {
+        "rotation_euler_deg": [
+         0.0,
+         0.0,
+         0.0
+        ],
+        "translation": [
+         0.0,
+         50.0,
+         -4.0
+        ]
+       },
+       "shape": {
+        "cylinder": {
+         "height": 8.0,
+         "radius": 4.0
+        }
+       }
+      }
+     ]
+    }
+   ],
+   "root": "frame"
+  },
+  "workholding": [
+   {
+    "attached_to": "table",
+    "conductive": true,
+    "footprint": {
+     "box": {
+      "size": [
+       350.0,
+       320.0,
+       4.0
+      ]
+     }
+    },
+    "kind": "table",
+    "mount_offset": {
+     "rotation_euler_deg": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "translation": [
+      0.0,
+      0.0,
+      -265.75
+     ]
+    },
+    "workholding_id": "table"
+   }
+  ]
+ },
+ "ready": true
+}

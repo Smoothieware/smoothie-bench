@@ -1,0 +1,10 @@
+youngs_modulus_n_mm2 = 206000.0
+density_kg_mm3 = 7.85e-6
+safety_factor = 0.8
+source = "https://www.thk.com/eu/en/products/ball_screw/selection/0007/ — permissible rotational speed, equation (7)"
+
+[end_support_factor]
+fixed_free = 1.875
+supported_supported = 3.142
+fixed_supported = 3.927
+fixed_fixed = 4.73

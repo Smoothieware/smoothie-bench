@@ -5,6 +5,22 @@
  */
 export type ApiDefaults = { 
 /**
+ * Listen address of the API and UI.
+ */
+bind: string, 
+/**
+ * Listen port of the API and UI.
+ */
+port: number, 
+/**
  * Enables the HTTP shutdown endpoint.
  */
-allow_shutdown_endpoint: boolean, };
+allow_shutdown_endpoint: boolean, 
+/**
+ * Serves the built UI at `/`.
+ */
+serve_ui: boolean, 
+/**
+ * Folder of the built UI; empty means the one next to the server.
+ */
+ui_dir: string, };

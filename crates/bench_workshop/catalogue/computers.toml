@@ -212,7 +212,7 @@ places = "wd"
 support = "rule"
 shape = "box"
 color = "#2d6cdf"
-variants = ["USB cable", "USB stick", "SD card", "SD card reader"]
+variants = [{ v = "USB cable", size_mm = [120, 60, 12], mass_g = 40 }, { v = "USB stick", size_mm = [56, 20, 10], mass_g = 12 }, { v = "SD card", size_mm = [32, 24, 2.1], mass_g = 2 }, { v = "SD card reader", size_mm = [52, 26, 12], mass_g = 15 }]
 
 [[family]]
 id = "network_gear"
@@ -228,7 +228,7 @@ places = "swd"
 support = "visual_only"
 shape = "box"
 color = "#3a3f47"
-variants = ["Ethernet switch", "Ethernet cable", "Wi-Fi bridge"]
+variants = ["Ethernet switch", { v = "Ethernet cable", size_mm = [160, 60, 14], mass_g = 60 }, { v = "Wi-Fi bridge", size_mm = [120, 80, 90], mass_g = 180 }]
 
 [[family]]
 id = "webcam_stand"
@@ -259,7 +259,7 @@ places = "sd"
 support = "partial"
 shape = "box"
 color = "#2d3138"
-variants = ["Keyboard", "Mouse", "Numpad macro keys", "Monitor arm"]
+variants = ["Keyboard", { v = "Mouse", size_mm = [66, 118, 38], mass_g = 90 }, { v = "Numpad macro keys", size_mm = [150, 200, 24], mass_g = 350 }, { v = "Monitor arm", size_mm = [500, 200, 420], mass_g = 2400 }]
 
 [[family]]
 id = "printer_office"
@@ -275,4 +275,4 @@ places = "s"
 support = "visual_only"
 shape = "box"
 color = "#d8dbe0"
-variants = ["Label printer", "Document printer"]
+variants = [{ v = "Label printer", size_mm = [220, 150, 140], mass_g = 1800 }, "Document printer"]

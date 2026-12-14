@@ -3,7 +3,7 @@
 
 use super::*;
 
-/// One loop turn without sockets: unless paused, handle up to 64 available items (`next` returns `None` when
+/// One loop turn without sockets: unless paused, handle up to 64 available items (fewer when they take long) (`next` returns `None` when
 /// the source is empty, which completes pending declarations), then pace and flush. Returns the items handled.
 pub fn pump(
     sim: &mut Simulation,
@@ -24,6 +24,7 @@ pub(crate) fn pump_items(
 ) -> usize {
     let mut handled = 0;
     if consume {
+        let started = std::time::Instant::now();
         while handled < ITEMS_PER_PUMP {
             let Some(item) = next() else {
                 sim.on_idle();
@@ -31,6 +32,9 @@ pub(crate) fn pump_items(
             };
             sim.on_item(item);
             handled += 1;
+            if started.elapsed() >= PUMP_TIME_BUDGET {
+                break;
+            }
         }
     }
     sim.pace(wall_now_us);

@@ -19,6 +19,8 @@ mod devices;
 mod fittings;
 #[path = "engine/shop.rs"]
 mod shop;
+#[path = "engine/stacking.rs"]
+mod stacking;
 #[path = "engine/workflows.rs"]
 mod workflows;
 

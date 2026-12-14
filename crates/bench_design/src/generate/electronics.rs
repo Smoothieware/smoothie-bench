@@ -37,6 +37,7 @@ pub(super) enum DeviceWiring {
 struct Need {
     key: String,
     capability: PinCapability,
+    /// Empty when any free pin of the capability will do.
     preferred: &'static str,
 }
 
@@ -45,6 +46,7 @@ pub(super) fn solve(
     axes: &[(&str, EndstopChoice, EndstopChoice)],
     tools: (&[(&ToolChoice, DeviceWiring)], Option<&ToolChoice>),
     motion_actuators: usize,
+    outputs: &[super::accessories::Output<'_>],
     findings: &mut Vec<DesignFinding>,
 ) -> DesignWiring {
     let mut needs = Vec::new();
@@ -91,7 +93,16 @@ pub(super) fn solve(
             capability: PinCapability::Gpio,
             preferred: "PH6",
         });
+        if super::touch_probe::is_deployable(&probe.catalogue_id) {
+            needs.push(Need { key: spindle_key(probe, "deploy"), capability: PinCapability::Gpio, preferred: "" });
+        }
     }
+
+    needs.extend(outputs.iter().map(|output| Need {
+        key: output.pin_key(),
+        capability: PinCapability::Gpio,
+        preferred: "",
+    }));
 
     let catalogue = prime_catalogue();
     let mut taken: BTreeSet<_> = ["PH13", "PH12", "PD6", "PD5"].into_iter().map(str::to_owned).collect();

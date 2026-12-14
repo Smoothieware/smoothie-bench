@@ -5,7 +5,7 @@
 //! records and loads the replacement setup. Replay sessions retain strict setup matching.
 use crate::replay_source::ReplaySource;
 use crate::run::Simulation;
-use crate::session_state::{self, definition_hash, state_path};
+use crate::session_state::{self, definition_hash, previous_path, state_path};
 use crate::session_journal::{
     checkpoint_path, journal_path, periodic_gap, periodic_path, read_checkpoint, read_items_with_ends, JournalItem,
     SessionJournal,
@@ -150,6 +150,7 @@ impl Recorder {
             let _ = std::fs::remove_file(checkpoint_path(&path));
             let _ = std::fs::remove_file(periodic_path(&path));
             let _ = std::fs::remove_file(state_path(&path));
+            let _ = std::fs::remove_file(previous_path(&path));
         }
         let opened = SessionJournal::open(&path, if resume { valid_len } else { 0 });
         let journal = match opened {
@@ -263,27 +264,33 @@ fn restore(
         .flatten()
         .and_then(|setup| setup.to_json().ok())
         .map_or(0, |json| definition_hash(&json));
-    let outcome = session_state::read(journal, hash).and_then(|saved| {
-        let Some(saved) = saved else { return Ok(0) };
-        let covered = ends
-            .iter()
-            .position(|end| *end == saved.journal_next_offset)
-            .ok_or("it does not end at an intact journal item")?;
-        if let Err(because) = sim.load_state(configuration.generation, &saved.state) {
-            sim.rebuild_empty();
-            return Err(because);
-        }
-        Ok(covered + 1)
-    });
-    outcome.unwrap_or_else(|because| {
-        let _ = std::fs::remove_file(state_path(journal));
-        logger.log(LogEvent::Decision {
-            topic: "simulator.recovery".into(),
-            chosen: "ignore the state file and replay the whole journal".into(),
-            because: because.into(),
+    for path in [state_path(journal), previous_path(journal)] {
+        let outcome = session_state::read(&path, hash).and_then(|saved| {
+            let Some(saved) = saved else { return Ok(0) };
+            let covered = ends
+                .iter()
+                .position(|end| *end == saved.journal_next_offset)
+                .ok_or("it does not end at an intact journal item")?;
+            if let Err(because) = sim.load_state(configuration.generation, &saved.state) {
+                sim.rebuild_empty();
+                return Err(because);
+            }
+            Ok(covered + 1)
         });
-        0
-    })
+        match outcome {
+            Ok(0) => {}
+            Ok(covered) => return covered,
+            Err(because) => {
+                let _ = std::fs::remove_file(&path);
+                logger.log(LogEvent::Decision {
+                    topic: "simulator.recovery".into(),
+                    chosen: "ignore a state file".into(),
+                    because: because.into(),
+                });
+            }
+        }
+    }
+    0
 }
 
 fn same_live_machine(first: Option<&JournalItem>, machine_id: &str, definition_json: &str) -> bool {

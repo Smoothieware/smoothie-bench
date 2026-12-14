@@ -1,4 +1,5 @@
 //! Resolves a guided design into the ordinary machine definition, using catalogue entries as inputs.
+mod accessories;
 mod advice;
 mod axes;
 mod changer;
@@ -11,11 +12,13 @@ mod linear_delta;
 mod persistence;
 mod physics;
 mod presets;
+mod purpose_rules;
 mod rotary_delta;
 mod router;
 mod router_parts;
 mod router_rules;
 mod scara;
+mod screw_chart;
 mod saved_advice;
 mod tools;
 mod trunnion;
@@ -82,6 +85,8 @@ pub struct DesignEvaluation {
     pub charts: Vec<DesignChart>,
     /// Numerical estimates with their inputs, provenance and known limits.
     pub estimates: Vec<DesignEstimate>,
+    /// The drive, guide, motor and switch choices the generator used, saved rows and catalogue defaults alike.
+    pub axis_choices: Vec<bench_config::definition::design::AxisDesign>,
     /// Firmware-side pins selected or assigned in the wizard.
     pub wiring: Option<DesignWiring>,
     /// All requirements for creating or updating a machine were met.
@@ -99,6 +104,10 @@ pub struct DesignChart {
     pub y_unit: String,
     pub series: Vec<[f64; 2]>,
     pub source: String,
+    /// The design's own point on the x axis, when the chart knows it.
+    pub operating_x: Option<f64>,
+    /// A name for each point of `series`, for charts whose x is a part number rather than a length.
+    pub point_labels: Vec<String>,
 }
 
 /// A rectangular area traced by a tool in its ordinary machine coordinates.
@@ -123,6 +132,7 @@ impl DesignEvaluation {
             plate_outlines: Vec::new(),
             charts: Vec::new(),
             estimates: Vec::new(),
+            axis_choices: Vec::new(),
             wiring: None,
             ready: false,
         }
@@ -311,24 +321,37 @@ pub fn evaluate_design(
         ));
     }
     let mut visual_accessories = Vec::new();
+    let mut outputs = Vec::new();
     let mut changers = Vec::new();
     for accessory in &design.accessories {
         let entry = lookup(catalogue, &accessory.catalogue_id, CatalogueCategory::Accessory)
             .or_else(|| lookup(catalogue, &accessory.catalogue_id, CatalogueCategory::Changer));
         let evaluated = entry.and_then(|entry| entry.evaluate(&values(&accessory.params)).ok());
         if let (Some(entry), Some(part)) = (entry, evaluated) {
-            if entry.maps_to == crate::CatalogueMapping::Unmodelled {
-                visual_accessories.push((accessory, part));
-                continue;
-            }
             if let Some(kind) = changer::kind(&entry.id) {
                 changers.push(changer::Changer { placement: accessory, kind, name: entry.name.clone(), part });
                 continue;
             }
+            if accessories::Output::handles(entry.maps_to) {
+                let (name, mapping) = (entry.name.clone(), entry.maps_to);
+                outputs.push(accessories::Output { placement: accessory, name, mapping });
+            } else if entry.maps_to != crate::CatalogueMapping::Unmodelled {
+                result.findings.push(advice::warning(
+                    design,
+                    ("WIZ_ACCESSORY_VISUAL_ONLY", "accessories"),
+                    &accessory.instance_id,
+                    format!("{} is only drawn; it is not wired or simulated.", entry.name),
+                    &serde_json::json!(entry.id),
+                    vec!["The guided generator writes fans, relay loads and tool changers.".into()],
+                    None,
+                ));
+            }
+            visual_accessories.push((accessory, part));
+            continue;
         }
         let message = entry.map_or_else(
             || format!("Accessory {} is unavailable.", accessory.catalogue_id),
-            |entry| format!("{} is catalogued but cannot be written by this generator.", entry.name),
+            |entry| format!("The settings of {} are not valid.", entry.name),
         );
         result.findings.push(blocking(
             "WIZ_ACCESSORY_GENERATOR",
@@ -345,9 +368,9 @@ pub fn evaluate_design(
             "The head's spindle serves one tool changer.",
         ));
     }
-    let probes = tools.iter().filter(|row| row.entry.id == touch_probe::CATALOGUE_ID).count();
+    let probes = tools.iter().filter(|row| touch_probe::is_probe(&row.entry.id)).count();
     let mut devices: Vec<&ResolvedTool<'_>> =
-        tools.iter().filter(|row| row.entry.id != touch_probe::CATALOGUE_ID).collect();
+        tools.iter().filter(|row| !touch_probe::is_probe(&row.entry.id)).collect();
     // The first device sets the machine's physics; a spindle leads because milling loads the frame most.
     devices.sort_by_key(|row| tools::role(row) != Some(tools::ToolRole::Spindle));
     let extruders = devices.iter().filter(|row| tools::role(row) == Some(tools::ToolRole::Extruder)).count();
@@ -386,10 +409,11 @@ pub fn evaluate_design(
             return result;
         }
     }
-    let probe = tools.iter().find(|row| row.entry.id == touch_probe::CATALOGUE_ID);
-    let set = tools::ToolSet { devices, probe, changers };
+    let probe = tools.iter().find(|row| touch_probe::is_probe(&row.entry.id));
+    let set = tools::ToolSet { devices, probe, changers, outputs };
     router::generate(request, machine_id, catalogue, &set, frame, &settings, &mut result);
     place_visual_accessories(&visual_accessories, &mut result);
+    purpose_rules::evaluate(design, &tools, &mut result.findings);
     result
 }
 

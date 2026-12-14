@@ -109,6 +109,8 @@ pub(super) fn beam_charts(frame: &CatalogueFrameClass, span: f64, tolerance: f64
         label: "Gantry beam lateral stiffness estimate".into(),
         x_unit: "mm".into(),
         y_unit: "N/mm".into(),
+        operating_x: Some(span),
+        point_labels: Vec::new(),
         series,
         source: format!("Catalogue {} section data, simply supported centre load (48EI/L³).", frame.material),
     }, DesignChart {
@@ -116,6 +118,8 @@ pub(super) fn beam_charts(frame: &CatalogueFrameClass, span: f64, tolerance: f64
         label: "Beam load at target deflection".into(),
         x_unit: "mm".into(),
         y_unit: "N".into(),
+        operating_x: Some(span),
+        point_labels: Vec::new(),
         series: load_series,
         source: format!("Catalogue {} section data and target deflection {tolerance:.6} mm. Allowed centre load is stiffness multiplied by deflection.", frame.material),
     }]

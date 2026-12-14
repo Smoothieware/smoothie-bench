@@ -21,11 +21,11 @@ mod shutdown;
 #[command(name = "smoothie-bench", version, about = "Simulated Smoothieboards and machines")]
 struct Args {
     /// Listen address.
-    #[arg(long, default_value = "127.0.0.1")]
-    bind: String,
+    #[arg(long)]
+    bind: Option<String>,
     /// Listen port.
-    #[arg(long, default_value_t = 9000)]
-    port: u16,
+    #[arg(long)]
+    port: Option<u16>,
     /// Data directory (default `$XDG_DATA_HOME/smoothie-bench`, else `~/.local/share/smoothie-bench`).
     #[arg(long)]
     data_dir: Option<PathBuf>,
@@ -49,11 +49,11 @@ struct Args {
     #[arg(long)]
     simulator_binary: Option<PathBuf>,
     /// Select a hardware, Mesa software, automatic or disabled renderer.
-    #[arg(long, default_value = "auto", value_parser = ["auto", "gpu", "software", "off"])]
-    render: String,
+    #[arg(long, value_parser = ["auto", "gpu", "software", "off"])]
+    render: Option<String>,
     /// Number of independent renderer processes sharing the request queue.
-    #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u8).range(1..=8))]
-    render_workers: u8,
+    #[arg(long, value_parser = clap::value_parser!(u8).range(1..=8))]
+    render_workers: Option<u8>,
     /// Renderer executable (default: `smoothie-bench-render` next to this executable).
     #[arg(long)]
     renderer_binary: Option<PathBuf>,
@@ -62,8 +62,8 @@ struct Args {
     #[arg(long, requires = "simulate", conflicts_with = "replay")]
     board: bool,
     /// Host HTTP port of board0; its WebSocket port is the next one.
-    #[arg(long, default_value_t = 9014)]
-    board_port_base: u16,
+    #[arg(long)]
+    board_port_base: Option<u16>,
     /// Firmware executable (default: `smoothie-bench-firmware` next to this executable).
     #[arg(long)]
     firmware: Option<PathBuf>,
@@ -109,22 +109,57 @@ fn load_settings(path: Option<PathBuf>) -> Settings {
     Settings::load(&path, &env).unwrap_or_else(|error| fail(&format!("configuration: {error}")))
 }
 
+/// The settings file and environment, with the command-line flags on top.
+fn startup_settings(args: &Args) -> Settings {
+    let mut settings = load_settings(args.config.clone());
+    let path = |value: &PathBuf| serde_json::Value::from(value.to_string_lossy().into_owned());
+    let flags = [
+        ("api.bind", args.bind.clone().map(Into::into)),
+        ("api.port", args.port.map(Into::into)),
+        ("api.ui_dir", args.ui_dir.as_ref().map(path)),
+        ("paths.data_dir", args.data_dir.as_ref().map(path)),
+        ("boards.port_base", args.board_port_base.map(Into::into)),
+        ("boards.firmware", args.firmware.as_ref().map(path)),
+        ("boards.allow_unpinned_firmware", args.allow_unpinned_firmware.then_some(true.into())),
+        ("render.backend", args.render.clone().map(Into::into)),
+        ("render.processes", args.render_workers.map(Into::into)),
+    ];
+    for (key, value) in flags {
+        if let Some(value) = value {
+            settings.flag(key, value);
+        }
+    }
+    settings
+}
+
 fn next_to_exe(args_value: Option<&PathBuf>, name: &str) -> PathBuf {
     args_value.cloned().unwrap_or_else(|| {
         std::env::current_exe().map_or_else(|_| PathBuf::from(name), |exe| exe.with_file_name(name))
     })
 }
 
-/// The UI directory to serve: the flag, else `<exe dir>/ui` or `./ui/dist` when they hold an `index.html`.
-fn find_ui_dir(args: &Args) -> Option<PathBuf> {
-    if args.no_ui {
+/// The UI directory to serve: the flag or setting, else `<exe dir>/ui` or `./ui/dist` when they hold an `index.html`.
+fn find_ui_dir(args: &Args, settings: &Settings) -> Option<PathBuf> {
+    if args.no_ui || !settings.is_on("api.serve_ui") {
         return None;
     }
-    if let Some(dir) = &args.ui_dir {
-        return Some(dir.clone());
+    let configured = settings.text("api.ui_dir");
+    if !configured.is_empty() {
+        return Some(PathBuf::from(configured));
     }
     let beside = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|p| p.join("ui")));
     [beside, Some(PathBuf::from("ui/dist"))]
+        .into_iter()
+        .flatten()
+        .find(|dir| dir.join("index.html").is_file())
+}
+
+/// The staged smoothie-control web app: `BENCH_CONTROL_DIR`, else `<exe dir>/control` or `./third_party/smoothie-control-dist`
+/// when they hold an `index.html` (staged by `tools/stage_control.sh`).
+fn find_control_dir() -> Option<PathBuf> {
+    let configured = std::env::var_os("BENCH_CONTROL_DIR").map(PathBuf::from);
+    let beside = std::env::current_exe().ok().and_then(|exe| exe.parent().map(|p| p.join("control")));
+    [configured, beside, Some(PathBuf::from("third_party/smoothie-control-dist"))]
         .into_iter()
         .flatten()
         .find(|dir| dir.join("index.html").is_file())
@@ -184,16 +219,20 @@ async fn main() {
         .unwrap_or_else(|error| fail(&format!("cannot watch SIGTERM: {error}")));
     let args = Args::parse();
     let logger: Arc<dyn BenchLogger> = Arc::new(TerminalLogger);
-    let data_dir = args.data_dir.clone().unwrap_or_else(default_data_dir);
+    let settings = Arc::new(startup_settings(&args));
+    let configured = |key: &str| Some(settings.text(key)).filter(|text| !text.is_empty()).map(PathBuf::from);
+    let data_dir = configured("paths.data_dir").unwrap_or_else(default_data_dir);
+    let (port, board_port_base) = (settings.number("api.port"), settings.number("boards.port_base"));
     let _root_lock = shutdown::lock_root(&data_dir)
         .unwrap_or_else(|error| fail(&format!("cannot lock {}: {error}", data_dir.display())));
     let config = ApiConfig {
-        settings: Arc::new(load_settings(args.config.clone())),
+        settings: Arc::clone(&settings),
         data_dir: data_dir.clone(),
         dev_origin: args.dev_origin.clone(),
-        api_port: Some(args.port),
-        board_port_base: args.board_port_base,
-        ui_dir: find_ui_dir(&args),
+        api_port: Some(port),
+        board_port_base,
+        ui_dir: find_ui_dir(&args, &settings),
+        control_dir: find_control_dir(),
         ..ApiConfig::default()
     };
     let state = AppState::new(config, Arc::clone(&logger));
@@ -216,10 +255,10 @@ async fn main() {
         simulator_args.push(format!("--stock={}", absolute.display()));
     }
     state.runtime.configure(RuntimeOptions {
-        firmware: next_to_exe(args.firmware.as_ref(), "smoothie-bench-firmware"),
+        firmware: next_to_exe(configured("boards.firmware").as_ref(), "smoothie-bench-firmware"),
         simulator: binary.clone(),
         simulator_args: simulator_args.clone(),
-        is_unpinned_allowed: args.allow_unpinned_firmware,
+        is_unpinned_allowed: settings.is_on("boards.allow_unpinned_firmware"),
     });
     if let Some(speed) = args.replay_speed {
         simulator_args.push(format!("--replay-speed={speed}"));
@@ -233,7 +272,7 @@ async fn main() {
     let mut session: Option<LiveSession> = None;
     if args.board {
         if let Some(machine_id) = &args.simulate {
-            if let Err(error) = start_board0(&state, &data_dir, machine_id, args.board_port_base) {
+            if let Err(error) = start_board0(&state, &data_dir, machine_id, board_port_base) {
                 fail(&format!("cannot start board0 of {machine_id}: {error}"));
             }
         }
@@ -247,13 +286,13 @@ async fn main() {
             Err(error) => fail(&format!("cannot start the live session of {machine_id}: {error}")),
         }
     }
-    if args.simulate.is_none() {
+    if args.simulate.is_none() && settings.is_on("boards.autostart") {
         autostart(&state);
     }
     if let Some(started) = &session {
         http::recordings::auto_start(&state, &started.handle.machine_id).await;
     }
-    let address = format!("{}:{}", args.bind, args.port);
+    let address = format!("{}:{port}", settings.text("api.bind"));
     let listener = match tokio::net::TcpListener::bind(&address).await {
         Ok(listener) => listener,
         Err(error) => {
@@ -262,14 +301,14 @@ async fn main() {
         }
     };
     let local = listener.local_addr().map_or(address, |a: SocketAddr| a.to_string());
-    let renderer_tasks = if args.render == "off" {
+    let renderer_tasks = if settings.text("render.backend") == "off" {
         Vec::new()
     } else {
         let renderer = next_to_exe(args.renderer_binary.as_ref(), "smoothie-bench-render");
         let (restart_renderer, jobs, task) = bench_server::supervise::start_service(
             renderer,
-            args.render,
-            args.render_workers,
+            settings.text("render.backend"),
+            u8::try_from(settings.number("render.processes")).unwrap_or(1),
             Arc::clone(&state.renderer),
             Arc::clone(&state.renderer_gpu),
             Arc::clone(&logger),

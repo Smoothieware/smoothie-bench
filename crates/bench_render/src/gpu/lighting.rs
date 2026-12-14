@@ -280,8 +280,19 @@ pub(super) fn shadow_projection(vertices: &[Vertex], to_key: Vec3) -> Option<Mat
     for vertex in vertices {
         let position = Vec3::from_array(vertex.position_camera);
         let point = Vec3::new(right.dot(position), up.dot(position), forward.dot(position));
-        min = min.min(point);
-        max = max.max(point);
+        // The floor (label class 5) only receives shadows. A directional shadow has its caster's
+        // light-plane position, so only casters set the map's width and height: including the
+        // ten-metre floor there would leave a few texels for the whole machine.
+        let is_floor = vertex.label >> 16 == 5;
+        if !is_floor {
+            min = min.min(point);
+            max = max.max(point);
+        }
+        min.z = min.z.min(point.z);
+        max.z = max.z.max(point.z);
+    }
+    if !(min.x.is_finite() && min.y.is_finite()) {
+        return None;
     }
     // Leave one millimetre around the state-dependent bounds for PCF and the outermost geometry.
     min -= Vec3::ONE;

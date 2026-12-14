@@ -531,3 +531,20 @@ fn running_acknowledgements_bound_grants_to_the_board_clock_after_restart() {
 
 /// A sink whose firmware end is gone.
 struct Gone;
+
+/// A turn over heavy items ends on its time budget, so requests are served between them (the max-speed
+/// replay 503), and the remaining items are handled by later turns.
+#[test]
+fn a_pump_turn_over_slow_items_ends_early() {
+    let mut sim = simulation(mill(), vec![]);
+    let mut left = 8;
+    let mut next = || {
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        (left > 0).then(|| {
+            left -= 1;
+            PipelineItem::Events(Vec::new())
+        })
+    };
+    let handled = pump(&mut sim, &mut next, &mut Recorder::default(), 0);
+    assert!((1..8).contains(&handled), "handled {handled}");
+}

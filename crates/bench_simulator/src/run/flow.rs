@@ -101,6 +101,8 @@ impl Simulation {
                 .machine
                 .as_ref()
                 .map_or(window, |machine| super::endstops::grant_window(machine, track, window));
+            let board_window =
+                if armed { board_window.min(super::probes::ARMED_WINDOW_US) } else { board_window };
             let pending_override_us = pending_override_us
                 .into_iter()
                 .chain(track.endstop_edges.iter().map(|(edge, _)| edge.at.0))

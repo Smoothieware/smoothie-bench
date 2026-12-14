@@ -3,4 +3,12 @@
 /**
  * A capability curve with explicit units and source.
  */
-export type DesignChart = { id: string, label: string, x_unit: string, y_unit: string, series: Array<[number, number]>, source: string, };
+export type DesignChart = { id: string, label: string, x_unit: string, y_unit: string, series: Array<[number, number]>, source: string, 
+/**
+ * The design's own point on the x axis, when the chart knows it.
+ */
+operating_x: number | null, 
+/**
+ * A name for each point of `series`, for charts whose x is a part number rather than a length.
+ */
+point_labels: Array<string>, };

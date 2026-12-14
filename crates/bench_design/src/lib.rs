@@ -5,6 +5,7 @@ mod generate;
 mod geometry;
 mod heights;
 mod layout;
+mod layout_trim;
 mod model;
 mod thumbnail;
 mod validate;

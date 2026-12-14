@@ -3,7 +3,7 @@
 //! The first device keeps the identifiers earlier saved machines were generated with (`hotend`,
 //! actuator 3, tool 0). Every further extruder takes the next actuator and tool number.
 use super::{advice, electronics, number, DesignFinding, ResolvedTool};
-use crate::CatalogueMapping;
+use crate::{CatalogueMapping, CatalogueSupport};
 use bench_config::definition::design::HeadDesign;
 use bench_config::definition::{
     ActuatorBinding, ActuatorRole, ActuatorUnit, Attachment, ExtruderDefinition, FallPolicy, HeaterDefinition,
@@ -19,6 +19,8 @@ use bench_types::{ActuatorId, LinkId, ToolId};
 const VISUAL_ONLY: [&str; 2] = ["drag_knife", "sensor_laser_height"];
 /// The board drives extruder `t` with actuator `3 + t`, and a Prime board has six actuators.
 pub(super) const MAX_EXTRUDERS: usize = 3;
+/// Height of a head camera's viewpoint above the head's tool height.
+const CAMERA_STANDOFF_MM: f64 = 100.0;
 const TOOL_AXIS: [f64; 3] = [0.0, 0.0, -1.0];
 
 /// What a head tool does.
@@ -28,6 +30,8 @@ pub(super) enum ToolRole {
     Laser,
     Extruder,
     Pen,
+    /// A camera that follows the head and can be rendered.
+    Camera,
     /// Drawn on the head and reported as unsimulated.
     VisualOnly,
 }
@@ -37,7 +41,7 @@ impl ToolRole {
     pub(super) fn wiring(self) -> electronics::DeviceWiring {
         match self {
             Self::Extruder => electronics::DeviceWiring::Extruder,
-            Self::VisualOnly => electronics::DeviceWiring::None,
+            Self::VisualOnly | Self::Camera => electronics::DeviceWiring::None,
             Self::Spindle | Self::Laser | Self::Pen => electronics::DeviceWiring::Powered,
         }
     }
@@ -46,10 +50,18 @@ impl ToolRole {
 /// The role of a tool, or `None` when this generator cannot write it.
 pub(super) fn role(tool: &ResolvedTool<'_>) -> Option<ToolRole> {
     match tool.entry.maps_to {
+        // The drill block is a body without speed or collet data, and its drills cannot run together.
+        _ if tool.entry.id == "drill_unit" => Some(ToolRole::VisualOnly),
         CatalogueMapping::Spindle => Some(ToolRole::Spindle),
         CatalogueMapping::Laser => Some(ToolRole::Laser),
         CatalogueMapping::Extruder => Some(ToolRole::Extruder),
+        CatalogueMapping::Camera => Some(ToolRole::Camera),
         _ if tool.entry.id == "pen_servo_lift" => Some(ToolRole::Pen),
+        // The touch probe has its own wiring and is never a device.
+        _ if super::touch_probe::is_probe(&tool.entry.id) => None,
+        // Grippers and pick-and-place nozzles have geometry but no virtual pickup or release yet.
+        CatalogueMapping::Unmodelled | CatalogueMapping::Gripper => Some(ToolRole::VisualOnly),
+        _ if tool.entry.support == CatalogueSupport::VisualOnly => Some(ToolRole::VisualOnly),
         _ if VISUAL_ONLY.contains(&tool.entry.id.as_str()) => Some(ToolRole::VisualOnly),
         _ => None,
     }
@@ -79,6 +91,7 @@ pub(super) struct ToolSet<'a, 'b> {
     pub devices: Vec<&'a ResolvedTool<'b>>,
     pub probe: Option<&'a ResolvedTool<'b>>,
     pub changers: Vec<super::changer::Changer<'a>>,
+    pub outputs: Vec<super::accessories::Output<'a>>,
 }
 
 /// Reads a spindle's limits, reporting what is missing.
@@ -112,8 +125,23 @@ fn accepts(role: ToolRole) -> Vec<ToolKind> {
             ToolKind::VBit,
             ToolKind::FaceMill,
         ],
-        ToolRole::VisualOnly => Vec::new(),
+        ToolRole::VisualOnly | ToolRole::Camera => Vec::new(),
     }
+}
+
+/// Intrinsic XYZ Euler angles, degrees, that turn a camera (looking along local minus Z) from `position` towards
+/// `target`; the roll is left at zero. A target at the position keeps the camera looking down.
+fn aim_rotation(position: [f64; 3], target: [f64; 3]) -> [f64; 3] {
+    let delta = [target[0] - position[0], target[1] - position[1], target[2] - position[2]];
+    let length = delta.iter().map(|value| value * value).sum::<f64>().sqrt();
+    if length < 1e-9 {
+        return [0.0; 3];
+    }
+    let direction = delta.map(|value| value / length);
+    // Rx(a) Ry(b) (0, 0, -1) = (-sin b, cos b sin a, -cos b cos a).
+    let b = (-direction[0]).asin();
+    let a = direction[1].atan2(-direction[2]);
+    [a.to_degrees(), b.to_degrees(), 0.0]
 }
 
 /// Draws one tool on the head link and declares its mount.
@@ -122,6 +150,7 @@ pub(super) fn attach(
     head: &HeadDesign,
     device: &Device<'_, '_>,
     cutter: Option<&ToolDefinition>,
+    aim: [f64; 3],
 ) {
     let tool = device.tool;
     let mounting = crate::layout::tool_transform(head, tool);
@@ -131,6 +160,30 @@ pub(super) fn attach(
         return;
     };
     link.visual.extend(tool.part.visuals.iter().map(|visual| crate::layout::place_visual(visual, mounting)));
+    if device.role == ToolRole::Camera {
+        // The viewpoint is a fixed stand-off above the head's tool height, as a real head camera looks
+        // past the tool at the part. The catalogue gives neither this height nor optics: both are the
+        // bench's assumptions.
+        // A side camera sits at its own mount and looks at the working tool's tip; any other camera looks down.
+        let side = tool.entry.id == "camera_side_nozzle";
+        let (position, rotation) = if side {
+            let position = [mounting.translation[0], mounting.translation[1], mount_z];
+            (position, aim_rotation(position, aim))
+        } else {
+            (
+                [mounting.translation[0], mounting.translation[1], mounting.translation[2] + CAMERA_STANDOFF_MM],
+                [0.0, 0.0, 0.0],
+            )
+        };
+        let camera = serde_json::json!({
+            "camera_id": id, "name": tool.entry.name, "attached_to": "head",
+            "offset": { "translation": position, "rotation_euler_deg": rotation },
+            "fov_deg": 60.0, "width": 640, "height": 480,
+        });
+        // The literal above has the saved camera's own shape, so it always parses.
+        definition.cameras.extend(serde_json::from_value(camera));
+        return;
+    }
     if device.role == ToolRole::VisualOnly {
         return;
     }
@@ -167,7 +220,7 @@ pub(super) fn emit(
     let pin = |signal: &str| wiring.pin_assignments.get(&electronics::spindle_key(tool.choice, signal));
     let head = Some(LinkId::new("head"));
     match device.role {
-        ToolRole::VisualOnly => true,
+        ToolRole::VisualOnly | ToolRole::Camera => true,
         ToolRole::Spindle => {
             let (Some(speed), Some(limits)) = (pin("speed"), device.limits) else { return false };
             definition.peripherals.push(PeripheralDefinition::Spindle(SpindleDefinition {
@@ -268,5 +321,31 @@ pub(super) fn emit(
             process(definition, ProcessKind::Extrusion, id);
             true
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::aim_rotation;
+
+    /// Applies intrinsic XYZ Euler angles (degrees) to the camera's forward axis, local minus Z.
+    fn forward([a, b, c]: [f64; 3]) -> [f64; 3] {
+        let [a, b, c] = [a.to_radians(), b.to_radians(), c.to_radians()];
+        let _ = c;
+        // Ry(b) applied to (0, 0, -1).
+        let after_y = [-b.sin(), 0.0, -b.cos()];
+        [after_y[0], after_y[1] * a.cos() - after_y[2] * a.sin(), after_y[1] * a.sin() + after_y[2] * a.cos()]
+    }
+
+    #[test]
+    fn the_aim_rotation_turns_the_forward_axis_onto_the_target_direction() {
+        for target in [[10.0, 0.0, -30.0], [-20.0, 15.0, -10.0], [0.0, 25.0, -40.0], [30.0, -30.0, 5.0]] {
+            let length = target.iter().map(|v| v * v).sum::<f64>().sqrt();
+            let got = forward(aim_rotation([0.0; 3], target));
+            for axis in 0..3 {
+                assert!((got[axis] - target[axis] / length).abs() < 1e-9, "{target:?} gave {got:?}");
+            }
+        }
+        assert!(aim_rotation([1.0, 2.0, 3.0], [1.0, 2.0, 3.0]).iter().all(|angle| angle.abs() < 1e-12));
     }
 }
