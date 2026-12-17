@@ -5,6 +5,7 @@ The project has no published release yet.
 Pages:
 
 - [Board emulation](board-emulation.md)
+- [Fast board emulation](fast-mode.md)
 - [Firmware build](firmware-build.md)
 - [Recordings](recordings.md)
 - [Machine definitions](machine-definitions.md)

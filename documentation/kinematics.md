@@ -56,14 +56,26 @@ Besides the generic templates, the bench ships templates for thirteen real, wide
 | `epilog_zing_24` | Epilog Zing 24, 60 W CO2 laser | 610 x 305 | `laser_co2_600` |
 | `universal_vls660` | Universal VLS6.60, 60 W CO2 laser | 813 x 457 | `laser_co2_600` |
 | `trotec_speedy_400` | Trotec Speedy 400, 100 W CO2 laser | 1016 x 610 | `laser_co2_600` |
+| `signstech_1060` | Signstech 1060SP, 100 W CO2 laser | 1000 x 600 | `laser_co2_600` |
 | `haas_vf2` | Haas VF-2, vertical machining centre | 762 x 406 x 508 | `mill_atc_300` |
 | `haas_mini_mill` | Haas Mini Mill, vertical machining centre | 406 x 356 x 381 | `mill_atc_300` |
-| `tormach_pcnc_1100` | Tormach PCNC 1100 Series 3, knee mill | 457 x 241 x 413 | `mill_3axis_300` |
+| `tormach_pcnc_1100` | Tormach PCNC 1100 Series 3, vertical mill | 457 x 241 x 413 | `mill_3axis_300` |
 | `shapeoko_5_pro` | Carbide 3D Shapeoko 5 Pro (2 x 2 ft), router | 623 x 623 x 155 | `router_1300` |
 | `onefinity_journeyman` | Onefinity Journeyman, router | 1222 x 816 x 133 | `router_1300` |
 | `shopbot_prsalpha` | ShopBot PRSalpha 96-48, router | 2667 x 1245 x 203 | `router_1300` |
 
-The three vertical mills are built like the real machines: the head only moves in Z, the saddle carries the table in Y and the table slides on the saddle in X. The ShopBot's gantry runs along the long X axis. A few published figures could not be confirmed (the Universal VLS6.60 work area, the Epilog Zing 24 and Universal outer sizes, and some Z travels); each model's source file says which.
+The three vertical mills are built like the real machines: the head only moves in Z, the saddle carries the table in Y and the table slides on the saddle in X. The ShopBot's gantry runs along the long X axis. The ShopBot beam origin is one table width behind the table edge in local Y. The cutter and its tool mount inherit that offset together.
+
+#### Model references and limits
+
+The templates use articulated primitives. Shop images pose the moving assemblies inside their travel. The workshop centres the machine on its feet and puts its separate control electronics on the rear wall. Saved machines retain the definition they were delivered with.
+
+- **Printers.** The [Prusa assembly guides](https://help.prusa3d.com/) show the spool support and carriage layout. The [S5 parts illustrations](https://um-support-files.ultimaker.com/spare-parts/Maintenance-Kit/UltiMaker%20S5%20-%20Maintenance%20Kit.pdf) identify the sliding blocks and paired feeds. The S5 shows two cores and moves crossed rods independently. Its bench profile retains one active extruder and the CoreXY motor mapping.
+- **Lasers.** See the [Glowforge camera and laser specifications](https://ecomm-core-production.glowforge.com/tech-specs), [Epilog Zing support](https://support.epiloglaser.com/staging/laser-machine/zing/tech-specs/), [Universal dimensional drawings](https://www.pdi3d.com/v/vspfiles/files/Brochure_ULS_VLS6.60.pdf) and [Speedy brochure](https://www.troteclaser.com/static/pdf/speedy-series/2024-10-Brochure-Speedy-EN.pdf). Glowforge uses the bench Z coordinate as a material height approximation. Its lid camera is visual only.
+- **Mills.** The [Haas VF-2 layout](https://legacy-aem.haascnc.com/content/dam/haascnc/pdp_feed/mld/vf-2_mld__1_2023.pdf) and [Tormach Series 3 manual](https://knowledgebase.tormach.com/pcnc-1100/pcnc-1100-series-3-machine-specifications) inform the table and head geometry. The Mini Mill table dimensions and cabinet details remain approximate.
+- **Routers.** The [Shapeoko assembly manual](https://guides.carbide3d.com/files/pdf/shapeoko5pro_assembly_2.pdf) shows the hybrid table. The [Journeyman X-50 reference](https://forum.onefinitycnc.com/t/journeyman-x50-vs-upgrade/10427) describes the 50 mm tubes. The [ShopBot assembly guide](https://shopbottools.com/wp-content/uploads/2024/01/SBG00443_PRSalpha_Assembly.pdf) shows rack drives. Drive geometry is illustrative. Motion follows the firmware configuration.
+
+Run `python3 tools/machine_models/test_named_models.py` to check regeneration, dimensions, travel limits, wall assemblies and tool position relative to the workpiece at all eight corners of each named machine’s travel.
 
 - The bench firmware is built for six motors. A real board needs a firmware built with `rake axis=5` or `rake axis=6` for the five-axis and hybrid templates.
 - Deltas refuse to move before homing unless `must_be_homed = false` in `config.ini` (firmware behaviour).
