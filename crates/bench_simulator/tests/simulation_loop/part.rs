@@ -80,9 +80,10 @@ pub(super) fn pause_withholds_grants_and_keeps_records_queued() {
     assert_eq!(sim.snapshot(Instant::now()).counters.events, applied + 60, "nothing lost");
     assert_eq!(sim.machine_state().unwrap().actuators[0].step_total_forward, 30);
     assert_eq!(sink.grants(0).last(), Some(&(t + 100_000)), "resume cannot spend paused wall time");
+    // An increase of 300 microseconds is below the 10 ms grant step: it waits for a larger one.
     sim.pace(300);
     sim.flush(&mut sink);
-    assert_eq!(sink.grants(0).last(), Some(&(t + 300 + 100_000)));
+    assert_eq!(sink.grants(0).last(), Some(&(t + 100_000)));
 }
 
 #[test]

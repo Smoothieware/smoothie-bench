@@ -18,7 +18,7 @@ pub struct ProcessWarningCode {
 
 /// The catalogue's own copy of a saved code.
 pub(crate) fn intern(code: &str) -> Option<&'static str> {
-    [MILL_CODES, FDM_CODES].concat().iter().find(|entry| entry.code == code).map(|entry| entry.code)
+    MILL_CODES.iter().chain(FDM_CODES).find(|entry| entry.code == code).map(|entry| entry.code)
 }
 
 pub(crate) fn intern_all(codes: &[String]) -> Option<std::collections::BTreeSet<&'static str>> {

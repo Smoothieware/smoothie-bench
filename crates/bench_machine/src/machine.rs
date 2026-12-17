@@ -24,6 +24,7 @@ use bench_types::warning::{self, Warning, WarningSeverity, PROBE_FALSE_TRIGGER};
 use bench_types::{BenchLogger, BoardId, Epoch, LogEvent, PinIndex, SimTime};
 use std::sync::Arc;
 use thiserror::Error;
+mod moves;
 mod part;
 
 /// Tunables of the machine model.
@@ -44,6 +45,12 @@ pub struct MachineOptions {
     pub polarity: OverridePolarity,
     /// Tool motion segmentation bounds (spec 03 3.10).
     pub segmentation: SegmentationOptions,
+    /// Segmentation bounds used once a board sends whole moves (fast boards, plan 31).
+    pub whole_move_segmentation: SegmentationOptions,
+    /// Largest actuator travel between two pose samples of a whole move, mm or degrees (default 0.5).
+    pub move_sense_units: f64,
+    /// Longest simulated time between two pose samples of a whole move, µs (default 20 ms).
+    pub move_sample_us: u64,
 }
 
 impl Default for MachineOptions {
@@ -56,6 +63,9 @@ impl Default for MachineOptions {
             mismatch_warning_interval_us: 1_000_000,
             polarity: OverridePolarity::default(),
             segmentation: SegmentationOptions::default(),
+            whole_move_segmentation: SegmentationOptions::whole_moves(),
+            move_sense_units: 0.5,
+            move_sample_us: 20_000,
         }
     }
 }

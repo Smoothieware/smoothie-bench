@@ -42,5 +42,34 @@ pub async fn patch(
             }
         }
     }
+    if request.get("boards").and_then(|b| b.get("emulation")).is_some() {
+        restart_in_new_mode(&state).await;
+    }
     Ok(Json(state.config.settings.view()))
+}
+
+/// Restarts every running board whose emulation differs from `boards.emulation` (plan 31): the switch between
+/// exact and fast needs no server restart. A board that fails to restart keeps its error in its status.
+async fn restart_in_new_mode(state: &Shared) {
+    let shared = Shared::clone(state);
+    let _ = tokio::task::spawn_blocking(move || {
+        let _lock = shared.boards.lock();
+        let context = crate::runtime::StartContext {
+            boards: &shared.boards,
+            library: &shared.library,
+            registry: &shared.sessions,
+            api_port: shared.config.api_port,
+        };
+        for board in shared.runtime.boards_in_other_mode() {
+            let Ok(definition) = shared.boards.read(&board) else { continue };
+            if let Err(error) = shared.runtime.restart(&context, &definition) {
+                shared.logger.log(bench_types::LogEvent::Decision {
+                    topic: "boards.emulation".into(),
+                    chosen: format!("leave {} stopped", board.as_str()),
+                    because: error.to_string(),
+                });
+            }
+        }
+    })
+    .await;
 }

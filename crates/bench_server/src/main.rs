@@ -259,6 +259,7 @@ async fn main() {
         simulator: binary.clone(),
         simulator_args: simulator_args.clone(),
         is_unpinned_allowed: settings.is_on("boards.allow_unpinned_firmware"),
+        fastboard: next_to_exe(configured("boards.fastboard").as_ref(), "smoothie-bench-fastboard"),
     });
     if let Some(speed) = args.replay_speed {
         simulator_args.push(format!("--replay-speed={speed}"));

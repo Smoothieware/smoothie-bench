@@ -100,7 +100,9 @@ fn document() -> Value {
 
 /// `GET /openapi.json`.
 pub async fn serve() -> Json<Value> {
-    Json(document())
+    // The route table and schemas are compile-time constants: build the document once.
+    static DOCUMENT: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    Json(DOCUMENT.get_or_init(document).clone())
 }
 
 #[cfg(test)]

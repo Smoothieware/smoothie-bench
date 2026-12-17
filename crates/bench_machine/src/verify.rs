@@ -51,8 +51,10 @@ impl Machine {
         let max_axis_error = self.max_axis_error(&firmware_steps);
         let adopted = !adopt.is_empty() || !totals_match;
         for (index, steps) in &adopt {
+            let before = self.state.actuators[*index].position;
             self.state.actuators[*index].steps = *steps;
             self.update_position(*index);
+            self.constrain_pulse(*index, before);
         }
         if !adopt.is_empty() && !degraded {
             self.mismatch_warning(b, time, max_axis_error, adopt.len());

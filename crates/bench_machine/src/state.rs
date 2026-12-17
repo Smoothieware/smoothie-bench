@@ -291,9 +291,24 @@ pub enum SnapshotOutcome {
     Adopted,
 }
 
+/// The latest blocked pulse, including the direction in joint coordinates.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct FrameImpact {
+    /// Pulse timestamp.
+    pub time: SimTime,
+    /// Index in the machine tree.
+    pub joint: Option<usize>,
+    /// Moving towards increasing joint values.
+    pub positive: bool,
+    /// A feedback drive tripped.
+    pub servo: bool,
+}
+
 /// The machine's runtime state.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MachineState {
+    /// Last blocked pulse, retained across snapshot intervals.
+    pub frame_impact: Option<FrameImpact>,
     /// Time of the last applied event.
     pub time: SimTime,
     /// Incremented by every `reset`.

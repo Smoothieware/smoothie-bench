@@ -176,6 +176,9 @@ impl Heightfield {
         if bytes.get(0..4) != Some(&SBHF_MAGIC[..]) {
             return Err(WorkpieceError::FileCorrupt("not an SBHF heightfield".into()));
         }
+        if bytes.len() < 64 {
+            return Err(corrupt());
+        }
         if bytes[4] != SURFACE_VERSION {
             return Err(WorkpieceError::VersionUnsupported(format!("SBHF version {}", bytes[4])));
         }
@@ -185,7 +188,12 @@ impl Heightfield {
             |at: usize| bytes.get(at..at + 8).map(|s| f64::from_le_bytes(s.try_into().unwrap_or_default()));
         let (flags, width, height) =
             (bytes[5], u32_at(8).ok_or_else(corrupt)?, u32_at(12).ok_or_else(corrupt)?);
-        let n = (width * height) as usize;
+        // The top layer is always present, so a sample count beyond the byte length is corrupt (and the
+        // product cannot overflow).
+        let n = (width as usize).saturating_mul(height as usize);
+        if n > bytes.len() {
+            return Err(corrupt());
+        }
         let floats = |start: usize| -> Result<Vec<f32>, WorkpieceError> {
             let slice = bytes.get(start..start + 4 * n).ok_or_else(corrupt)?;
             Ok(slice.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())

@@ -199,7 +199,9 @@ impl KinematicTree {
     /// step, so most links keep their pose. The first call (or one after a full evaluation) evaluates
     /// everything.
     pub fn evaluate_incremental(&self, joint_values: &[f64], out: &mut TreePose) {
-        if !out.cache_valid || out.values.len() != self.joints.len() || out.dirty.len() != out.poses.len() {
+        if !out.cache_valid
+            || out.constants_of != self.id
+            || out.values.len() != self.joints.len() || out.dirty.len() != out.poses.len() {
             self.evaluate(joint_values, out);
             out.values.clear();
             out.values.extend((0..self.joints.len()).map(|j| joint_values.get(j).copied().unwrap_or(0.0)));

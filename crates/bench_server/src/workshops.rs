@@ -59,9 +59,22 @@ impl WorkshopService {
             engines.insert(id.clone(), engine);
         }
         let engine = engines.get_mut(id).ok_or_else(|| StoreError::NotFound(id.clone()))?;
-        let result = action(engine)?;
-        self.store.save(engine.workshop())?;
-        Ok(result)
+        action(engine)
+    }
+
+    /// Keep a failed disk write from publishing a pose, journal entry or idempotency result.
+    fn mutate(
+        &self,
+        id: &WorkshopId,
+        action: impl FnOnce(&mut WorkshopEngine) -> Result<CommandOutcome, WorkshopError>,
+    ) -> Result<CommandOutcome, WorkshopError> {
+        self.with_engine(id, |engine| {
+            let mut candidate = engine.clone();
+            let result = action(&mut candidate)?;
+            self.store.save(candidate.workshop())?;
+            *engine = candidate;
+            Ok(result)
+        })
     }
 
     /// Ids of every stored workshop.
@@ -93,6 +106,15 @@ impl WorkshopService {
         }
     }
 
+    /// A player snapshot includes history from the same revision.
+    ///
+    /// # Errors
+    /// The workshop could not be loaded.
+    pub fn snapshot(&self, id: &WorkshopId) -> Result<Workshop, WorkshopError> {
+        self.get(id)?;
+        self.with_engine(id, |engine| Ok(engine.snapshot()))
+    }
+
     /// Deletes a workshop.
     ///
     /// # Errors
@@ -116,7 +138,7 @@ impl WorkshopService {
         expected: Option<u64>,
     ) -> Result<CommandOutcome, WorkshopError> {
         self.get(id)?;
-        self.with_engine(id, |e| Ok(e.apply(batch, expected)?))
+        self.mutate(id, |e| Ok(e.apply(batch, expected)?))
     }
 
     /// Dry run of a batch.
@@ -133,8 +155,19 @@ impl WorkshopService {
     /// # Errors
     /// `NotUndoable` or a store failure.
     pub fn undo(&self, id: &WorkshopId) -> Result<CommandOutcome, WorkshopError> {
+        self.undo_at(id, None)
+    }
+
+    /// Apply undo only to the journal shown to the player.
+    ///
+    /// # Errors
+    /// A stale revision, empty journal or storage failure.
+    pub fn undo_at(&self, id: &WorkshopId, expected: Option<u64>) -> Result<CommandOutcome, WorkshopError> {
         self.get(id)?;
-        self.with_engine(id, |e| Ok(e.undo()?))
+        self.mutate(id, |e| {
+            e.require_revision(expected)?;
+            Ok(e.undo()?)
+        })
     }
 
     /// Redoes the last undone batch.
@@ -142,7 +175,18 @@ impl WorkshopService {
     /// # Errors
     /// `NotUndoable` or a store failure.
     pub fn redo(&self, id: &WorkshopId) -> Result<CommandOutcome, WorkshopError> {
+        self.redo_at(id, None)
+    }
+
+    /// Apply redo only to the journal shown to the player.
+    ///
+    /// # Errors
+    /// A stale revision, empty journal or storage failure.
+    pub fn redo_at(&self, id: &WorkshopId, expected: Option<u64>) -> Result<CommandOutcome, WorkshopError> {
         self.get(id)?;
-        self.with_engine(id, |e| Ok(e.redo()?))
+        self.mutate(id, |e| {
+            e.require_revision(expected)?;
+            Ok(e.redo()?)
+        })
     }
 }

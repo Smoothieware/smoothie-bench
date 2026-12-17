@@ -20,6 +20,7 @@ use bench_config::definition::PeripheralDefinition;
 use bench_ingest::event::{PwmChannel, ThermalChannelIndex};
 use bench_types::{LogEvent, PinIndex, SimTime};
 use binding::{PinRole, PinUse};
+use smallvec::SmallVec;
 
 /// A command reaching a peripheral: a digital level already converted to device-active, or a PWM duty (0..1,
 /// already inverted for active-low outputs).
@@ -102,7 +103,8 @@ pub fn model_for(definition: &PeripheralDefinition) -> Box<dyn PeripheralModel> 
 
 impl Machine {
     pub(crate) fn apply_level(&mut self, b: usize, slot: u8, pin: PinIndex, level: bool, time: SimTime) {
-        let uses: Vec<PinUse> = self.bindings.level_uses(slot, pin).to_vec();
+        // Copied out (the models are borrowed mutably below) without a heap allocation per record.
+        let uses: SmallVec<[PinUse; 4]> = self.bindings.level_uses(slot, pin).iter().copied().collect();
         if uses.is_empty() {
             self.unbound_pin(b, pin);
             return;
@@ -115,7 +117,7 @@ impl Machine {
     }
 
     pub(crate) fn apply_duty(&mut self, b: usize, slot: u8, channel: PwmChannel, duty: f32, time: SimTime) {
-        let uses: Vec<PinUse> = self.bindings.duty_uses(slot, channel).to_vec();
+        let uses: SmallVec<[PinUse; 4]> = self.bindings.duty_uses(slot, channel).iter().copied().collect();
         if uses.is_empty() {
             self.state.boards[b].unbound_pin_events += 1;
             return;
@@ -142,7 +144,8 @@ impl Machine {
         };
         let changed = self.models[index].on_temperature(celsius, heater_on, time);
         self.peripheral_updated(index, changed, time);
-        for extruder in self.hotend_extruders[index].clone() {
+        let extruders: SmallVec<[usize; 4]> = self.hotend_extruders[index].iter().copied().collect();
+        for extruder in extruders {
             let changed = self.models[extruder].on_hotend(celsius, time);
             self.peripheral_updated(extruder, changed, time);
         }
@@ -191,8 +194,8 @@ impl Machine {
     /// Copies a model's state; emits `PeripheralChanged` when its visible state changed.
     fn peripheral_updated(&mut self, peripheral: usize, changed: bool, time: SimTime) {
         copy_model_state(&mut self.state.peripherals[peripheral].data, self.models[peripheral].snapshot());
-        let data = self.state.peripherals[peripheral].data.clone();
         if changed {
+            let data = self.state.peripherals[peripheral].data.clone();
             self.out.push(MachineOutput::PeripheralChanged(PeripheralChange { peripheral, time, data }));
         }
     }

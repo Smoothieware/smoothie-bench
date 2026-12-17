@@ -181,7 +181,8 @@ impl Runner {
     }
 
     fn read_controls(&mut self) {
-        let mut buf = vec![0u8; 4096];
+        // Stack buffer: this runs every 500 us loop turn, a heap allocation each time is wasted.
+        let mut buf = [0u8; 4096];
         for _ in 0..16 {
             // SAFETY: valid buffer.
             let n = unsafe { libc::recv(self.fd, buf.as_mut_ptr().cast(), buf.len(), libc::MSG_DONTWAIT) };

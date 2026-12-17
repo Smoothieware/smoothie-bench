@@ -19,4 +19,13 @@ allow_unpinned_firmware: boolean,
 /**
  * Starts the boards marked to start with the server.
  */
-autostart: boolean, };
+autostart: boolean, 
+/**
+ * `exact` (the real firmware, step by step) or `fast` (the bench executes G-code itself, plan 31).
+ * Changing it restarts the running boards in the new mode.
+ */
+emulation: string, 
+/**
+ * Fast board executable; empty means the one next to the server.
+ */
+fastboard: string, };

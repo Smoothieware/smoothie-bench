@@ -52,7 +52,11 @@ item_id: ItemId,
 /**
  * The target.
  */
-to: Location, } } | { "delete_item": { 
+to: Location, } } | { "move_formation": { 
+/**
+ * Each root, its expected source, and its final surface location.
+ */
+roots: Array<[ItemId, Location, Location]>, } } | { "delete_item": { 
 /**
  * The item.
  */
@@ -68,7 +72,23 @@ item_id: ItemId,
 /**
  * New name.
  */
-name: string, } } | { "set_power": { 
+name: string, } } | { "set_plate_look": { 
+/**
+ * The plate.
+ */
+item_id: ItemId, 
+/**
+ * Panel id.
+ */
+panel: string, 
+/**
+ * Stencil id.
+ */
+stencil: string, 
+/**
+ * Pen id.
+ */
+pen: string, } } | { "set_power": { 
 /**
  * The item.
  */

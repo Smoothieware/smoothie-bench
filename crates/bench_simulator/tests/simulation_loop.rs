@@ -155,7 +155,8 @@ fn homing_waits_at_existing_grant_then_applies_endstop_at_held_due_time() {
     send(&mut sim, &mut sink, vec![step(0, 1, ceiling - 5, false)], first + 200_000);
     assert!(sink.0.is_empty(), "no input write until the ceiling confirms it");
     send(&mut sim, &mut sink, vec![pace_report(0, 1, ceiling)], first + 200_000);
-    assert!(sim.machine_state().unwrap().axis_positions[0] < 0.0);
+    // The step reached the switch at the travel minimum; the frame stop pins the axis there instead of letting it pass.
+    assert!(sim.machine_state().unwrap().axis_positions[0] <= 0.0);
     assert_eq!(sink.inputs(0), 0, "configured 50 microsecond switch latency is still pending");
     let due = *sink.grants(0).last().unwrap();
     assert!((ceiling + 1..=ceiling + 50).contains(&due), "{due} vs {ceiling}");
@@ -515,14 +516,16 @@ fn running_acknowledgements_bound_grants_to_the_board_clock_after_restart() {
         assert_eq!(sink.grants(0), vec![ceiling]);
         sink.0.clear();
 
-        let running_at = boot_at + 2_000;
+        // More than the 10 ms grant step (`pace::MIN_CLOCK_STEP_US`) past boot, so the raised limit is granted.
+        let running_at = boot_at + 20_000;
         sim.on_item(PipelineItem::Events(vec![event(
             0,
             generation,
             running_at,
             BenchEventKind::PaceReport { limit: SimTime(ceiling), held: false, ring: None },
         )]));
-        sim.pace(wall_at + 10_000);
+        // The playback clock must also have run past the raised limit, or it caps the grant instead.
+        sim.pace(wall_at + 20_000);
         sim.flush(&mut sink);
         assert_eq!(sink.grants(0), vec![running_at + GRANT_AHEAD_US]);
         sink.0.clear();

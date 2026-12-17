@@ -27,7 +27,11 @@ extruder_id: string, } } | { "vacuum_pressure": {
 /**
  * `peripheral_id` of the gripper.
  */
-gripper_id: string, } } | "door_closed" | { "static": { 
+gripper_id: string, } } | { "servo_alarm": { 
+/**
+ * Board-local motor numbers sharing the fault line.
+ */
+actuators: Array<number>, } } | "door_closed" | { "static": { 
 /**
  * Current level.
  */

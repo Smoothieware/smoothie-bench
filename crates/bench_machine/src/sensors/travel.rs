@@ -37,11 +37,11 @@ impl Machine {
             let above = value - definition.max - TRAVEL_TOLERANCE;
             let outside = (below > 0.0 && !self.resting_on_endstop(axis, AxisEnd::Min, below))
                 || (above > 0.0 && !self.resting_on_endstop(axis, AxisEnd::Max, above));
-            let name = definition.axis_id.0.to_string();
             if self.state.homed[axis] {
                 self.sensors.unhomed_warned[axis] = false;
                 if outside && !self.sensors.out_of_travel[axis] {
                     self.sensors.out_of_travel[axis] = true;
+                    let name = definition.axis_id.0.to_string();
                     let message = format!(
                         "axis {name} is at {value:.4}, outside its travel {:.4}..{:.4}",
                         definition.min, definition.max
@@ -52,6 +52,7 @@ impl Machine {
                 }
             } else if moved && tool_active && !self.sensors.unhomed_warned[axis] {
                 self.sensors.unhomed_warned[axis] = true;
+                let name = definition.axis_id.0.to_string();
                 let message = format!("axis {name} moves with a tool process active while it is not homed");
                 self.warn_axis(warning::MACHINE_UNHOMED_MOTION, name, message);
             }

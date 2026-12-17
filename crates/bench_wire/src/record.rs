@@ -27,6 +27,9 @@ pub mod record_kind {
     pub const INPUT_DRAIN: u8 = 15;
     /// Firmware homing motion armed/disarmed; ready uses the motion-ready record at index 255.
     pub const HOMING: u8 = 16;
+    /// Fast board: one piece of a planned move (header time = start, index = actuator mask; payload `u32`
+    /// duration µs, `u16` shape, one zigzag varint step delta per set mask bit). See [`crate::moves`].
+    pub const MOVE: u8 = 17;
 }
 /// Reserved index of a homing ready reply, outside the electrical pin table.
 pub const HOMING_READY_INDEX: u8 = u8::MAX;

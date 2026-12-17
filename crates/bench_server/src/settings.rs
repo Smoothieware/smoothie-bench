@@ -38,13 +38,15 @@ const DATA_DIR: &str = "paths.data_dir";
 const PORT_BASE: &str = "boards.port_base";
 const FIRMWARE: &str = "boards.firmware";
 const ALLOW_UNPINNED: &str = "boards.allow_unpinned_firmware";
+const EMULATION: &str = "boards.emulation";
+const FASTBOARD: &str = "boards.fastboard";
 const RENDER_BACKEND: &str = "render.backend";
 const RENDER_PROCESSES: &str = "render.processes";
 const BOARD_SHUTDOWN: &str = "shutdown.board_ms";
 const SIMULATOR_SHUTDOWN: &str = "shutdown.simulator_ms";
 
 /// Every key with its default and whether it may change while the server runs.
-fn defaults() -> [(&'static str, Value, bool); 27] {
+fn defaults() -> [(&'static str, Value, bool); 29] {
     [
         (AUTO_START, Value::Bool(false), true),
         (STRICT_COMPATIBILITY, Value::Bool(false), true),
@@ -69,6 +71,8 @@ fn defaults() -> [(&'static str, Value, bool); 27] {
         (PORT_BASE, Value::from(9014), false),
         (FIRMWARE, Value::from(""), false),
         (ALLOW_UNPINNED, Value::Bool(false), false),
+        (EMULATION, Value::from("exact"), true),
+        (FASTBOARD, Value::from(""), false),
         (RENDER_BACKEND, Value::from("auto"), false),
         (RENDER_PROCESSES, Value::from(1), false),
         (BOARD_SHUTDOWN, Value::from(3000), false),
@@ -79,6 +83,7 @@ fn defaults() -> [(&'static str, Value, bool); 27] {
 /// Why a value is out of range for a resolution key; `None` for other keys and valid values.
 fn resolution_problem(key: &str, value: &Value) -> Option<&'static str> {
     match key {
+        EMULATION if !matches!(value.as_str(), Some("exact" | "fast")) => Some("must be exact or fast"),
         RES_MODE if !matches!(value.as_str(), Some("optimized" | "full")) => {
             Some("must be optimized or full")
         }
@@ -334,6 +339,12 @@ impl Settings {
         deadlines(&self.entries())
     }
 
+    /// How boards start: `boards.emulation` (plan 31).
+    #[must_use]
+    pub fn emulation(&self) -> bench_types::firmware::BoardEmulation {
+        bench_types::firmware::BoardEmulation::parse(&self.text(EMULATION)).unwrap_or_default()
+    }
+
     /// The body of `GET /settings`: sections with their keys, plus `sources`.
     #[must_use]
     pub fn view(&self) -> ServerSettingsView {
@@ -355,6 +366,8 @@ impl Settings {
                 firmware: text(FIRMWARE),
                 allow_unpinned_firmware: enabled(ALLOW_UNPINNED),
                 autostart: enabled(AUTOSTART),
+                emulation: text(EMULATION),
+                fastboard: text(FASTBOARD),
             },
             render: RenderDefaults {
                 backend: text(RENDER_BACKEND),

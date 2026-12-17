@@ -70,7 +70,9 @@ impl<'a> BoardAccess<'a> {
         file: BoardFile,
         base_etag: Option<&str>,
     ) -> Result<Option<[u8; 32]>, ApiError> {
-        let current = self.etag(file)?;
+        // One read: the etag and the returned hash describe the same bytes.
+        let bytes = self.bytes(file)?;
+        let current = bytes.as_deref().map(|bytes| format!("sha256:{}", hex(&sha256(bytes))));
         if current.as_deref() != base_etag {
             return Err(ApiError::new(
                 StatusCode::PRECONDITION_FAILED,
@@ -79,7 +81,7 @@ impl<'a> BoardAccess<'a> {
             )
             .with_details(serde_json::json!({ "current_etag": current })));
         }
-        Ok(self.bytes(file)?.map(|bytes| sha256(&bytes)))
+        Ok(bytes.map(|bytes| sha256(&bytes)))
     }
 
     /// Writes `content` with a backup.

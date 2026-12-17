@@ -304,3 +304,58 @@ pub(super) fn cli_board_flag_homes_and_autostart_restarts_the_board() {
     assert_eq!(fs::read(board.join("sd/recovery.txt")).unwrap(), b"newer than the image");
     let _ = std::fs::remove_dir_all(&data);
 }
+
+/// The read-only `/demo` volume on a board whose card is a FAT32 image: the firmware sees the working folder, so
+/// `/demo` answers there too, and the demo files never reach the image.
+#[test]
+#[ignore = "needs the real firmware"]
+pub(super) fn cli_demo_volume_on_an_image_backed_board() {
+    let data = std::env::temp_dir().join(format!("sb-live-demo-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(data.join("machines")).unwrap();
+    std::fs::write(
+        data.join("machines/mill_3axis_300.toml"),
+        include_str!("../../../bench_config/templates/mill_3axis_300/machine.toml"),
+    )
+    .unwrap();
+    let (api, base) = (free_ports(1, 0xa12), free_ports(2, 0xb0b));
+    let flags = ["--simulate".into(), "mill_3axis_300".into(), "--board".into(), "--board-port-base".into(), base.to_string()];
+    let mut first = start(&data, api, &flags);
+    wait_for("the board's HTTP port", Duration::from_secs(90), || http_answers(base));
+    request_shutdown(&first.0);
+    assert!(wait_for_shutdown(&mut first.0), "first smoothie-bench stopped on SIGTERM");
+    wait_for("the firmware to release its ports", Duration::from_secs(20), || !http_answers(base));
+
+    let board = data.join("fleet/board0");
+    let definition_path = board.join("board.toml");
+    let mut definition: BoardDefinition =
+        toml::from_str(&fs::read_to_string(&definition_path).unwrap()).unwrap();
+    definition.sd = SdBacking::Image { size_mib: 64 };
+    card_images::create(&board, 64).unwrap();
+    fs::write(definition_path, toml::to_string_pretty(&definition).unwrap()).unwrap();
+    card_images::mark_changed(&board).unwrap();
+
+    let mut again = start(&data, api, &[]);
+    wait_for("the image-backed board's HTTP port", Duration::from_secs(90), || http_answers(base));
+    let demo_file = "/demo/gcode/3/center/contour/aluminum-6061-block-100-x-100-x-20.nc";
+    let shown = ws_console(base + 1, &["ls /demo/gcode", &format!("cat {demo_file}")], Duration::from_secs(10));
+    println!("CLI demo volume on the image-backed board: {shown:?}");
+    assert!(shown.contains("smoothie-bench demo G-code"), "demo file unreadable: {shown:?}");
+    assert!(data.join("fleet/demo/gcode/3/center/contour/aluminum-6061-block-100-x-100-x-20.nc").is_file());
+    assert!(!board.join("sd/demo").exists(), "demo leaked into the working folder");
+    let image = card_images::image_path(&board);
+    let original_inode = fs::metadata(&image).unwrap().ino();
+    let _ = ws_console(base + 1, &["M500"], Duration::from_secs(5));
+    wait_for("periodic SD image write-back", Duration::from_secs(10), || {
+        fs::metadata(&image).unwrap().ino() != original_inode
+    });
+    let snapshot = data.join("image-snapshot");
+    fs::create_dir_all(snapshot.join("sd")).unwrap();
+    fs::copy(&image, card_images::image_path(&snapshot)).unwrap();
+    card_images::extract(&snapshot, false).unwrap();
+    assert!(snapshot.join("sd/config.ini").is_file(), "the image holds the card");
+    assert!(!snapshot.join("sd/demo").exists(), "demo leaked into the card image");
+    request_shutdown(&again.0);
+    assert!(wait_for_shutdown(&mut again.0), "second smoothie-bench stopped on SIGTERM");
+    let _ = std::fs::remove_dir_all(&data);
+}

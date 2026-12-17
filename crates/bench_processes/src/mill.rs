@@ -223,15 +223,19 @@ impl MillProcess {
     /// Adds a report's volume to the tool's wear.
     fn wear(&mut self, tool: &ToolDefinition, removed_mm3: f64, factor: f64, out: &mut ProcessOutput) {
         // Every cutter's use is counted; only one with a declared life gets thinner and is ever spent.
-        let worn = self.worn.entry(tool.id.clone()).or_insert(tool.used_mm3);
+        // Look up first: the id is only cloned the first time a tool is seen, not on every report.
+        if !self.worn.contains_key(&tool.id) {
+            self.worn.insert(tool.id.clone(), tool.used_mm3);
+        }
+        let worn = self.worn.get_mut(&tool.id).expect("wear entry was just ensured");
         *worn += removed_mm3 * factor;
         let Some(life) = tool.life_mm3.or(self.params.tool_life_mm3).filter(|l| *l > 0.0) else { return };
         let left = (1.0 - *worn / life).max(0.0);
         // A worn cutter is thinner: its body is rebuilt each time the radius loses another step.
         let steps = ((1.0 - left) * tool.worn_radius_loss_mm / WEAR_STEP_MM).floor();
-        let seen = self.wear_steps.entry(tool.id.clone()).or_default();
-        if steps > *seen {
-            *seen = steps;
+        let seen = self.wear_steps.get(&tool.id).copied().unwrap_or(0.0);
+        if steps > seen {
+            self.wear_steps.insert(tool.id.clone(), steps);
             self.bodies.remove(&tool.id);
         }
         self.latch(

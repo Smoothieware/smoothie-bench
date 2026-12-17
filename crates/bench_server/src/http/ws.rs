@@ -473,10 +473,11 @@ async fn forward(handle: SessionHandle, topic: Topic, subscription_id: String, o
             | Topic::Workshop { .. }
             | Topic::Processes => return,
             Topic::Resolution { session_id } => {
-                let current = (snapshot.flow.clone(), snapshot.resolution.clone());
-                if last_resolution.as_ref() == Some(&current) {
+                // Compare in place: clone the (possibly large) stats only when they changed.
+                if last_resolution.as_ref().is_some_and(|last| last.0 == snapshot.flow && last.1 == snapshot.resolution) {
                     true
                 } else {
+                    let current = (snapshot.flow.clone(), snapshot.resolution.clone());
                     seq += 1;
                     let message = ServerMessage::Resolution {
                         subscription_id: subscription_id.clone(),

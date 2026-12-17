@@ -38,6 +38,8 @@ pub(super) fn vertices(
                 DrawStyle { color: [r, g, b, 1.0], finish, label: 3 << 16 | 1 }
             })
             .collect();
+        // One reservation instead of repeated regrowth of a potentially huge vertex list.
+        vertices.reserve(meshes.iter().map(|mesh| mesh.indices.len()).sum());
         for mesh in meshes {
             let origin = DVec3::from_array(mesh.origin);
             for &index in &mesh.indices {

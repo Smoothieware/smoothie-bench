@@ -11,6 +11,7 @@ pub mod event;
 pub mod hash;
 pub mod ipc;
 pub mod memfd;
+pub mod moves;
 pub mod packet;
 pub mod record;
 pub mod replay;

@@ -53,14 +53,12 @@ impl Images {
                 if !near.is_finite() || !far.is_finite() || near < 0.0 || far <= near {
                     return Err("invalid depth image range".into());
                 }
-                let values: Vec<u8> = self
-                    .depth_mm
-                    .iter()
-                    .flat_map(|depth| {
-                        let unit = ((*depth - near) / (far - near)).clamp(0.0, 1.0);
-                        ((unit * f32::from(u16::MAX)).round() as u16).to_be_bytes()
-                    })
-                    .collect();
+                // flat_map over arrays reports no lower size bound; reserve once instead of regrowing.
+                let mut values = Vec::with_capacity(self.depth_mm.len() * 2);
+                for depth in &self.depth_mm {
+                    let unit = ((*depth - near) / (far - near)).clamp(0.0, 1.0);
+                    values.extend_from_slice(&((unit * f32::from(u16::MAX)).round() as u16).to_be_bytes());
+                }
                 self.png(ColorType::Grayscale, BitDepth::Sixteen, &values)
             }
             "segmentation.u32" => {
@@ -77,14 +75,11 @@ impl Images {
                 Ok(bytes)
             }
             "segmentation.png" => {
-                let pixels: Vec<u8> = self
-                    .labels
-                    .iter()
-                    .flat_map(|id| {
-                        let [low, high, class, _] = id.to_le_bytes();
-                        [class, high, low]
-                    })
-                    .collect();
+                let mut pixels = Vec::with_capacity(self.labels.len() * 3);
+                for id in &self.labels {
+                    let [low, high, class, _] = id.to_le_bytes();
+                    pixels.extend_from_slice(&[class, high, low]);
+                }
                 self.png(ColorType::Rgb, BitDepth::Eight, &pixels)
             }
             "normals.png" => self.png(ColorType::Rgb, BitDepth::Eight, &rgb(&self.normals)),
@@ -126,7 +121,11 @@ impl Images {
 }
 
 fn rgb(rgba: &[u8]) -> Vec<u8> {
-    rgba.chunks_exact(4).flat_map(|pixel| [pixel[0], pixel[1], pixel[2]]).collect()
+    let mut out = Vec::with_capacity(rgba.len() / 4 * 3);
+    for pixel in rgba.chunks_exact(4) {
+        out.extend_from_slice(&pixel[..3]);
+    }
+    out
 }
 
 #[cfg(test)]

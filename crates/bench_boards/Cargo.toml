@@ -12,6 +12,7 @@ thiserror = { workspace = true }
 bench_fat32 = { workspace = true }
 bench_wire = { workspace = true }
 bench_config = { workspace = true }
+bench_demo = { workspace = true }
 bench_types = { workspace = true }
 libc = { workspace = true }
 

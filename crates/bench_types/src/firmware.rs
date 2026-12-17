@@ -143,3 +143,37 @@ pub struct FirmwareView {
     /// What to do when the state is not `ok`.
     pub how_to_fix: Option<String>,
 }
+
+/// How a board is emulated (plan 31): the real firmware compiled for the host, step by step (`exact`), or the
+/// bench's own Rust board that executes G-code itself and reports whole moves (`fast`).
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq, Hash, TS)]
+#[ts(export, export_to = "../../../shared-types/generated/")]
+#[serde(rename_all = "snake_case")]
+pub enum BoardEmulation {
+    /// The real SmoothieV2 firmware process, steps and pins as the firmware produces them.
+    #[default]
+    Exact,
+    /// The fast board: G-code executed by the bench, motion reported as whole planned moves.
+    Fast,
+}
+
+impl BoardEmulation {
+    /// The settings and API spelling (`exact` or `fast`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Exact => "exact",
+            Self::Fast => "fast",
+        }
+    }
+
+    /// Parses `exact` or `fast`.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        match text {
+            "exact" => Some(Self::Exact),
+            "fast" => Some(Self::Fast),
+            _ => None,
+        }
+    }
+}

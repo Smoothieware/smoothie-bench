@@ -81,25 +81,28 @@ impl LevelJob {
 
     /// Computes the new tiles (call on a worker for refinements). Errors only on a sweep the engine refused at
     /// apply time, which cannot be in the log.
-    pub fn run(self) -> Result<LevelResult, WorkpieceError> {
+    pub fn run(mut self) -> Result<LevelResult, WorkpieceError> {
         let started = std::time::Instant::now();
-        let tiles = match &self.work {
-            Work::Ready(tiles) => tiles.clone(),
+        // Take the work out of the job: the result keeps the job, and a retained copy would hold a second
+        // reference to every coarsened tile (forcing a deep copy at swap time) or the replay input.
+        let work = std::mem::replace(&mut self.work, Work::Ready(BTreeMap::new()));
+        let tiles = match work {
+            Work::Ready(tiles) => tiles,
             Work::Replay { dims, shape, ops, max_len, version } => {
                 let levels = CellLevels::uniform(self.to);
-                let mut tiles: BTreeMap<TileId, Arc<Tile>> = tiles_of_cell(dims, self.cell, self.to)
+                let mut tiles: BTreeMap<TileId, Arc<Tile>> = tiles_of_cell(&dims, self.cell, self.to)
                     .into_iter()
-                    .filter_map(|id| build_tile(dims, shape, id, *version).map(|t| (id, Arc::new(t))))
+                    .filter_map(|id| build_tile(&dims, &shape, id, version).map(|t| (id, Arc::new(t))))
                     .collect();
                 let ctx = PassCtx {
-                    dims,
+                    dims: &dims,
                     levels: &levels,
                     only_cell: Some(self.cell),
-                    max_len: *max_len,
+                    max_len,
                     pool: None,
-                    version: *version,
+                    version,
                 };
-                for op in ops {
+                for op in &ops {
                     run_op(&ctx, op, &mut tiles)?;
                 }
                 tiles
@@ -290,13 +293,18 @@ impl TriDexelWorkpiece {
                 }
                 let (a, b) = LatticeDims::ray_of_tile(&id, index);
                 let (src, at) = self.dims.tile_of_ray(id.axis, from, a << d, b << d, id.w);
-                let ray = match self.tiles.get(&src).map(|t| &t.state) {
-                    Some(TileState::Dense(old)) => old.ray(at).to_vec(),
-                    Some(TileState::Uniform(Some(iv))) => vec![*iv],
-                    Some(TileState::Uniform(None)) | None => Vec::new(),
+                // Borrowed, no per-ray allocation.
+                let single;
+                let ray: &[crate::types::Interval] = match self.tiles.get(&src).map(|t| &t.state) {
+                    Some(TileState::Dense(old)) => old.ray(at),
+                    Some(TileState::Uniform(Some(iv))) => {
+                        single = [*iv];
+                        &single
+                    }
+                    Some(TileState::Uniform(None)) | None => &[],
                 };
                 if !ray.is_empty() {
-                    let _ = dense.write_ray(index, &ray, usize::MAX);
+                    let _ = dense.write_ray(index, ray, usize::MAX);
                 }
             }
             finish_tile(&mut tile);

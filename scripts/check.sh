@@ -33,7 +33,8 @@ run provenance python3 -I scripts/check-provenance.py
 run lines python3 -I scripts/check-file-lines.py
 run links bun scripts/check-links.ts
 # UI: vue-tsc, vitest and vite build in one ni-build whole job (frozen bun.lock); the returned dist is discarded.
-ui_job() { out="/media/arthur/build/smoothie-bench-ui/check-$(date +%Y%m%d-%H%M%S)-$$"
+ui_job() { python3 -I scripts/check-machine-sizes.py || return 1
+  out="/media/arthur/build/smoothie-bench-ui/check-$(date +%Y%m%d-%H%M%S)-$$"
   python3 "$HOME/.local/share/ni-build/bun_smoothie_bench_ui_whole_job.py" --root "$PWD" --project ui \
     --step check --step test --step build --out "$out"; code=$?
   [ -d "$out/dist" ] && rm -rf -- "$out"

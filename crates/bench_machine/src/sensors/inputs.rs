@@ -111,6 +111,7 @@ impl Machine {
                     InputKind::ToolClamped { .. } => "tool_clamped".into(),
                     InputKind::FilamentRunout { .. } => "filament_runout".into(),
                     InputKind::VacuumPressure { .. } => "vacuum_pressure".into(),
+                    InputKind::ServoAlarm { .. } => "servo_alarm".into(),
                     InputKind::DoorClosed => "door_closed".into(),
                     InputKind::Static { .. } => "static".into(),
                 };

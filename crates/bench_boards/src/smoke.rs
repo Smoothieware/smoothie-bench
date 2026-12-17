@@ -19,6 +19,8 @@ pub struct SmokeReport {
     pub records: Observed,
     /// Child state seen just before shutdown.
     pub child: String,
+    /// What the board's console answered to `ls /demo/gcode` (the read-only demo G-code volume).
+    pub demo: String,
 }
 
 /// Boots board 0 from `firmware` with SD folder `<root>/board0/sd` and probes `http_port`.
@@ -58,6 +60,15 @@ pub fn smoke_one_board(
             runtime.push(std::os::fd::IntoRawFd::into_raw_fd(handle));
         }
     }
+    // The `/demo` volume, as for every board the bench starts: a shared cache folder and one request socket.
+    let demo_dir = std::path::Path::new(root).join("demo");
+    let cache = bench_demo::cache::Cache::open(&demo_dir).map_err(|e| format!("demo cache: {e}"))?;
+    let mut demo = bench_demo::service::DemoService::new(cache);
+    let demo_root_fd =
+        std::os::fd::IntoRawFd::into_raw_fd(std::fs::File::open(&demo_dir).map_err(|e| format!("demo cache: {e}"))?);
+    runtime.push(demo_root_fd);
+    let demo_socket = demo.add_board().map_err(|e| format!("demo socket: {e}"))?;
+    let demo_fd = std::os::fd::AsRawFd::as_raw_fd(&demo_socket);
     let (bench_end, firmware_end) = open_pair()?;
     let mut channel = RecordChannel::new(bench_end);
     let mut stored = prepare_stored_fleet(
@@ -80,7 +91,8 @@ pub fn smoke_one_board(
             "--bench-pace".into(),
             "--bench-generation=7".into(),
         ]);
-        launch.allowed_descriptors.push(firmware_end);
+        launch.allowed_descriptors.extend([firmware_end, demo_fd, demo_root_fd]);
+        launch.arguments.extend([format!("--bench-demo-fd={demo_fd}"), format!("--bench-demo-root={demo_root_fd}")]);
     }
     let _hub = UserNetworkHub::start(&[UserNetworkBoard {
         frame_descriptor: fds[0],
@@ -90,7 +102,7 @@ pub fn smoke_one_board(
     let mut processes = FleetProcesses::default();
     let (errors, failed) = processes.start(&stored.launches);
     let mut report =
-        SmokeReport { status_line: None, errors, records: Observed::default(), child: String::new() };
+        SmokeReport { status_line: None, errors, records: Observed::default(), child: String::new(), demo: String::new() };
     if failed == 0 {
         let deadline = Instant::now() + wait;
         while Instant::now() < deadline && report.status_line.is_none() {
@@ -128,9 +140,11 @@ pub fn smoke_one_board(
         for _ in 0..6 {
             channel.poll(500);
         }
+        report.demo = crate::harness::ws_console(ws_port, &["ls /demo/gcode"], Duration::from_secs(5));
     }
     report.records = channel.seen.clone();
     report.child = format!("{:?}", processes.poll(0));
     let _ = processes.stop_all(1000, 2000);
+    drop((demo, demo_socket));
     Ok(report)
 }

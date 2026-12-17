@@ -14,6 +14,7 @@ const ALLOWED: Record<string, string[]> = {
     bench_config: ['bench_types'],
     bench_design: ['bench_config', 'bench_types'],
     bench_boards: ['bench_fat32', 'bench_wire', 'bench_config', 'bench_types'],
+    bench_fastboard: ['bench_wire', 'bench_config', 'bench_types'],
     bench_workshop: ['bench_types', 'bench_config'],
     bench_machine: ['bench_ingest', 'bench_config', 'bench_types'],
     bench_workpiece: ['bench_types'],

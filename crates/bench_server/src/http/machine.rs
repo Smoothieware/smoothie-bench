@@ -107,7 +107,8 @@ pub async fn state(
         value["machine"] = machine.unwrap_or(Value::Null);
         Json(value).into_response()
     } else {
-        Json(snapshot.as_ref().clone()).into_response()
+        // Serialises by reference: no deep copy of the whole snapshot.
+        Json(snapshot.as_ref()).into_response()
     };
     if let Ok(value) = HeaderValue::from_str(&snapshot.snapshot_id.to_string()) {
         response.headers_mut().insert("x-snapshot-id", value);

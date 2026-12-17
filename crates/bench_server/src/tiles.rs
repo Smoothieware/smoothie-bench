@@ -309,7 +309,9 @@ impl TileAccess {
             journal.reason = Some("too_old".into());
         }
         let limit = limit.clamp(1, MAX_JOURNAL_LIMIT);
-        journal.changes = ring.entries.iter().filter(|e| e.version > since).take(limit).cloned().collect();
+        // Versions only grow within one ring, so binary search skips the older entries instead of scanning them.
+        let first = ring.entries.partition_point(|e| e.version <= since);
+        journal.changes = ring.entries.iter().skip(first).take(limit).cloned().collect();
         if journal.changes.len() == limit {
             journal.version = journal.changes.last().map_or(version, |e| e.version);
             journal.is_complete = false;

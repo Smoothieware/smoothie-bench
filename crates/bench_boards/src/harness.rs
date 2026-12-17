@@ -51,6 +51,8 @@ pub struct BoardSlot {
     pub ports: PortMap,
     /// Generation passed to the firmware at its first start.
     pub generation: u32,
+    /// Real firmware (`exact`) or the fast board (`fast`, plan 31); the fleet's executable must match.
+    pub emulation: bench_types::firmware::BoardEmulation,
 }
 
 impl BoardSlot {
@@ -58,7 +60,7 @@ impl BoardSlot {
     #[must_use]
     pub fn numbered(index: u16, base: u16) -> Self {
         let id = BoardId::from_index(u8::try_from(index).unwrap_or(u8::MAX));
-        Self { index, ports: default_port_map(&id, base), generation: 1 }
+        Self { index, ports: default_port_map(&id, base), generation: 1, emulation: bench_types::firmware::BoardEmulation::Exact }
     }
 
     fn port(&self, name: &str) -> u16 {
@@ -81,7 +83,8 @@ pub struct FleetRunner {
     max_restarts: usize,
     window: Duration,
     _stored: StoredFleet,
-    _hub: UserNetworkHub,
+    _hub: Option<UserNetworkHub>,
+    _demo: bench_demo::service::DemoService,
     ids: Vec<u16>,
     record_senders: Vec<RawFd>,
     // Declared last: closed after the processes and the network that use them are gone.
@@ -168,6 +171,7 @@ impl FleetRunner {
         let mut inputs = Vec::new();
         let mut hub_boards = Vec::new();
         let (mut http, mut ws) = (Vec::new(), Vec::new());
+        let mut fast_listeners = Vec::new();
         for (slot, bind) in slots.iter().zip(binds) {
             let mut pair = [0 as RawFd; 2];
             // SAFETY: valid array for the socketpair.
@@ -185,8 +189,13 @@ impl FleetRunner {
                 link_up: true,
                 user_link: true,
             });
-            let forwards = slot.ports.redirects.iter().map(|r| (r.host_port, r.guest_port)).collect();
-            hub_boards.push(UserNetworkBoard { frame_descriptor: pair[0], bind, forwards });
+            if slot.emulation == bench_types::firmware::BoardEmulation::Fast {
+                fast_listeners.push(Some(crate::fast_launch::bind_listeners(slot.index, bind, &slot.ports)?));
+            } else {
+                fast_listeners.push(None);
+                let forwards = slot.ports.redirects.iter().map(|r| (r.host_port, r.guest_port)).collect();
+                hub_boards.push(UserNetworkBoard { frame_descriptor: pair[0], bind, forwards });
+            }
         }
         let firmware_dir =
             std::path::Path::new(firmware).parent().map(std::path::Path::to_path_buf).unwrap_or_default();
@@ -200,11 +209,24 @@ impl FleetRunner {
                 fds_keep.push(owned(fd));
             }
         }
+        // The `/demo` volume: one cache folder shared by every board (read-only to the firmware through a directory
+        // descriptor), and one request socket per board for on-demand generation.
+        let demo_dir = std::path::Path::new(root).join("demo");
+        let cache = bench_demo::cache::Cache::open(&demo_dir).map_err(|e| format!("demo cache: {e}"))?;
+        let mut demo = bench_demo::service::DemoService::new(cache);
+        let demo_root = std::fs::File::open(&demo_dir).map_err(|e| format!("demo cache: {e}"))?;
+        let demo_root_fd = std::os::fd::IntoRawFd::into_raw_fd(demo_root);
+        runtime.push(demo_root_fd);
+        fds_keep.push(owned(demo_root_fd));
         let mut stored = prepare_stored_fleet(root, &inputs, firmware, &runtime).map_err(|e| e.join("; "))?;
         let mut channels = Vec::new();
         let mut record_senders = Vec::new();
         let mut outputs = Vec::new();
-        for (slot, launch) in slots.iter().zip(&mut stored.launches) {
+        for ((slot, launch), listeners) in slots.iter().zip(&mut stored.launches).zip(&mut fast_listeners) {
+            if let Some(listeners) = listeners.take() {
+                crate::fast_launch::convert_launch(launch, &listeners);
+                fds_keep.extend(listeners);
+            }
             let output = crate::output::Output::new(&format!("board{}", slot.index))?;
             launch.output_fd = Some(output.write_fd());
             outputs.push(output);
@@ -214,13 +236,22 @@ impl FleetRunner {
             channels.push(RecordChannel::new(bench_end));
             launch.arguments.extend([
                 format!("--bench-fd={firmware_end}"),
-                "--bench-format=steps".into(),
+                if slot.emulation == bench_types::firmware::BoardEmulation::Fast {
+                    "--bench-format=moves".into()
+                } else {
+                    "--bench-format=steps".into()
+                },
                 "--bench-pace".into(),
                 format!("--bench-generation={}", slot.generation),
             ]);
             launch.allowed_descriptors.push(firmware_end);
+            let demo_socket = demo.add_board().map_err(|e| format!("demo socket: {e}"))?;
+            let demo_fd = std::os::fd::AsRawFd::as_raw_fd(&demo_socket);
+            fds_keep.push(OwnedFd::from(demo_socket));
+            launch.arguments.extend([format!("--bench-demo-fd={demo_fd}"), format!("--bench-demo-root={demo_root_fd}")]);
+            launch.allowed_descriptors.extend([demo_fd, demo_root_fd]);
         }
-        let hub = UserNetworkHub::start(&hub_boards)?;
+        let hub = if hub_boards.is_empty() { None } else { Some(UserNetworkHub::start(&hub_boards)?) };
         let mut processes = FleetProcesses::default();
         let (errors, failed) = processes.start(&stored.launches);
         if failed > 0 {
@@ -246,6 +277,7 @@ impl FleetRunner {
             window,
             _stored: stored,
             _hub: hub,
+            _demo: demo,
             ids: slots.iter().map(|slot| slot.index).collect(),
             record_senders,
             _fds: fds_keep,

@@ -26,6 +26,10 @@ name: string,
  */
 revision: number, 
 /**
+ * Next undo and redo descriptions, attached only to a browser snapshot.
+ */
+history?: [string | null, string | null], 
+/**
  * The row, left to right.
  */
 slots: Array<Slot>, 
@@ -56,4 +60,8 @@ links: Array<DeviceLink>,
 /**
  * Workshop-wide settings.
  */
-settings: WorkshopSettings, };
+settings: WorkshopSettings, 
+/**
+ * Whether every bench has been given its free name plate (a workshop saved before plates were items has not).
+ */
+plates_given: boolean, };

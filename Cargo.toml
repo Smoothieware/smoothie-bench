@@ -5,7 +5,7 @@ members = [
     "crates/bench_fat32", "crates/bench_config", "crates/bench_boards", "crates/bench_machine",
     "crates/bench_workpiece", "crates/bench_processes", "crates/bench_render", "crates/bench_server",
     "crates/bench_simulator", "crates/bench_renderer", "crates/bench_cli", "crates/bench_firmware_parity",
-    "crates/bench_design", "crates/bench_workshop", "xtask",
+    "crates/bench_design", "crates/bench_workshop", "crates/bench_demo", "crates/bench_fastboard", "xtask",
 ]
 # firmware/ and third_party/ are not Cargo packages; they are built by the native C++ job route (plan 01 step 1.15, plan 13 AB-04).
 
@@ -26,12 +26,14 @@ bench_fat32 = { path = "crates/bench_fat32" }
 bench_config = { path = "crates/bench_config" }
 bench_design = { path = "crates/bench_design" }
 bench_workshop = { path = "crates/bench_workshop" }
+bench_demo = { path = "crates/bench_demo" }
 bench_boards = { path = "crates/bench_boards" }
 bench_machine = { path = "crates/bench_machine" }
 bench_workpiece = { path = "crates/bench_workpiece" }
 bench_processes = { path = "crates/bench_processes" }
 bench_render = { path = "crates/bench_render" }
 bench_server = { path = "crates/bench_server" }
+bench_fastboard = { path = "crates/bench_fastboard" }
 
 serde = { version = "1", features = ["derive", "rc"] }
 # float_roundtrip: saved parts and session state must read back the exact numbers they were written with.

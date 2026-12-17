@@ -139,6 +139,69 @@ async fn sd_files_are_listed_written_and_protected() {
     assert_eq!(send(Method::DELETE, "files/logs", "", None).await.status(), StatusCode::NO_CONTENT);
 }
 
+/// An external host swaps the content for other bytes of the same length and time: only the content tag notices.
+#[tokio::test]
+async fn sd_preconditions_protect_external_edits_on_folder_and_image_cards() {
+    for is_image in [false, true] {
+        let fx = with_machine(if is_image { "boards_sd_tag_image" } else { "boards_sd_tag_folder" }).await;
+        let create = json!({ "machine_id": "mill", "name": "Controller" });
+        assert_eq!(call(&fx, Method::POST, "/boards", Some(create), None).await.status(), StatusCode::CREATED);
+        if is_image {
+            let path = "/boards/board0/sd/image";
+            let job = call(&fx, Method::POST, path, Some(json!({ "size_mib": 64 })), None).await;
+            finished_job(&fx, job).await;
+        }
+        let send = |method: Method, text: &str, tag: Option<&[u8]>| {
+            let mut request = axum::http::Request::builder()
+                .method(method)
+                .uri("/api/v1/boards/board0/sd/files/gcode/b%20c.nc");
+            if let Some(tag) = tag {
+                request = request.header(header::IF_MATCH, header::HeaderValue::from_bytes(tag).unwrap());
+            }
+            let request = request.body(axum::body::Body::from(text.to_owned())).unwrap();
+            let router = bench_server::http::router(std::sync::Arc::clone(&fx.state));
+            async move { tower::ServiceExt::oneshot(router, request).await.unwrap() }
+        };
+        let file = fx.data_dir.join("fleet/board0/sd/gcode/b c.nc");
+        let original = "\u{feff}; \"caf\u{e9}\" \\ end\r\nG0 X1\n\n";
+        let written = send(Method::PUT, original, None).await;
+        assert_eq!(written.status(), StatusCode::NO_CONTENT);
+        let tag = written.headers()[header::ETAG].as_bytes().to_vec();
+        assert_eq!(std::fs::read(&file).unwrap(), original.as_bytes());
+
+        let modified = std::fs::metadata(&file).unwrap().modified().unwrap();
+        let external = original.replace("X1", "X9");
+        assert_eq!(external.len(), original.len());
+        std::fs::write(&file, &external).unwrap();
+        std::fs::File::options().write(true).open(&file).unwrap().set_modified(modified).unwrap();
+        for method in [Method::PUT, Method::DELETE] {
+            let stale = send(method, "mine", Some(&tag)).await;
+            error(stale, StatusCode::PRECONDITION_FAILED, "stale_file").await;
+            assert_eq!(std::fs::read(&file).unwrap(), external.as_bytes());
+        }
+
+        // A malformed condition is refused, never read as no condition.
+        for bad in [&b"sha256:0"[..], b"*", b"\"\"", b"\"a\", \"b\"", b"W/\"a\"", b"\"\xff\""] {
+            for method in [Method::PUT, Method::DELETE] {
+                let refused = send(method, "mine", Some(bad)).await;
+                error(refused, StatusCode::BAD_REQUEST, "invalid_precondition").await;
+            }
+        }
+        assert_eq!(std::fs::read(&file).unwrap(), external.as_bytes());
+
+        let tag = send(Method::GET, "", None).await.headers()[header::ETAG].as_bytes().to_vec();
+        assert_eq!(send(Method::DELETE, "", Some(&tag)).await.status(), StatusCode::NO_CONTENT);
+        assert!(!file.exists());
+        for method in [Method::PUT, Method::DELETE] {
+            error(send(method, "mine", Some(&tag)).await, StatusCode::PRECONDITION_FAILED, "stale_file").await;
+        }
+        assert!(!file.exists(), "a conditional write must not recreate a deleted file");
+        // Clients that send no condition keep the old behavior.
+        assert_eq!(send(Method::PUT, "new", None).await.status(), StatusCode::NO_CONTENT);
+        assert_eq!(send(Method::DELETE, "", None).await.status(), StatusCode::NO_CONTENT);
+    }
+}
+
 async fn finished_job(fx: &common::Fixture, response: axum::response::Response) -> serde_json::Value {
     assert_eq!(response.status(), StatusCode::ACCEPTED);
     let id = body(response).await["job_id"].as_str().unwrap().to_owned();

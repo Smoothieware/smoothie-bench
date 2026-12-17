@@ -102,6 +102,52 @@ pub async fn read(
     Ok((headers, bytes).into_response())
 }
 
+/// The content tag named by an optional `If-Match: "sha256:..."` header. One quoted strong tag is understood;
+/// anything else is refused, never treated as absent, because the client asked for a protected change.
+fn expected_tag(headers: &HeaderMap) -> Result<Option<String>, ApiError> {
+    let malformed = || {
+        ApiError::new(
+            StatusCode::BAD_REQUEST,
+            "invalid_precondition",
+            "If-Match must be one quoted file tag as returned by a read",
+        )
+    };
+    let mut values = headers.get_all(header::IF_MATCH).iter();
+    let Some(value) = values.next() else { return Ok(None) };
+    if values.next().is_some() {
+        return Err(malformed());
+    }
+    value
+        .to_str()
+        .ok()
+        .and_then(|text| text.trim().strip_prefix('"')?.strip_suffix('"'))
+        .filter(|tag| !tag.is_empty() && !tag.contains(['"', ',']))
+        .map(|tag| Some(tag.to_owned()))
+        .ok_or_else(malformed)
+}
+
+/// Refuses a change when the file is missing or no longer has the `wanted` content. Call it under the board lock.
+fn require_match(card: &Card, path: &str, wanted: Option<&str>) -> Result<(), ApiError> {
+    let Some(wanted) = wanted else { return Ok(()) };
+    let current = match card.read(path) {
+        Ok(bytes) => Some(tag(&bytes)),
+        Err(CardError::NotFound(_)) => None,
+        Err(e) => return Err(card_error(e)),
+    };
+    if current.as_deref() == Some(wanted) {
+        return Ok(());
+    }
+    Err(ApiError::new(
+        StatusCode::PRECONDITION_FAILED,
+        "stale_file",
+        if current.is_some() {
+            "the file changed since it was read"
+        } else {
+            "the file is no longer on the card"
+        },
+    ))
+}
+
 /// `PUT /boards/{id}/sd/files/{*path}`.
 pub async fn write(
     State(state): State<Shared>,
@@ -109,22 +155,10 @@ pub async fn write(
     headers: HeaderMap,
     body: Bytes,
 ) -> Result<Response, ApiError> {
+    let wanted = expected_tag(&headers)?;
     let card = card(&state, &id)?;
     let _lock = state.boards.lock();
-    if let Some(wanted) = headers.get(header::IF_MATCH).and_then(|v| v.to_str().ok()) {
-        let current = match card.read(&path) {
-            Ok(bytes) => Some(tag(&bytes)),
-            Err(CardError::NotFound(_)) => None,
-            Err(e) => return Err(card_error(e)),
-        };
-        if current.as_deref() != Some(wanted.trim_matches('"')) {
-            return Err(ApiError::new(
-                StatusCode::PRECONDITION_FAILED,
-                "stale_file",
-                "the file changed since it was read",
-            ));
-        }
-    }
+    require_match(&card, &path, wanted.as_deref())?;
     card.write(&path, &body).map_err(card_error)?;
     changed(&state, &id)?;
     let etag = HeaderValue::from_str(&format!("\"{}\"", tag(&body)))
@@ -140,18 +174,21 @@ pub struct DeleteQuery {
     force: bool,
 }
 
-/// `DELETE /boards/{id}/sd/files/{*path}`.
+/// `DELETE /boards/{id}/sd/files/{*path}`: with `If-Match` only the exact content that was read is deleted.
 pub async fn delete(
     State(state): State<Shared>,
     Path((id, path)): Path<(String, String)>,
     Query(query): Query<DeleteQuery>,
+    headers: HeaderMap,
 ) -> Result<StatusCode, ApiError> {
+    let wanted = expected_tag(&headers)?;
     let card = card(&state, &id)?;
     // FAT names ignore case.
     if path.eq_ignore_ascii_case("config.ini") && !query.force {
         return Err(ApiError::new(StatusCode::CONFLICT, "protected_file", "deleting config.ini needs force"));
     }
     let _lock = state.boards.lock();
+    require_match(&card, &path, wanted.as_deref())?;
     card.delete(&path).map_err(card_error)?;
     changed(&state, &id)?;
     Ok(StatusCode::NO_CONTENT)

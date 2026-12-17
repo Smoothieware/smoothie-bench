@@ -116,10 +116,11 @@ pub async fn firmware_log(
 /// The newest `limit` kept lines after `since`.
 pub(super) fn log_page(log: Vec<LogLine>, since: u64, limit: usize) -> FirmwareLogPage {
     let dropped_before_seq = log.first().map_or(0, |line| line.seq);
-    let newer: Vec<_> = log.into_iter().filter(|line| line.seq > since).collect();
-    let skip = newer.len().saturating_sub(limit);
-    let items = newer
+    // Count first so the newer lines are moved once, without an intermediate vector.
+    let skip = log.iter().filter(|line| line.seq > since).count().saturating_sub(limit);
+    let items = log
         .into_iter()
+        .filter(|line| line.seq > since)
         .skip(skip)
         .map(|line| {
             let (y, mo, d, h, mi, s) = bench_config::smoothie::utc_fields(line.at);

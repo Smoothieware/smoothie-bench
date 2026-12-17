@@ -57,6 +57,7 @@ fn variant(kind: &K) -> &'static str {
         K::ThermalChannelDeclared(_) => "thermal_decl",
         K::PwmDeclared { .. } => "pwm_decl",
         K::Step { .. } => "step",
+        K::Move(_) => "move",
         K::NetSteps { .. } => "net_steps",
         K::PinLevel { .. } => "pin",
         K::Duty { .. } => "duty",

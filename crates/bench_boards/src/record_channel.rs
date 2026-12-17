@@ -33,8 +33,8 @@ pub struct Observed {
     pub hello_count: u32,
     /// Last PACE report.
     pub pace: Option<PaceReport>,
-    /// Records seen per kind (index = kind, 0..16).
-    pub kinds: [u32; 16],
+    /// Records seen per kind (index = kind, 0..32).
+    pub kinds: [u32; 32],
     /// Largest record time seen (simulated microseconds).
     pub max_time_us: u64,
 }
@@ -49,6 +49,8 @@ pub struct RecordChannel {
     /// Records kept while [`Self::keep`] was set.
     pub log: Vec<Record>,
     granted_us: u64,
+    /// Receive buffer kept between polls (taken while a poll runs).
+    buf: Vec<u8>,
 }
 
 impl Drop for RecordChannel {
@@ -62,7 +64,7 @@ impl RecordChannel {
     /// Takes ownership of the bench end.
     #[must_use]
     pub fn new(fd: RawFd) -> Self {
-        Self { fd, seen: Observed::default(), keep: false, log: Vec::new(), granted_us: 0 }
+        Self { fd, seen: Observed::default(), keep: false, log: Vec::new(), granted_us: 0, buf: Vec::new() }
     }
 
     /// Moves to the socket of `replacement` for a restarted firmware, keeping what was seen; the old end closes.
@@ -114,7 +116,10 @@ impl RecordChannel {
         if unsafe { libc::poll(&mut pfd, 1, timeout_ms) } <= 0 {
             return out;
         }
-        let mut buf = vec![0u8; 65536];
+        let mut buf = std::mem::take(&mut self.buf);
+        if buf.is_empty() {
+            buf = vec![0u8; 65536];
+        }
         loop {
             // SAFETY: buffer is valid for its length.
             let n = unsafe { libc::recv(self.fd, buf.as_mut_ptr().cast(), buf.len(), libc::MSG_DONTWAIT) };
@@ -141,6 +146,7 @@ impl RecordChannel {
                 out.push(record);
             }
         }
+        self.buf = buf;
         out
     }
 }

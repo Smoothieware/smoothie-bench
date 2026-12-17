@@ -171,8 +171,14 @@ impl Process for LaserProcess {
         let steps = (length / spacing).ceil().clamp(1.0, f64::from(MAX_STEPS)) as u32;
         let joules = power * seconds / f64::from(steps);
         // This segment's own deposits, on an empty copy of the lattice.
-        let mut added =
-            DoseLayer { tiles: std::collections::BTreeMap::default(), version: 0, ..existing.clone() };
+        // Built field by field: `..existing.clone()` would deep-copy every tile just to drop them.
+        let mut added = DoseLayer {
+            pitch_mm: existing.pitch_mm,
+            origin: existing.origin,
+            size: existing.size,
+            tiles: std::collections::BTreeMap::default(),
+            version: 0,
+        };
         let mut touched: BTreeSet<(u32, u32)> = BTreeSet::new();
         let mut deposits = Vec::new();
         let mut worst_spot: f64 = 0.0;
@@ -259,6 +265,7 @@ impl Process for LaserProcess {
         self.stationary_s = 0.0;
         self.warned_no_material = false;
         self.warned_stationary = false;
+        self.warned_rapid = false;
     }
 
     fn stats_json(&self) -> serde_json::Value {

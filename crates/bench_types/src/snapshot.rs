@@ -231,6 +231,22 @@ pub struct PeripheralView {
     pub value: f64,
     /// Human-readable details (`rpm_target=12000 cutting_ready=true`).
     pub detail: String,
+    /// Structured spindle state; null for anything else, absent in recordings made before it existed.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub spindle: Option<SpindleView>,
+}
+
+/// The commanded side of a spindle. `PeripheralView::value` stays the actual speed.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../shared-types/generated/")]
+pub struct SpindleView {
+    /// Commanded speed, rpm; zero when stopped.
+    pub target_rpm: f64,
+    /// Commanded direction.
+    pub clockwise: bool,
+    /// True once the actual speed allows cutting.
+    pub cutting_ready: bool,
 }
 
 /// Tool pose summary.
@@ -344,6 +360,15 @@ pub struct PartsView {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../../../shared-types/generated/")]
 pub struct MachineStateView {
+    /// Simulated time of the latest frame impact, microseconds.
+    #[ts(type = "number | null")]
+    pub frame_impact_us: Option<u64>,
+    /// Struck joint in tree order.
+    pub impact_joint: Option<usize>,
+    /// Direction in joint coordinates.
+    pub impact_positive: bool,
+    /// True for a servo following error.
+    pub impact_servo: bool,
     /// Machine time, µs.
     #[ts(type = "number")]
     pub sim_time_us: u64,

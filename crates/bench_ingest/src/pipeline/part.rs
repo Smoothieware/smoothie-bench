@@ -37,7 +37,8 @@ impl Decode {
                 source.next(Duration::from_millis(5))
             };
             while self.control_waiting.load(Ordering::SeqCst) > 0 && !self.stop.load(Ordering::SeqCst) {
-                std::thread::yield_now();
+                // A control call may hold the source for up to a reader join (tens of ms): sleep, do not spin a core.
+                std::thread::sleep(Duration::from_micros(200));
             }
             self.handle_recording_requests();
             let ok = match result {
@@ -236,7 +237,13 @@ impl Decode {
             });
             self.request_hello(board);
         }
-        self.held.entry(board).or_default().append(&mut out.events);
+        let held = self.held.entry(board).or_default();
+        if held.is_empty() {
+            // Take the decoder's buffer instead of copying it.
+            std::mem::swap(held, &mut out.events);
+        } else {
+            held.append(&mut out.events);
+        }
         for w in out.warnings {
             if !self.send(PipelineItem::Warning(w)) {
                 return false;
@@ -284,7 +291,11 @@ impl Decode {
         let mut ready: Vec<BenchEvent> = Vec::new();
         for events in self.held.values_mut() {
             let cut = events.partition_point(|e| e.time.0 <= bound);
-            ready.extend(events.drain(..cut));
+            if ready.is_empty() && cut == events.len() {
+                std::mem::swap(&mut ready, events);
+            } else {
+                ready.extend(events.drain(..cut));
+            }
         }
         if ready.is_empty() {
             return true;

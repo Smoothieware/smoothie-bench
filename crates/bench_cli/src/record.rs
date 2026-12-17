@@ -88,6 +88,18 @@ pub fn run_replay(
                 }
                 "step"
             }
+            K::Move(piece) => {
+                // A fast board's whole-move piece: count its steps per actuator like single step records.
+                for (slot, delta) in piece.deltas.iter().enumerate() {
+                    let s = steps.entry(u8::try_from(slot).unwrap_or(u8::MAX)).or_default();
+                    if *delta > 0 {
+                        s.0 += u64::from(delta.unsigned_abs());
+                    } else {
+                        s.1 += u64::from(delta.unsigned_abs());
+                    }
+                }
+                "move"
+            }
             K::FullState(_) => "state",
             K::PinLevel { .. } => "pin",
             K::Duty { .. } => "duty",
@@ -120,25 +132,40 @@ pub fn log(path: &str, out: Option<&str>) -> Result<i32, (i32, String)> {
     let r = load(path)?;
     let mut text = String::new();
     for ev in replay(&r, ReplayMode::AsFastAsPossible).events {
-        let what = match &ev.kind {
+        // Written straight into `text`: one allocation-free line per event on large recordings.
+        let _ = write!(text, "{:>12} b{} g{} ", ev.time.0, ev.board, ev.generation);
+        let _ = match &ev.kind {
             K::Step { actuator, positive } => {
-                format!("step a{} {}", actuator.0, if *positive { "+" } else { "-" })
+                write!(text, "step a{} {}", actuator.0, if *positive { "+" } else { "-" })
             }
             K::PinLevel { pin, level } => {
-                format!("pin {} {}", pin.name().unwrap_or_default(), u8::from(*level))
+                write!(text, "pin {} {}", pin.name().unwrap_or_default(), u8::from(*level))
             }
             K::Duty { channel, duty, frequency_hz } => {
-                format!("duty {} {duty:.4} {frequency_hz}Hz", channel.0)
+                write!(text, "duty {} {duty:.4} {frequency_hz}Hz", channel.0)
             }
             K::Temperature { channel, celsius, heater_on } => {
-                format!("temp {} {celsius:.2} heater={}", channel.0, u8::from(*heater_on))
+                write!(text, "temp {} {celsius:.2} heater={}", channel.0, u8::from(*heater_on))
             }
-            K::ToolSelected { tool } => format!("tool {tool}"),
-            K::PaceReport { limit, held, .. } => format!("pace limit={} held={}", limit.0, u8::from(*held)),
-            K::FullState(_) => "state".to_string(),
-            other => format!("{other:?}").split([' ', '(', '{']).next().unwrap_or("event").to_lowercase(),
+            K::ToolSelected { tool } => write!(text, "tool {tool}"),
+            K::PaceReport { limit, held, .. } => {
+                write!(text, "pace limit={} held={}", limit.0, u8::from(*held))
+            }
+            K::FullState(_) => write!(text, "state"),
+            K::Move(piece) => {
+                write!(
+                    text,
+                    "move {}us shape={:.3} deltas={:?}",
+                    piece.duration_us, piece.shape, piece.deltas
+                )
+            }
+            other => write!(
+                text,
+                "{}",
+                format!("{other:?}").split([' ', '(', '{']).next().unwrap_or("event").to_lowercase()
+            ),
         };
-        let _ = writeln!(text, "{:>12} b{} g{} {what}", ev.time.0, ev.board, ev.generation);
+        text.push('\n');
     }
     match out {
         Some(p) => std::fs::write(p, text).map_err(|e| (1, format!("{p}: {e}")))?,

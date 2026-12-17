@@ -324,11 +324,13 @@ impl ResolutionHost {
         let grid = wp.cell_grid();
         let mut cells = wp.cell_measures();
         self.timers.resize(cells.len(), Timer::default());
+        let idle = self.in_flight.is_empty();
         for (i, info) in cells.iter_mut().enumerate() {
             let t = self.timers[i];
             info.last_changed_ms = t.last_changed_ms;
             info.coarser_since_ms = t.coarser_since_ms;
-            info.busy = self.in_flight.contains_key(&grid.cell(i));
+            // Nothing in flight (the common case): skip the per-cell map lookup.
+            info.busy = !idle && self.in_flight.contains_key(&grid.cell(i));
         }
         cells
     }

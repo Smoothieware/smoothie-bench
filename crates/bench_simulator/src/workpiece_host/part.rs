@@ -2,6 +2,7 @@
 #![allow(clippy::wildcard_imports)] // A child of one logical module: it shares the parent's names.
 
 use super::*;
+use bench_types::resolution::ResolutionMode;
 
 impl Active {
     /// In Full mode, sets the stock and removed volumes from level-0 measurements (assumption in the M3b

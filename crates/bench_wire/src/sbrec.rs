@@ -371,12 +371,14 @@ fn footer_offset(data: &[u8]) -> Option<u64> {
         return None;
     }
     let offset = u64_at(data, n - 16)?;
-    (data.get(offset as usize..offset as usize + 8) == Some(INDEX_MAGIC.as_slice())).then_some(offset)
+    let start = usize::try_from(offset).ok()?;
+    (data.get(start..start.checked_add(8)?) == Some(INDEX_MAGIC.as_slice())).then_some(offset)
 }
 
 fn parse_footer(data: &[u8], at: usize) -> (Option<Vec<IndexEntry>>, bool) {
     let Some(count) = u32_at(data, at + 8).map(|c| c as usize) else { return (None, false) };
-    let mut index = Vec::with_capacity(count);
+    // A corrupt count must not drive a huge allocation: no more entries than the file can hold.
+    let mut index = Vec::with_capacity(count.min(data.len() / 24));
     for i in 0..count {
         let base = at + 12 + i * 24;
         let (Some(generation), Some(&board), Some(sim_time_us), Some(offset)) =

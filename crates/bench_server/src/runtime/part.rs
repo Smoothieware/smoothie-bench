@@ -1,6 +1,7 @@
 //! Part of `runtime`, split out to keep each file readable.
 #![allow(clippy::wildcard_imports)] // A child of one logical module: it shares the parent's names.
 
+use bench_types::firmware::BoardEmulation;
 use super::*;
 
 impl FleetRuntime {
@@ -52,6 +53,7 @@ impl FleetRuntime {
                     restarts: earlier + health.restarts,
                     last_exit: health.last_exit.or_else(|| past.and_then(|p| p.last_exit.clone())),
                     log: health.log,
+                    emulation: Some(running.emulation),
                 }
             }
             None => BoardRun {
@@ -134,11 +136,16 @@ impl FleetRuntime {
             return Err(StartError::MultiBoard(BoardId::from_index(*other).as_str().into()));
         }
         let options = self.options.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
-        let Some(options) = options.filter(|o| o.firmware.is_file()) else {
-            let path = self.firmware_path();
+        let emulation = self.settings.emulation();
+        let is_fast = emulation == BoardEmulation::Fast;
+        let executable = |o: &RuntimeOptions| if is_fast { o.fastboard.clone() } else { o.firmware.clone() };
+        let Some(options) = options.filter(|o| executable(o).is_file()) else {
+            let path = if is_fast { self.fastboard_path() } else { self.firmware_path() };
             return Err(StartError::FirmwareMissing(path));
         };
-        if firmware_status(&options.firmware, options.is_unpinned_allowed).state == FirmwareState::Mismatch {
+        if !is_fast
+            && firmware_status(&options.firmware, options.is_unpinned_allowed).state == FirmwareState::Mismatch
+        {
             return Err(StartError::FirmwareUnpinned(options.firmware.display().to_string()));
         }
         let others = context.boards.list().map_err(|e| StartError::Failed(e.to_string()))?;
@@ -228,7 +235,7 @@ impl FleetRuntime {
         });
         let context = recording_context(&root, &board_id);
         let (live, fd) =
-            LiveBoard::start(&root, &options.firmware, board, generation, images, on_restart, &self.logger)
+            LiveBoard::start(&root, &executable(&options), emulation, board, generation, images, on_restart, &self.logger)
                 .map_err(StartError::Failed)?;
         let link = BoardLink {
             board_id: board_id.clone(),
@@ -250,7 +257,14 @@ impl FleetRuntime {
         });
         inner.running.insert(
             index,
-            Running { is_restart: false, booted, live, machine_id, started_at: time_text(SystemTime::now()) },
+            Running {
+                is_restart: false,
+                booted,
+                live,
+                machine_id,
+                started_at: time_text(SystemTime::now()),
+                emulation,
+            },
         );
         Ok(())
     }
@@ -365,6 +379,19 @@ impl FleetRuntime {
             discard_journal(&self.data_dir, machine).map_err(RemoveSessionError::Journal)?;
         }
         Ok(())
+    }
+
+    pub(super) fn fastboard_path(&self) -> String {
+        let options = self.options.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        options.as_ref().map_or_else(|| "(not configured)".into(), |o| o.fastboard.display().to_string())
+    }
+
+    /// Running boards whose emulation differs from `boards.emulation`: they restart when the setting changes.
+    #[must_use]
+    pub fn boards_in_other_mode(&self) -> Vec<BoardId> {
+        let wanted = self.settings.emulation();
+        let inner = self.inner();
+        inner.running.iter().filter(|(_, r)| r.emulation != wanted).map(|(i, _)| BoardId::from_index(*i)).collect()
     }
 
     pub(super) fn firmware_path(&self) -> String {

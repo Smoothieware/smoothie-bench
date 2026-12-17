@@ -87,7 +87,7 @@ impl Machine {
     /// Feeds the current pose (just recomputed) to the segmenter.
     pub(crate) fn push_motion_sample(&mut self) {
         let time = self.state.time;
-        let extruders: Vec<f64> = self
+        let extruders: SmallVec<[f64; 4]> = self
             .extruders
             .iter()
             .map(|&p| match self.state.peripherals[p].data {
@@ -97,7 +97,8 @@ impl Machine {
             .collect();
         let part = self.state.tool_in_part;
         let machine_pose = self.state.tool_pose;
-        let actuators = self.inputs_buf.clone();
+        // Moved out and back instead of cloned: the segmenter's oracle never reads `inputs_buf`.
+        let actuators = std::mem::take(&mut self.inputs_buf);
         self.with_segmenter(|segmenter, oracle, segments| {
             let sample = MotionSample {
                 time,
@@ -108,6 +109,7 @@ impl Machine {
             };
             segmenter.push(&sample, oracle, segments);
         });
+        self.inputs_buf = actuators;
     }
 
     /// Lets time pass in the segmenter (a pause longer than the idle gap becomes a `Dwell`).

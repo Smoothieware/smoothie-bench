@@ -74,6 +74,9 @@ fn live_board_homes_and_runs_a_square_through_its_own_port() {
     state.runtime.configure(RuntimeOptions {
         firmware: firmware(),
         simulator: PathBuf::from(env!("CARGO_BIN_EXE_smoothie-bench-sim")),
+        // Exact boards only here; the fast board would sit next to the simulator.
+        fastboard: PathBuf::from(env!("CARGO_BIN_EXE_smoothie-bench-sim"))
+            .with_file_name("smoothie-bench-fastboard"),
         simulator_args: Vec::new(),
         is_unpinned_allowed: false,
     });
@@ -256,6 +259,9 @@ fn a_stopped_board_starts_again_in_the_same_session() {
     state.runtime.configure(RuntimeOptions {
         firmware: firmware(),
         simulator: PathBuf::from(env!("CARGO_BIN_EXE_smoothie-bench-sim")),
+        // Exact boards only here; the fast board would sit next to the simulator.
+        fastboard: PathBuf::from(env!("CARGO_BIN_EXE_smoothie-bench-sim"))
+            .with_file_name("smoothie-bench-fastboard"),
         simulator_args: Vec::new(),
         is_unpinned_allowed: false,
     });

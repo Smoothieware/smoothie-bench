@@ -72,9 +72,18 @@ fn at(translation: [f64; 3], rotation_euler_deg: [f64; 3]) -> Transform {
     Transform { translation, rotation_euler_deg }
 }
 
+/// Keep both benchmark inputs at the specified twelve links. The workshop
+/// wall panel is a separate fixed assembly outside the motion fixture.
+fn motion_fixture() -> MachineDefinition {
+    let mut def = template("mill_3axis_300");
+    def.tree.links.retain(|link| link.link_id.as_str() != "wall_equipment");
+    def.tree.joints.retain(|joint| joint.joint_id.as_str() != "wall_mount");
+    def
+}
+
 /// Five-axis trunnion mill, 12 links: the mill template's frame, y table, x gantry and z slide, plus 8 links.
 fn five_axis_mill() -> MachineDefinition {
-    let mut def = template("mill_3axis_300");
+    let mut def = motion_fixture();
     add(
         &mut def,
         "z_slide",
@@ -138,7 +147,7 @@ fn five_axis_mill() -> MachineDefinition {
 /// Stress tree: 8 extra links in one chain under the z slide, every origin tilted, alternating revolute and
 /// prismatic joints about a skewed axis.
 fn stress_tree() -> MachineDefinition {
-    let mut def = template("mill_3axis_300");
+    let mut def = motion_fixture();
     let mut parent = "z_slide".to_owned();
     for i in 0..8 {
         let name = format!("extra_link_{i}");

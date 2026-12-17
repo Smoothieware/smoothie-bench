@@ -69,6 +69,11 @@ impl HomingTracker {
         self.phases.iter().any(|p| matches!(p, HomingPhase::Triggered | HomingPhase::BackOff))
     }
 
+    /// During the final approach only, allow time for the firmware to read the switch.
+    pub(crate) fn following(&self, axis: usize) -> bool {
+        self.reach[axis].is_some()
+    }
+
     /// Back to idle (new generation, reset).
     pub fn reset(&mut self) {
         self.phases.fill(HomingPhase::Idle);

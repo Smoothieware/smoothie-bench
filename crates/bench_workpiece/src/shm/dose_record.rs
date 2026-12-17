@@ -28,8 +28,13 @@ pub fn encode_dose_record(layer: &DoseLayer, id: LayerTileId, epoch: u32, out: &
     let edge = DOSE_TILE_EDGE;
     let count = (edge * edge) as usize;
     let tile = layer.tiles.get(&(id.u, id.v));
-    let zeros = vec![0.0_f32; count];
-    let cells: &[f32] = tile.map_or(&zeros, |t| &t.cells);
+    let zeros;
+    let cells: &[f32] = if let Some(t) = tile {
+        &t.cells[..]
+    } else {
+        zeros = vec![0.0_f32; count];
+        &zeros
+    };
     let version = tile.map_or(0, |t| t.version);
     let uniform = cells.iter().all(|d| d.to_bits() == cells[0].to_bits());
     let (lo, hi) = cells.iter().fold((f32::INFINITY, f32::NEG_INFINITY), |(a, b), d| (a.min(*d), b.max(*d)));

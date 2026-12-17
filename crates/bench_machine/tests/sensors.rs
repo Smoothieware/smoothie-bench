@@ -315,7 +315,9 @@ fn out_of_travel_is_warned_once_per_excursion() {
     assert_eq!(count(&out), 0);
     let out = step_x(&mut m, false, 128, 25, &mut time); // back inside: re-armed
     assert_eq!(count(&out), 0);
-    let out = step_x(&mut m, true, 64, 25, &mut time); // out again
+    m.refresh_pose();
+    assert!((m.state().axis_positions[0] - 149.73).abs() < 1e-8);
+    let out = step_x(&mut m, true, 160, 25, &mut time); // out again
     assert_eq!(count(&out), 1);
 }
 

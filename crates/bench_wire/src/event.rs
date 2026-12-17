@@ -178,6 +178,9 @@ pub enum BenchEventKind {
         /// Direction sign as sent.
         positive: bool,
     },
+    /// A piece of a planned move from a fast board: every actuator of `mask` moves `deltas` steps (one direction
+    /// each) between `time` and `time + duration_us`, with the step fraction `s(τ) = a τ + (1 - a) τ²`.
+    Move(MovePiece),
     /// A `Diff` record (not used by the model).
     NetSteps {
         /// Net steps per actuator.
@@ -280,6 +283,27 @@ pub enum BenchEventKind {
         /// Additional ten-millisecond samples after the first active read.
         polls: u32,
     },
+}
+
+/// One piece of a planned move (record kind 17), see [`crate::moves`].
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct MovePiece {
+    /// Piece duration, µs (at least 1).
+    pub duration_us: u32,
+    /// Shape `a = 2 v0 / (v0 + v1)` in `[0, 2]`: 1 is constant speed, 0 starts from rest, 2 ends at rest.
+    pub shape: f32,
+    /// Step delta per actuator slot (0 for actuators outside the mask).
+    pub deltas: [i32; 6],
+}
+
+impl MovePiece {
+    /// Fraction of the piece's steps done after the fraction `tau` of its duration.
+    #[must_use]
+    pub fn fraction(&self, tau: f64) -> f64 {
+        let tau = tau.clamp(0.0, 1.0);
+        let a = f64::from(self.shape);
+        (a * tau + (1.0 - a) * tau * tau).clamp(0.0, 1.0)
+    }
 }
 
 /// One phase of a firmware homing cycle.

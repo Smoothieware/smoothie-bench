@@ -97,7 +97,9 @@ impl MeshData {
     /// Counts edges without exactly two opposite face orientations.
     #[must_use]
     pub fn open_edge_count(&self) -> usize {
-        let mut edges: HashMap<(u32, u32), (u32, u32)> = HashMap::new();
+        // A closed mesh has 1.5 edges per triangle: reserve once instead of rehashing while growing.
+        let mut edges: HashMap<(u32, u32), (u32, u32)> =
+            HashMap::with_capacity(self.triangles.len().saturating_mul(3) / 2 + 1);
         for t in &self.triangles {
             for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
                 let entry = edges.entry((a.min(b), a.max(b))).or_default();
@@ -242,7 +244,8 @@ impl StockMesh {
         let (iu, iv) = ((axis + 1) % 3, (axis + 2) % 3);
         let grid = self.0.grids[axis].get_or_init(|| Grid::new(&self.0, iu, iv));
         let Some(bin) = grid.bin(u, v) else { return };
-        let mut crossings: Vec<(f64, i32)> = Vec::new();
+        // Inline for the typical few crossings per ray: no heap allocation per ray.
+        let mut crossings: smallvec::SmallVec<[(f64, i32); 16]> = smallvec::SmallVec::new();
         for &index in &grid.bins[bin] {
             let corners = self.0.data.triangles[index as usize].map(|i| self.0.data.vertices[i as usize]);
             if let Some(crossing) = crossing(corners, [iu, iv, axis], [u, v]) {
@@ -365,7 +368,8 @@ fn weld(corners: &[[f64; 3]]) -> Result<MeshData, MeshError> {
     if corners.len() / 3 > MAX_TRIANGLES {
         return Err(unreadable(format!("more than {MAX_TRIANGLES} triangles")));
     }
-    let mut seen: HashMap<[u64; 3], u32> = HashMap::new();
+    // A closed mesh shares each vertex among about six corners: reserve to avoid repeated rehashing.
+    let mut seen: HashMap<[u64; 3], u32> = HashMap::with_capacity(corners.len() / 6 + 1);
     let mut data = MeshData { vertices: Vec::new(), triangles: Vec::new() };
     for face in corners.chunks_exact(3) {
         let mut t = [0_u32; 3];

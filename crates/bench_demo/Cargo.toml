@@ -1,0 +1,14 @@
+[package]
+name = "bench_demo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+bench_workshop = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"

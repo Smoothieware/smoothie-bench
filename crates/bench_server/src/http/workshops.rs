@@ -76,7 +76,7 @@ pub async fn create(
 
 /// `GET /workshops/{id}`. The `default` workshop is created on first read.
 pub async fn get(State(state): State<Shared>, Path(id): Path<String>) -> Result<Response, ApiError> {
-    Ok(with_etag(&state.workshops.get(&WorkshopId(id)).map_err(failure)?))
+    Ok(with_etag(&state.workshops.snapshot(&WorkshopId(id)).map_err(failure)?))
 }
 
 /// `DELETE /workshops/{id}`.
@@ -121,14 +121,20 @@ pub async fn check(
 pub async fn undo(
     State(state): State<Shared>,
     Path(id): Path<String>,
+    headers: HeaderMap,
 ) -> Result<Json<CommandOutcome>, ApiError> {
     let id = WorkshopId(id);
     let _order = super::workshop_poses::ORDER.lock().await;
     let before = state.workshops.get(&id).map_err(failure)?;
-    let outcome = state.workshops.undo(&id).map_err(failure)?;
+    let outcome = state.workshops.undo_at(&id, expected_revision(&headers)?).map_err(failure)?;
     let after = state.workshops.get(&id).map_err(failure)?;
     if let Err(error) = super::workshop_poses::follow(&state, &before, &after).await {
-        eprintln!("a running simulator did not follow the undo: {error:?}");
+        super::workshop_holds::report_later(&state);
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "workshop.committed_sync_failed",
+            "History changed, but the simulator could not follow. Check the machine before continuing.",
+        ).with_details(json!({ "revision": outcome.revision, "cause": format!("{error:?}") })));
     }
     super::workshop_holds::report_later(&state);
     Ok(Json(outcome))
@@ -138,14 +144,20 @@ pub async fn undo(
 pub async fn redo(
     State(state): State<Shared>,
     Path(id): Path<String>,
+    headers: HeaderMap,
 ) -> Result<Json<CommandOutcome>, ApiError> {
     let id = WorkshopId(id);
     let _order = super::workshop_poses::ORDER.lock().await;
     let before = state.workshops.get(&id).map_err(failure)?;
-    let outcome = state.workshops.redo(&id).map_err(failure)?;
+    let outcome = state.workshops.redo_at(&id, expected_revision(&headers)?).map_err(failure)?;
     let after = state.workshops.get(&id).map_err(failure)?;
     if let Err(error) = super::workshop_poses::follow(&state, &before, &after).await {
-        eprintln!("a running simulator did not follow the redo: {error:?}");
+        super::workshop_holds::report_later(&state);
+        return Err(ApiError::new(
+            StatusCode::CONFLICT,
+            "workshop.committed_sync_failed",
+            "History changed, but the simulator could not follow. Check the machine before continuing.",
+        ).with_details(json!({ "revision": outcome.revision, "cause": format!("{error:?}") })));
     }
     super::workshop_holds::report_later(&state);
     Ok(Json(outcome))

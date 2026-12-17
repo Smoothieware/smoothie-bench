@@ -208,6 +208,7 @@ name = "bench_boards"
 version = "0.0.1"
 dependencies = [
  "bench_config",
+ "bench_demo",
  "bench_fat32",
  "bench_ingest",
  "bench_machine",
@@ -254,6 +255,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_demo"
+version = "0.0.1"
+dependencies = [
+ "bench_workshop",
+ "tempfile",
+]
+
+[[package]]
 name = "bench_design"
 version = "0.0.1"
 dependencies = [
@@ -267,6 +276,23 @@ dependencies = [
  "tempfile",
  "toml",
  "ts-rs",
+]
+
+[[package]]
+name = "bench_fastboard"
+version = "0.0.1"
+dependencies = [
+ "base64",
+ "bench_config",
+ "bench_demo",
+ "bench_types",
+ "bench_wire",
+ "libc",
+ "sha1",
+ "smallvec",
+ "tempfile",
+ "thiserror 1.0.69",
+ "tokio",
 ]
 
 [[package]]

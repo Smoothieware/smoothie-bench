@@ -79,6 +79,7 @@ fn status_of(state: &Shared, definition: &BoardDefinition) -> BoardStatus {
         restarts: run.restarts,
         last_exit: run.last_exit,
         ports: definition.ports.clone(),
+        emulation: run.emulation,
     }
 }
 

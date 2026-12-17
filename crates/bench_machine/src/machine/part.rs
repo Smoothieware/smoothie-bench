@@ -182,7 +182,7 @@ impl Machine {
         self.out.clear();
         self.out.append(&mut self.pending);
         let Some(b) = self.board_index(board) else { return &self.out };
-        let is_step = matches!(event.kind, BenchEventKind::Step { .. });
+        let is_step = matches!(event.kind, BenchEventKind::Step { .. } | BenchEventKind::Move(_));
         if !is_step && self.pose_dirty {
             // The pose as of the last step, sampled at that step's time.
             self.refresh_pose();
@@ -205,6 +205,10 @@ impl Machine {
                 {
                     self.refresh_pose();
                 }
+                return &self.out;
+            }
+            BenchEventKind::Move(piece) => {
+                self.apply_move(b, piece, event.time);
                 return &self.out;
             }
             BenchEventKind::PinLevel { pin, level } => {
@@ -425,6 +429,7 @@ impl Machine {
             let delta = self.state.actuators[index].position - before;
             self.feed_extruder(extruder, delta, time);
         } else {
+            self.constrain_pulse(index, before);
             self.pose_dirty = true;
             self.steps_since_pose += 1;
         }

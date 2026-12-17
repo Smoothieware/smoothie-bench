@@ -19,6 +19,9 @@ pub(crate) struct SensorTracker {
     pub(crate) endstop_reaction: Vec<f64>,
     /// Board and token of the announced move whose switches are currently being approached.
     pub(crate) active_homing: Option<ActiveHoming>,
+    /// Discarded travel while pressing a stop, by binding.
+    pub(crate) pressed: Vec<f64>,
+    pub(crate) impact_reported: Vec<bool>,
     /// Time of the last evaluation.
     pub(crate) evaluated_at: SimTime,
     /// Axis values at the last evaluation, per definition axis.
@@ -37,6 +40,8 @@ impl SensorTracker {
             endstop_values: vec![None; endstops],
             endstop_reaction: vec![travel::ENDSTOP_REACTION_ALLOWANCE; endstops],
             active_homing: None,
+            pressed: Vec::new(),
+            impact_reported: Vec::new(),
             evaluated_at: SimTime::ZERO,
             axis_values: vec![0.0; axes],
             out_of_travel: vec![false; axes],

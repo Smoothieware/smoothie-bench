@@ -5,6 +5,7 @@
 //! The model is deterministic: it never reads the wall clock, and the same events give the same state.
 pub mod baseline;
 mod checkpoint;
+mod collision;
 pub mod declarations;
 mod generation;
 pub mod machine;

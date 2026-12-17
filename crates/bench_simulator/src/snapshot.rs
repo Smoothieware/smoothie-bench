@@ -8,7 +8,7 @@ use bench_machine::MachineState;
 use bench_types::snapshot::SnapshotCounters;
 use bench_types::snapshot::{
     ActuatorView, AxisView, FeederView, FullStateCheckView, InputView, MachineStateView, PartsView,
-    PeripheralView, PlacedPartView, SensorView, ToolView,
+    PeripheralView, PlacedPartView, SensorView, SpindleView, ToolView,
 };
 use bench_types::warning::{default_severity, SessionWarning, WarningContext, WarningJournal};
 use bench_types::{BenchLogger, LogEvent, Warning, WarningSeverity};
@@ -284,6 +284,10 @@ pub fn machine_view(definition: &MachineDefinition, state: &MachineState) -> Mac
     let tip = state.tool_pose.translation;
     let axis = state.tool_axis_part;
     MachineStateView {
+        frame_impact_us: state.frame_impact.map(|hit| hit.time.0),
+        impact_joint: state.frame_impact.and_then(|hit| hit.joint),
+        impact_positive: state.frame_impact.is_some_and(|hit| hit.positive),
+        impact_servo: state.frame_impact.is_some_and(|hit| hit.servo),
         parts: parts_view(&state.parts),
         sim_time_us: state.time.0,
         epoch: state.epoch.0,
@@ -414,7 +418,15 @@ fn peripheral_view(id: &str, data: &PeripheralData) -> PeripheralView {
         PeripheralData::Feeder { advances } => ("feeder", false, f64::from(*advances), String::new()),
         PeripheralData::Sensor { level } => ("sensor", *level, f64::from(u8::from(*level)), String::new()),
     };
-    PeripheralView { peripheral_id: id.to_owned(), kind: kind.to_owned(), is_on, value, detail }
+    let spindle = match data {
+        PeripheralData::Spindle { clockwise, rpm_target, cutting_ready, .. } => Some(SpindleView {
+            target_rpm: *rpm_target,
+            clockwise: *clockwise,
+            cutting_ready: *cutting_ready,
+        }),
+        _ => None,
+    };
+    PeripheralView { peripheral_id: id.to_owned(), kind: kind.to_owned(), is_on, value, detail, spindle }
 }
 
 /// Wall clock in milliseconds since the Unix epoch.
@@ -459,6 +471,7 @@ pub(crate) fn severity_of(code: &str) -> WarningSeverity {
 }
 
 #[cfg(test)]
+#[allow(clippy::float_cmp)] // the tests compare values copied through unchanged
 mod tests {
     use super::*;
     use bench_types::WarningSeverity;
@@ -470,6 +483,22 @@ mod tests {
             subject: Some(subject.into()),
             message: message.into(),
         }
+    }
+
+    #[test]
+    fn coasting_spindle_reports_actual_and_commanded_speed_separately() {
+        let data = PeripheralData::Spindle {
+            on: false,
+            clockwise: false,
+            rpm_target: 0.0,
+            rpm_actual: 420.0,
+            cutting_ready: false,
+        };
+        let view = peripheral_view("spindle", &data);
+        assert_eq!(view.value, 420.0);
+        assert_eq!(view.spindle, Some(SpindleView { target_rpm: 0.0, clockwise: false, cutting_ready: false }));
+        let fan = peripheral_view("fan", &PeripheralData::Fan { duty: 0.5, rpm: 0.0 });
+        assert_eq!(fan.spindle, None);
     }
 
     #[test]
@@ -558,23 +587,4 @@ mod tests {
 }
 
 #[cfg(test)]
-mod gripper_tests {
-    use super::gripper_detail;
-    use bench_machine::pnp::{PartsState, PlacedPart};
-    use bench_types::SimTime;
-
-    #[test]
-    fn a_gripper_reports_what_it_holds_and_the_last_release() {
-        let mut parts = PartsState::default();
-        assert_eq!(gripper_detail("nozzle", &parts), "held=none placed=0");
-        parts.held.push(("nozzle".to_owned(), "tape".to_owned()));
-        parts.placed.push(PlacedPart {
-            feeder_id: "tray".to_owned(),
-            position_mm: [1.0, 2.0, 3.0].into(),
-            yaw_deg: 90.0,
-            at: SimTime(5),
-        });
-        let wanted = "held=tape placed=1 last=tray@1.000,2.000,3.000 yaw=90.00";
-        assert_eq!(gripper_detail("nozzle", &parts), wanted);
-    }
-}
+mod gripper_tests;

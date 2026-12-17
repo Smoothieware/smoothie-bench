@@ -76,7 +76,9 @@ impl Decoder {
             );
             return;
         };
-        self.last_state = payload.to_vec();
+        // Reuse the buffer: one State keyframe per few seconds would otherwise allocate each time.
+        self.last_state.clear();
+        self.last_state.extend_from_slice(payload);
         let mut differences = Vec::new();
         for axis in &state.axes {
             let Some(sum) = self.sums.get(usize::from(axis.axis)) else { continue };
@@ -87,9 +89,9 @@ impl Decoder {
                 ));
             }
         }
-        for pin in &self.out_pins {
-            if let Some(level) = self.pin_levels[usize::from(*pin)] {
-                let bit = state.pins[usize::from(*pin) / 8] >> (pin % 8) & 1 != 0;
+        for pin in (0..PinIndex::COUNT).filter(|p| self.out_pins.contains(*p)) {
+            if let Some(level) = self.pin_levels[usize::from(pin)] {
+                let bit = state.pins[usize::from(pin) / 8] >> (pin % 8) & 1 != 0;
                 if bit != level {
                     differences.push(format!("pin {pin}: firmware {bit}, decoded {level}"));
                 }

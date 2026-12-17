@@ -5,6 +5,7 @@
 pub mod card_images;
 pub mod child;
 pub mod diagnostics;
+pub mod fast_launch;
 pub mod fleet;
 pub mod fleet_cards;
 pub mod harness;

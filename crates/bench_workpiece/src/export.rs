@@ -49,14 +49,15 @@ pub fn encode_sbwp(wp: &TriDexelWorkpiece) -> Vec<u8> {
         })
         .flatten()
         .unwrap_or_default();
-    let ops: Vec<u8> = retained
-        .iter()
-        .flat_map(|op| {
-            let mut line = serde_json::to_vec(op).unwrap_or_default();
-            line.push(b'\n');
-            line
-        })
-        .collect();
+    // One shared buffer: serializing straight into it avoids an allocation per logged op.
+    let mut ops: Vec<u8> = Vec::new();
+    for op in &retained {
+        let start = ops.len();
+        if serde_json::to_writer(&mut ops, op).is_err() {
+            ops.truncate(start);
+        }
+        ops.push(b'\n');
+    }
     let layers = layer_payload::encode(wp.layers());
     let header = SbwpHeader {
         config: wp.config().clone(),
@@ -315,7 +316,8 @@ pub fn encode_dose_sbhf_region(
     let (width, height) = (cells_x.div_ceil(block), cells_y.div_ceil(block));
     let samples = width as usize * height as usize;
     let mut top = vec![0.0_f32; samples];
-    for &(u, v) in &keys {
+    for (&(tu, tv), tile) in &dose.tiles {
+        let (Ok(u), Ok(v)) = (u32::try_from(tu), u32::try_from(tv)) else { continue };
         for j in 0..edge {
             for i in 0..edge {
                 let cell = CellRef { i: u * edge + i, j: v * edge + j };
@@ -323,7 +325,8 @@ pub fn encode_dose_sbhf_region(
                     continue;
                 }
                 let at = ((cell.j - j0) / block) as usize * width as usize + ((cell.i - i0) / block) as usize;
-                top[at] = top[at].max(dose.dose(cell));
+                // Read the tile's cell directly: no map lookup per cell.
+                top[at] = top[at].max(tile.cells[(j * edge + i) as usize]);
             }
         }
     }

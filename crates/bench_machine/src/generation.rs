@@ -24,6 +24,16 @@ impl Machine {
         for input in self.state.inputs.iter_mut().filter(|input| input.board == board) {
             input.firmware_read = None;
         }
+        self.state.frame_impact = None;
+        // Each generation starts with step bounds; its first whole move (a fast board) switches them.
+        self.segmenter.set_options(self.options.segmentation.clone());
+        for (def, input) in self.def.inputs.iter().zip(&mut self.state.inputs) {
+            if input.board == board
+                && matches!(def.kind, bench_config::definition::InputKind::ServoAlarm { .. })
+            {
+                input.active = false;
+            }
+        }
         let runtime = &mut self.state.boards[b];
         let previous = runtime.generation.replace(generation);
         runtime.trust = Trust::Ok;
@@ -42,6 +52,8 @@ impl Machine {
         }
         self.last_mismatch_warning[b] = None;
         self.sensors.homing.reset();
+        self.sensors.pressed.fill(0.0);
+        self.sensors.impact_reported.fill(false);
         self.sensors.active_homing = None;
         self.sensors.endstop_reaction.fill(crate::sensors::travel::ENDSTOP_REACTION_ALLOWANCE);
         self.sensors.unhomed_warned.fill(false);

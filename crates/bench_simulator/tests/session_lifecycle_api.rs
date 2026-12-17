@@ -115,6 +115,9 @@ fn test_session(label: &str) -> (Data, Shared) {
     state.runtime.configure(RuntimeOptions {
         firmware: data.0.join("no-firmware"),
         simulator: PathBuf::from(env!("CARGO_BIN_EXE_smoothie-bench-sim")),
+        // Exact boards only here; the fast board would sit next to the simulator.
+        fastboard: PathBuf::from(env!("CARGO_BIN_EXE_smoothie-bench-sim"))
+            .with_file_name("smoothie-bench-fastboard"),
         simulator_args: Vec::new(),
         is_unpinned_allowed: false,
     });

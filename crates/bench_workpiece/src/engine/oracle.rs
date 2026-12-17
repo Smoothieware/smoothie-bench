@@ -78,7 +78,7 @@ impl TriDexelWorkpiece {
         self.evaluate_layer_ray(&ray, cell, up_to_op, sweeps)
     }
 
-    fn evaluate_layer_ray(
+    pub(super) fn evaluate_layer_ray(
         &self,
         ray: &LayerRay,
         cell: CellId,

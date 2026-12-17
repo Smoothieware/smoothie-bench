@@ -1,15 +1,16 @@
 //! Maps firmware console lines to bench warnings (spec 13.13). Unmatched `ERROR:` lines become `board.firmware_error`.
 use bench_types::warning::{
     Warning, WarningSeverity, BOARD_FIRMWARE_ERROR, BOARD_UNSUPPORTED_ADC3, BOARD_UNSUPPORTED_MODULE,
-    BOARD_UNSUPPORTED_UART, BOARD_UNSUPPORTED_USB,
+    BOARD_UNSUPPORTED_UART, BOARD_UNSUPPORTED_USB, FASTBOARD_UNSUPPORTED_COMMAND,
 };
 
 /// Warning for one firmware line, if it maps to one.
 #[must_use]
 pub fn warning_for_line(board: &str, line: &str) -> Option<Warning> {
     let lower = line.to_ascii_lowercase();
-    let (code, severity) =
-        if lower.contains("unsupported module") || lower.contains("not supported by the bench") {
+    let (code, severity) = if line.contains(FASTBOARD_UNSUPPORTED_COMMAND) {
+        (FASTBOARD_UNSUPPORTED_COMMAND, WarningSeverity::Caution)
+    } else if lower.contains("unsupported module") || lower.contains("not supported by the bench") {
             (BOARD_UNSUPPORTED_MODULE, WarningSeverity::Problem)
         } else if lower.contains("adc3") && lower.contains("unsupported") {
             (BOARD_UNSUPPORTED_ADC3, WarningSeverity::Info)

@@ -40,12 +40,18 @@ fn fingerprint(findings: &[Finding], code: &str) -> String {
 /// The file cannot be read.
 pub fn apply(board_dir: &Path, report: &mut CompatibilityReport) -> io::Result<()> {
     let stored = read(board_dir)?;
-    let current: Vec<&'static str> = report
-        .findings
-        .iter()
-        .map(|f| f.code)
-        .filter(|code| stored.get(*code).is_some_and(|f| *f == fingerprint(&report.findings, code)))
-        .collect();
+    // One fingerprint per distinct code (it hashes every finding of the code).
+    let mut current: Vec<&'static str> = Vec::new();
+    let mut seen: Vec<&'static str> = Vec::new();
+    for code in report.findings.iter().map(|f| f.code) {
+        if seen.contains(&code) {
+            continue;
+        }
+        seen.push(code);
+        if stored.get(code).is_some_and(|f| *f == fingerprint(&report.findings, code)) {
+            current.push(code);
+        }
+    }
     for finding in &mut report.findings {
         finding.acknowledged = finding.acknowledgeable && current.contains(&finding.code);
     }

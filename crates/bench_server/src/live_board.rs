@@ -169,9 +169,11 @@ impl LiveBoard {
     ///
     /// # Errors
     /// The fleet runner's message (module policy, port in use, firmware not startable).
+    #[allow(clippy::too_many_arguments)]
     pub fn start(
         root: &Path,
         firmware: &Path,
+        emulation: bench_types::firmware::BoardEmulation,
         board: &BoardDefinition,
         generation: u32,
         images: Option<SdImages>,
@@ -188,6 +190,7 @@ impl LiveBoard {
                 index: u16::from(board.board_id.index()),
                 ports: board.ports.clone(),
                 generation,
+                emulation,
             },
             board_id: board_id.clone(),
             stop: Arc::clone(&stop),

@@ -13,6 +13,22 @@ import type { ToolView } from "./ToolView";
  */
 export type MachineStateView = { 
 /**
+ * Simulated time of the latest frame impact, microseconds.
+ */
+frame_impact_us: number | null, 
+/**
+ * Struck joint in tree order.
+ */
+impact_joint: number | null, 
+/**
+ * Direction in joint coordinates.
+ */
+impact_positive: boolean, 
+/**
+ * True for a servo following error.
+ */
+impact_servo: boolean, 
+/**
  * Machine time, µs.
  */
 sim_time_us: number, 

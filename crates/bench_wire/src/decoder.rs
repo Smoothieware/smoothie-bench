@@ -16,6 +16,22 @@ use std::collections::BTreeSet;
 mod part;
 pub use part::{Checkpoint, DecodeOutput, DecoderCounters};
 
+/// Constant-time set of byte values (replaces a `BTreeSet<u8>` probed on every record).
+#[derive(Default)]
+struct ByteSet([u64; 4]);
+
+impl ByteSet {
+    fn clear(&mut self) {
+        self.0 = [0; 4];
+    }
+    fn insert(&mut self, v: u8) {
+        self.0[usize::from(v >> 6)] |= 1 << (v & 63);
+    }
+    fn contains(&self, v: u8) -> bool {
+        self.0[usize::from(v >> 6)] >> (v & 63) & 1 != 0
+    }
+}
+
 /// Decoder for one board and generation.
 #[allow(clippy::struct_excessive_bools)]
 pub struct Decoder {
@@ -28,10 +44,10 @@ pub struct Decoder {
     event_ordinal: u64,
     ring_capacity: u32,
     thermal_count: u8,
-    actuators: BTreeSet<u8>,
-    pins: BTreeSet<u8>,
-    out_pins: BTreeSet<u8>,
-    pwm: BTreeSet<u8>,
+    actuators: ByteSet,
+    pins: ByteSet,
+    out_pins: ByteSet,
+    pwm: ByteSet,
     sums: [(i64, u64, u64); 6],
     pin_levels: [Option<bool>; 176],
     duty: [Option<u16>; 8],
@@ -59,10 +75,10 @@ impl Decoder {
             event_ordinal: 0,
             ring_capacity: 0,
             thermal_count: 0,
-            actuators: BTreeSet::new(),
-            pins: BTreeSet::new(),
-            out_pins: BTreeSet::new(),
-            pwm: BTreeSet::new(),
+            actuators: ByteSet::default(),
+            pins: ByteSet::default(),
+            out_pins: ByteSet::default(),
+            pwm: ByteSet::default(),
             sums: [(0, 0, 0); 6],
             pin_levels: [None; 176],
             duty: [None; 8],
@@ -298,7 +314,7 @@ impl Decoder {
         match record.kind {
             k::STEP if p.len() == 1 && record.index < 6 => {
                 let t = self.timed(record, out);
-                if !self.actuators.contains(&record.index) {
+                if !self.actuators.contains(record.index) {
                     self.undeclared(out, "actuator", record.index);
                 }
                 let positive = p[0] != 0;
@@ -316,7 +332,7 @@ impl Decoder {
             }
             k::PIN if p.len() == 1 && record.index < PinIndex::COUNT => {
                 let t = self.timed(record, out);
-                if !self.pins.contains(&record.index) {
+                if !self.pins.contains(record.index) {
                     self.undeclared(out, "pin", record.index);
                 }
                 self.pin_levels[usize::from(record.index)] = Some(p[0] != 0);
@@ -367,7 +383,7 @@ impl Decoder {
             },
             k::DUTY if p.len() == 6 && record.index < 8 => {
                 let t = self.timed(record, out);
-                if !self.pwm.contains(&record.index) {
+                if !self.pwm.contains(record.index) {
                     self.undeclared(out, "pwm channel", record.index);
                 }
                 let raw = get16(p);
@@ -502,7 +518,29 @@ impl Decoder {
             k::INPUT_DRAIN if p.len() == 10 && record.index == 0 && get64(p) != 0 => {
                 out.input_drains.push(get64(p));
             }
-            k::MODEL | 0 | 17..=255 => {
+            k::MOVE => match crate::moves::decode(record.index, p) {
+                Some(piece) => {
+                    let t = self.timed(record, out);
+                    for (slot, delta) in (0u8..).zip(piece.deltas) {
+                        if delta == 0 {
+                            continue;
+                        }
+                        if !self.actuators.contains(slot) {
+                            self.undeclared(out, "actuator", slot);
+                        }
+                        let sum = &mut self.sums[usize::from(slot)];
+                        sum.0 += i64::from(delta);
+                        if delta > 0 {
+                            sum.1 += u64::from(delta.unsigned_abs());
+                        } else {
+                            sum.2 += u64::from(delta.unsigned_abs());
+                        }
+                    }
+                    out.events.push(self.event(t, BenchEventKind::Move(piece)));
+                }
+                None => self.bad(record, out),
+            },
+            k::MODEL | 0 | 18..=255 => {
                 self.unexpected(record.kind, out);
                 out.events.push(
                     self.event(self.cursor, BenchEventKind::Unexpected { kind: record.kind, count: 1 }),

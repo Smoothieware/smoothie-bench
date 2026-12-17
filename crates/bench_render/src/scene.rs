@@ -118,11 +118,11 @@ pub fn resolve(
         let is_bed = matches!(holder.kind, WorkholdingKind::Table | WorkholdingKind::VacuumBed);
         // The table's displayed geometry already lives on its link. Reusing the collision footprint
         // there can create coplanar faces or draw a collision-only shape above the real bed.
-        if is_bed
-            && nodes
-                .iter()
-                .any(|node| node.id.starts_with(&format!("machine/{}/", holder.attached_to.as_str())))
-        {
+        if is_bed && {
+            // Build the prefix once per holder instead of once per scanned node.
+            let prefix = format!("machine/{}/", holder.attached_to.as_str());
+            nodes.iter().any(|node| node.id.starts_with(&prefix))
+        } {
             continue;
         }
         nodes.push(Node {

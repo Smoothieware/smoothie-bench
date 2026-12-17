@@ -69,6 +69,7 @@ impl SessionWarning {
                 | BOARD_UNSUPPORTED_ADC3
                 | BOARD_UNSUPPORTED_UART
                 | BOARD_UNSUPPORTED_USB
+                | FASTBOARD_UNSUPPORTED_COMMAND
         );
         Self { warning_id, sim_time_us, code, severity, subject, message, context, is_unsupported_notice }
     }
@@ -175,6 +176,7 @@ warning_codes! {
     BOARD_UNSUPPORTED_USB = "board.unsupported_usb", Info;
     BOARD_FIRMWARE_ERROR = "board.firmware_error", Caution;
     BOARD_RESTART_REQUIRED = "board.restart_required", Info;
+    FASTBOARD_UNSUPPORTED_COMMAND = "fastboard.unsupported_command", Caution;
     SERVER_RENDER_UNAVAILABLE = "server.render_unavailable", Info;
     RENDER_DEVICE_LOST = "render.device_lost", Caution;
     SERVER_RECORDER_LOSSY = "server.recorder_lossy", Caution;

@@ -180,6 +180,10 @@ fn sample_snapshot() -> Snapshot {
             }],
         },
         machine: Some(MachineStateView {
+            frame_impact_us: None,
+            impact_joint: None,
+            impact_positive: false,
+            impact_servo: false,
             parts: bench_types::snapshot::PartsView::default(),
             sim_time_us: 1_000,
             epoch: 0,
@@ -225,6 +229,7 @@ fn sample_snapshot() -> Snapshot {
                 is_on: true,
                 value: 12_000.0,
                 detail: String::new(),
+                spindle: None,
             }],
             last_check: Some(FullStateCheckView {
                 sim_time_us: 900,

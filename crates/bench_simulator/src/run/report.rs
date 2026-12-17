@@ -213,7 +213,14 @@ impl Simulation {
         self.boards
             .iter()
             .map(|t| {
-                let declared = t.view().declared;
+                // Same counts as the declared view, without cloning and sorting every pin name.
+                let pins: std::collections::BTreeSet<&str> = t
+                    .declarations
+                    .pins
+                    .iter()
+                    .map(|p| p.name.as_str())
+                    .chain(t.declarations.pwm.iter().map(|(_, name)| name.as_str()))
+                    .collect();
                 BoardTimeEntry {
                     board_id: t.board.as_str().to_owned(),
                     board_generation: t.generation.unwrap_or_default(),
@@ -225,8 +232,8 @@ impl Simulation {
                     input: None,
                     sampled_at_us: 0,
                     last_applied_full_state_us: t.last_full_state_us,
-                    declared_actuators: declared.actuators.len() as u32,
-                    declared_pins: declared.pins.len() as u32,
+                    declared_actuators: t.declarations.actuators.len() as u32,
+                    declared_pins: pins.len() as u32,
                 }
             })
             .collect()

@@ -117,6 +117,7 @@ impl Simulation {
                 paused: held || (self.paused && track.step_target_us.is_none()),
                 pending_override_us,
                 speed_cap_us: playback_cap,
+                clock_step_min_us: if track.step_target_us.is_some() { 0 } else { crate::pace::MIN_CLOCK_STEP_US },
             };
             if let Some(limit) = (PacePolicy { window_us: board_window }).next_grant(&inputs) {
                 track.granted_us = limit;

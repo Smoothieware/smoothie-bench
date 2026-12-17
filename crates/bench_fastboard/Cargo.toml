@@ -1,0 +1,28 @@
+[package]
+name = "bench_fastboard"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Fast board emulation: a Rust re-implementation of a SmoothieV2 board that reports whole moves (plan 31)."
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "smoothie-bench-fastboard"
+path = "src/main.rs"
+
+[dependencies]
+bench_types = { workspace = true }
+bench_wire = { workspace = true }
+bench_config = { workspace = true }
+libc = { workspace = true }
+thiserror = { workspace = true }
+smallvec = { workspace = true }
+tokio = { workspace = true, features = ["rt", "net", "sync", "time", "macros", "io-util"] }
+sha1 = "0.10"
+base64 = "0.22"
+
+[dev-dependencies]
+tempfile = "3"
+bench_demo = { workspace = true }

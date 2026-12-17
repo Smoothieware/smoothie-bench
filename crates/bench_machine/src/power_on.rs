@@ -88,6 +88,7 @@ pub(crate) fn initial_state(
         })
         .collect();
     MachineState {
+        frame_impact: None,
         time: SimTime::ZERO,
         epoch: Epoch(0),
         boards: boards

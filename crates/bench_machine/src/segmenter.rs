@@ -43,6 +43,15 @@ pub struct SegmentationOptions {
     pub max_split_depth: u32,
 }
 
+impl SegmentationOptions {
+    /// Bounds for boards that report whole planned moves (fast boards, plan 31): a straight move is stamped in
+    /// segments of up to 5 mm or 100 ms; corners and curves still split at `max_corner_mm`.
+    #[must_use]
+    pub fn whole_moves() -> Self {
+        Self { max_segment_us: 100_000, max_length_mm: 5.0, ..Self::default() }
+    }
+}
+
 impl Default for SegmentationOptions {
     fn default() -> Self {
         Self {
@@ -276,6 +285,11 @@ impl Segmenter {
         &self.options
     }
 
+    /// Replaces the bounds; the open segment keeps going under the new ones.
+    pub fn set_options(&mut self, options: SegmentationOptions) {
+        self.options = options;
+    }
+
     /// The tool state applied to the open segment.
     #[must_use]
     pub fn tool_state(&self) -> &SegmentToolState {
@@ -430,7 +444,7 @@ impl Segmenter {
             #[allow(clippy::cast_precision_loss)]
             let next =
                 if i == pieces { to.clone() } else { from.between(to, i as f64 / pieces as f64, oracle) };
-            self.start = Some(previous.clone());
+            self.start = Some(previous);
             self.end = Some(next.clone());
             self.close(oracle, out);
             previous = next;

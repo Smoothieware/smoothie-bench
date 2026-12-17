@@ -44,6 +44,8 @@ pub struct RuntimeOptions {
     pub simulator_args: Vec<String>,
     /// Start boards with a firmware that does not match the pin.
     pub is_unpinned_allowed: bool,
+    /// Fast board executable (plan 31), started instead of the firmware when `boards.emulation` is `fast`.
+    pub fastboard: PathBuf,
 }
 
 /// Why a start, stop or restart was refused.
@@ -117,6 +119,8 @@ pub struct BoardRun {
     pub last_exit: Option<String>,
     /// Console lines of the running or last process.
     pub log: Vec<bench_boards::output::LogLine>,
+    /// How the running board is emulated.
+    pub emulation: Option<bench_types::firmware::BoardEmulation>,
 }
 
 /// What the firmware read when it last started.
@@ -160,6 +164,7 @@ struct Running {
     live: LiveBoard,
     machine_id: String,
     started_at: String,
+    emulation: bench_types::firmware::BoardEmulation,
 }
 
 #[derive(Default)]
