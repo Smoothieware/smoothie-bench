@@ -43,9 +43,8 @@ for ident in sys.argv[1:]:
         RUST.write_text(text)
     t = TEMPLATE_TEST.read_text()
     if f'"{ident}"' not in t:
-        t = t.replace('"pick_place_gantry", "prusa_mk4s"', '"pick_place_gantry", "prusa_mk4s"') if False else t
-        marker = '"prusa_mk4s"' if '"prusa_mk4s"' in t else '"pick_place_gantry"'
-        t = t.replace(marker, f'{marker}, "{ident}"', 1)
+        end = t.index("\n        ]", t.index("fn the_templates_are_embedded"))
+        t = t[:end].rstrip(",") + f',\n            "{ident}"' + t[end:]
         TEMPLATE_TEST.write_text(t)
     c = CAT_TEST.read_text()
     if f'"{ident}",' not in c:

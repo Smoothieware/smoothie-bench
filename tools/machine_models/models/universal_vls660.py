@@ -7,7 +7,7 @@ Discontinued, successor VLS6.75."""
 from derive import Spec
 from models import laser_cabinet as L
 
-C = L.Laser(wide=813.0, deep=457.0, z_max=229.0, margin_x=160.0, front=150.0, back=240.0, drop=90.0, top=140.0, sill=-90.0, legs=440.0,
+C = L.Laser(fascia="vls", wide=813.0, deep=457.0, z_max=229.0, margin_x=160.0, front=150.0, back=240.0, drop=90.0, top=140.0, sill=-90.0, legs=440.0,
             case=(0.70, 0.72, 0.75), accent=(0.78, 0.0, 0.1), window=(0.9, 0.5, 0.0, 0.2))
 
 SPEC = Spec(

@@ -6,7 +6,7 @@ The outer size is an estimate (about 940 x 740 x 390 mm); Epilog's figure was no
 from derive import Spec
 from models import laser_cabinet as L
 
-C = L.Laser(wide=610.0, deep=305.0, z_max=197.0, margin_x=165.0, front=150.0, back=250.0, drop=80.0, top=110.0, sill=-60.0,
+C = L.Laser(fascia="zing", wide=610.0, deep=305.0, z_max=197.0, margin_x=165.0, front=150.0, back=146.0, drop=80.0, top=110.0, sill=-60.0,
             case=(0.80, 0.81, 0.83), accent=(0.1, 0.35, 0.6), window=(0.8, 0.3, 0.02, 0.22))
 
 SPEC = Spec(

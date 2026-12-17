@@ -6,6 +6,7 @@ chamber up to 55 C passive). Joint zero: nozzle at the front-left corner of the 
 import parts as p
 from derive import Spec
 from models import corexy_frame as f
+from models.common import xyz_limits
 
 TRAVEL = (250.0, 220.0)
 ORANGE = (0.95, 0.30, 0.02)
@@ -38,16 +39,29 @@ def build(definition: dict) -> dict:
     plate += p.box((wide + 16, deep + 16, 5), (wide / 2, deep / 2, -8), p.ALU)
     plate += p.screws([(x, y, -4.5) for x in (3, wide - 3) for y in (3, deep - 3)])
     bed = f.moving_platform(TRAVEL, plate, ORANGE)
-    head = p.hotend((0, -14, 0))
+    head = p.hotend((0, 0, 0))
     head += p.box((50, 28, 66), (0, -4, 72), ORANGE) + p.box((38, 6, 48), (0, -17, 74), p.CHARCOAL)
     head += p.motor((0, 14, 76), shaft="y", direction=1, size=36, length=20, pulley=False)
     head += p.cyl(4, 18, (0, -2, 112), p.STEEL, axis="y") + p.cyl(2, 60, (0, -2, 142), p.WHITE)
     head += p.box((14, 36, 22), (28, -20, 22), ORANGE, tag="spin:part_fan")
-    side = wide + 85 + 40
-    extra = p.box((46, 12, 12), (side - 22, deep / 2 + 20, 170), p.CHARCOAL) + p.cyl(5, 70, (side, deep / 2 + 20, 170), p.STEEL, axis="x")
-    extra += p.spool((side + 4, deep / 2 + 20, 170), axis="x", radius=100, width=66, color=ORANGE, tag="spin:extruder")
-    extra += p.belt([(side, deep / 2 + 20, 250), (wide, deep / 2, 235), (wide / 2, deep / 2, 245)], width=3, thickness=3, color=p.WHITE, plane="y")
-    return f.build(definition, TRAVEL, head, bed, extra, ORANGE)
+    mid = wide/2
+    extra = p.box((440, 4, 474), (mid, -90, -93), (0.16,0.23,0.28,0.19))
+    for x in (-83, wide+83):
+        extra += p.box((26, 14, 550), (x, -91, -55), p.CHARCOAL)
+        extra += p.box((6, 6, 474), (x, -101, -93), ORANGE)
+        extra += p.box((18, 406, 72), (x, 120, 184), p.BLACK)
+    for z in (-260, 74):
+        extra += p.box((28, 22, 46), (-68, -96, z), p.BLACK)
+    extra += p.box((18, 32, 132), (wide+50, -106, -62), p.BLACK)
+    extra += p.box((436, 28, 67), (mid, -88, 184), p.CHARCOAL)
+    for i in range(24):
+        extra += p.box((6, 3, 26), (mid-138+i*12, -103, 183), p.BLACK)
+    side = wide + 132
+    extra += p.cyl(10, 98, (side, 116, -145), p.BLACK, axis="x")
+    extra += p.spool((side, 116, -145), axis="x", radius=100, width=66, color=ORANGE, tag="spin:extruder")
+    extra += p.box((42, 42, 31), (side-15, 116, 10), p.BLACK)
+    extra += p.cyl(1, 84, (side, 116, -47), ORANGE)
+    return xyz_limits(definition, f.build(definition, TRAVEL, head, bed, extra, ORANGE))
 
 
 CATALOGUE = {

@@ -1,9 +1,12 @@
 """Gantry mills. The spindle tip is at (x, 0, z - 40) with Z from `-z_travel` to 0; work sits `table_z` below zero.
 `moving_table` machines move the table in +Y under a fixed gantry; the others move the gantry in -Y over a fixed bed."""
+import math
+
 import parts as p
 import panel
 
 TIP_Z = -40.0
+WALL_TAG = "wall"  # marks the backer board of wall_electronics; bounds.py leaves what it carries out of the size
 
 
 def z_slide(spindle: list, width: float = 90.0, accent: tuple = p.RED) -> list:
@@ -74,6 +77,66 @@ def vfd(at: tuple) -> list:
     out += p.box((70, 2, 24), (x, y - 65, z + 142), (0.5, 0.02, 0.02), tag="glow:spindle") + p.cyl(13, 12, (x, y - 68, z + 108), p.BLACK, axis="y")
     for i in range(7):
         out += p.box((132, 6, 3), (x, y - 20 + i * 10, z + 190), p.BLACK)
+    return out
+
+
+def rigid(visuals: list, turn_deg: tuple, shift: tuple) -> list:
+    """Turn a visual list rigidly by the euler angles `turn_deg` (x first, then y, then z, about the origin) and shift it.
+    Positions and orientations of every shape follow, so any shape and tag survives."""
+    def mul(a, b):
+        return [[sum(a[i][k] * b[k][j] for k in range(3)) for j in range(3)] for i in range(3)]
+
+    def euler(deg):
+        a, b, c = (math.radians(v) for v in deg)
+        rx = [[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]]
+        ry = [[math.cos(b), 0, math.sin(b)], [0, 1, 0], [-math.sin(b), 0, math.cos(b)]]
+        rz = [[math.cos(c), -math.sin(c), 0], [math.sin(c), math.cos(c), 0], [0, 0, 1]]
+        return mul(rz, mul(ry, rx))
+
+    turn = euler(turn_deg)
+    out = []
+    for v in visuals:
+        off = dict(v["offset"])
+        pos = off["translation"]
+        off["translation"] = [round(sum(turn[i][j] * pos[j] for j in range(3)) + shift[i], 3) for i in range(3)]
+        r = mul(turn, euler(off.get("rotation_euler_deg", [0, 0, 0])))
+        if abs(r[2][0]) > 0.999999:
+            b = -math.copysign(90.0, r[2][0])
+            a, c = math.degrees(math.atan2(-r[1][2], r[1][1])), 0.0
+        else:
+            b = -math.degrees(math.asin(r[2][0]))
+            a, c = math.degrees(math.atan2(r[2][1], r[2][2])), math.degrees(math.atan2(r[1][0], r[0][0]))
+        euler_deg = [round(v, 3) + 0.0 for v in (a, b, c)]
+        if any(abs(v) > 1e-3 for v in euler_deg):
+            off["rotation_euler_deg"] = euler_deg
+        else:
+            off.pop("rotation_euler_deg", None)
+        out.append({**v, "offset": off})
+    return out
+
+
+def wall_mount(visuals: list, at: tuple) -> list:
+    """Stand a visual list that was authored lying flat (up = +z) against a wall behind the machine: a quarter turn about x
+    sends up to -y (toward the machine's front) and the part's plane to the wall plane, then shifts it by `at`."""
+    return rigid(visuals, (90, 0, 0), at)
+
+
+def wall_electronics(x_box: float, x_vfd: float, wall_y: float, floor_z: float, height: float) -> list:
+    """The control box and the spindle drive hung on a plywood backer fixed to the wall behind the machine, beside its
+    footprint where the operator can see them, with a conduit between them and one running down to the floor.
+    `wall_y` is the wall plane facing the machine, `height` the centre of the boxes above `floor_z`."""
+    z = floor_z + height
+    left, right = min(x_box - 110, x_vfd - 90), max(x_box + 110, x_vfd + 90)
+    out = p.box((right - left, 18, 360), ((left + right) / 2, wall_y + 9, z - 10), p.MDF)
+    out += wall_mount(control_box((0, 0, 0), screen=False), (x_box, wall_y - 3, z))
+    out += vfd((x_vfd, wall_y - 66, z - 95))
+    out += p.cyl(9, abs(x_vfd - x_box) - 190, ((x_box + x_vfd) / 2 + 10, wall_y - 14, z + 70), p.STEEL, axis="x")
+    out += p.cyl(9, height - 110, (x_vfd + 50, wall_y - 14, floor_z + (height - 110) / 2), p.STEEL)
+    # The backer board and everything on it belong to the room's wall, not to the machine's footprint: the board is tagged so
+    # bounds.py keeps the catalogue size (and the bench fit) of the machine itself.
+    for part in out:
+        part["_wall"] = True
+    out[0]["material_name"] = WALL_TAG
     return out
 
 

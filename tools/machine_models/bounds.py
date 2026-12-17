@@ -47,6 +47,8 @@ def size(definition):
 
     low, high = [math.inf] * 3, [-math.inf] * 3
     for link in tree["links"]:
+        if link["link_id"] == "wall_equipment":
+            continue
         base = origin(link)
         for v in link.get("visual", []):
             m = matrix(v["offset"].get("rotation_euler_deg", (0, 0, 0)))
@@ -63,6 +65,8 @@ def main():
     text = catalogue.read_text()
     for path in sorted((ROOT / "crates/bench_config/templates").glob("*/machine.toml")):
         template = path.parent.name
+        if len(sys.argv) > 1 and any(not arg.startswith("--") for arg in sys.argv[1:]) and template not in sys.argv[1:]:
+            continue
         dims = size(tomllib.loads(path.read_text()))
         entries = re.split(r"(?=^\[\[)", text, flags=re.M)
         for i, entry in enumerate(entries):

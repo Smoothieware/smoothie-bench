@@ -7,6 +7,18 @@ def merge(definition: dict, visuals: dict, links: list | None = None, joints: li
     """The existing tree with each link's visuals replaced. `links` appends new `(link_id, parent_joint)` links;
     `joints` replaces joints of the same id or appends; `attach` replaces a link's attachments; `drop` removes links."""
     tree = copy.deepcopy(definition["tree"])
+    # A separate fixed link lets the room place equipment independently of the
+    # machine without losing fan, power and display material tags.
+    frame = visuals.get("frame", [])
+    wall = [part for part in frame if part.get("_wall")]
+    if wall:
+        visuals["frame"] = [part for part in frame if not part.get("_wall")]
+        for part in wall:
+            del part["_wall"]
+        visuals["wall_equipment"] = wall
+        links = [*(links or []), ("wall_equipment", "wall_mount")]
+        joints = [*(joints or []), {"joint_id":"wall_mount", "parent_link":"frame",
+                                    "kind":"fixed", "axis_in_parent":[0.0, 0.0, 1.0]}]
     tree["links"] = [link for link in tree["links"] if link["link_id"] not in drop]
     by_id = {link["link_id"]: link for link in tree["links"]}
     for link_id, parent in links or []:
@@ -41,3 +53,13 @@ def prismatic(joint_id: str, parent: str, axis: tuple, source: dict, limits: tup
 
 def revolute(joint_id: str, parent: str, axis: tuple, source: dict, limits: tuple | None = None) -> dict:
     return prismatic(joint_id, parent, axis, source, limits) | {"kind": "revolute"}
+
+
+def xyz_limits(definition: dict, tree: dict) -> dict:
+    """Copy travel by axis identity. Tree order is usually Z, Y, X."""
+    axes = {a["axis_id"]: [a["min"], a["max"]] for a in definition["axes"]}
+    for joint in tree["joints"]:
+        source = joint.get("value_source", {}).get("solver_output", {})
+        if source.get("joint") in axes:
+            joint["limits"] = axes[source["joint"]]
+    return tree

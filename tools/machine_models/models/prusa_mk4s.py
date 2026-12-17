@@ -45,9 +45,10 @@ def bed() -> list:
         out += p.box((6, DEEP + 12, 14), (x, DEEP / 2, -3), p.CHARCOAL)  # sheet retaining edges
     out += p.box((70, 6, 3), (WIDE / 2, -5, -1.5), ORANGE)  # sheet front tab
     out += p.screws([(x, y, -10.4) for x in (8, WIDE - 8) for y in (6, DEEP - 6)])
-    for x in (WIDE / 2 - 95, WIDE / 2 + 95):
+    for x in (0.28 * WIDE, 0.72 * WIDE):
         for y in (14, DEEP - 14):
-            out += p.cyl(8, 24, (x, y, -22), p.ALU_DARK, axis="y") + p.cyl(6.2, 24.4, (x, y, -22), p.STEEL, axis="y")
+            out += p.box((18, 24, 13), (x, y, -21), FRAME)
+            out += p.cyl(8, 24, (x, y, -34), p.ALU_DARK, axis="y") + p.cyl(6.2, 24.4, (x, y, -34), p.STEEL, axis="y")
     out += p.box((WIDE - 40, DEEP - 40, 4), (WIDE / 2, DEEP / 2, -14), ORANGE)  # printed carriage
     out += p.box((22, 30, 8), (WIDE / 2, DEEP / 2, -22), ORANGE) + p.box((6, 28, 3), (WIDE / 2, DEEP / 2, -27), p.BLACK)  # belt clamp
     out += p.box((14, 3, 40), (WIDE / 2 + 30, DEEP + 12, -22), p.WHITE, rot=(20, 0, 0))  # ribbon cable
@@ -74,17 +75,24 @@ def frame() -> list:
         out += p.lead_screw("z", 380, (x, y_back - 26, 120), radius=4, tag="turn:joint_z:45")
         out += p.cyl(4, 380, (x, y_back - 8, 120), p.STEEL)
         out += p.motor((x, y_back - 26, -62), shaft="z", direction=1, size=42, length=34, pulley=False) + p.coupler("z", (x, y_back - 26, -44))
-    out += p.box((WIDE + 150, 8, 92), (WIDE / 2, y_back + 42, -10), FRAME)  # rear panel behind the bed
-    out += p.psu((WIDE / 2 - 20, y_back + 80, -20), size=(120, 40, 78))
-    out += p.box((90, 8, 70), (WIDE / 2 + 80, y_back + 49, 25), p.GREEN_PCB) + p.screws([(WIDE / 2 + 80 + dx, y_back + 44, 25 + dz) for dx in (-38, 38) for dz in (-28, 28)], axis="y")  # xBuddy
-    out += p.box((24, 60, 20), (WIDE / 2 + 152, y_back + 20, -25), p.BLACK)  # power switch and inlet
-    out += p.box((80, 14, 54), (WIDE + 88, -92, -28), FRAME, rot=(-18, 0, 0))  # LCD housing, front right
-    out += p.box((70, 2, 42), (WIDE + 88, -99, -23), (0.01, 0.09, 0.16), rot=(-18, 0, 0), tag="glow:power")
-    out += p.box((26, 10, 10), (WIDE + 88, -82, -48), ORANGE) + p.cyl(7, 10, (WIDE + 108, -92, -40), ORANGE, axis="y")  # knob
-    out += p.box((WIDE + 120, 12, 26), (WIDE / 2, y_back + 58, 322), p.CHARCOAL)  # top brace
-    out += p.box((6, 70, 6), (-5, y_back + 105, 250), FRAME) + p.box((6, 70, 6), (WIDE + 5, y_back + 105, 250), FRAME)
-    out += p.spool((WIDE / 2, y_back + 120, 250), axis="x", radius=100, width=62, color=ORANGE, tag="spin:extruder")
-    out += p.cyl(6, 120, (WIDE / 2, y_back + 120, 250), p.CHARCOAL, axis="x")
+    out += p.box((WIDE + 150, 8, 12), (WIDE / 2, y_back + 42, -50), FRAME)  # rear panel behind the bed
+    out += p.psu((-51, y_back + 80, 8), size=(42, 120, 100))
+    # Electronics outboard of the sliding sheet. Bridge the Z uprights.
+    out += p.box((42, 140, 110), (WIDE+52, 141, 18), FRAME)
+    for i in range(10):
+        out += p.box((2, 46, 3), (WIDE+73, 150, -20+i*8), p.BLACK)
+    out += p.box((WIDE + 164, 16, 26), (WIDE / 2, y_back, 322), FRAME)
+    for x in (-52, WIDE+52):
+        out += p.box((54, 46, 14), (x, 43, 317), ORANGE)
+        out += p.box((18, 50, 26), (x, 40, -48), FRAME)
+    for x in (65, 185):
+        out += p.box((14, 54, 22), (x, -262, -46), ORANGE)
+    out += p.box((160, 18, 66), (125, -288, -27), FRAME, rot=(-18,0,0))
+    out += p.box((107, 3, 53), (110, -298, -24), (0.02,0.12,0.2), rot=(-18,0,0), tag="glow:power")
+    out += p.cyl(12, 14, (183, -301, -26), ORANGE, axis="y")
+    out += p.box((18, 24, 144), (70, 60, 396), FRAME)
+    out += p.cyl(9, 112, (117, 60, 456), FRAME, axis="x")
+    out += p.spool((125, 60, 456), axis="x", radius=100, width=62, color=ORANGE, tag="spin:extruder")
     return out
 
 

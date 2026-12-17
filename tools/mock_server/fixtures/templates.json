@@ -261,7 +261,7 @@
   {
    "template_id": "ultimaker_s5",
    "name": "Ultimaker S5",
-   "description": "UltiMaker S5: enclosed H-bot printer, 330 x 240 x 300 mm, swappable 0.4 mm print core, 2.85 mm filament, heated glass bed.",
+   "description": "UltiMaker S5: enclosed crossed-rod printer, 330 x 240 x 300 mm, swappable 0.4 mm print core, 2.85 mm filament, heated glass bed.",
    "kinematics": "linear_matrix",
    "axes": [
     {

@@ -12,8 +12,8 @@ def build(definition: dict) -> dict:
     frame = m.bed_frame(TABLE_Z, 300, 300, 300, ACCENT)
     frame += m.columns(-80, 380, 62, TABLE_Z - 110, 245)
     frame += m.beam(-80, 380, 74, 150)
-    frame += m.control_box((60, 0, TABLE_Z - 290), screen=False) + m.front_panel(TABLE_Z, 300, 300, ["VACUUM", "COOLANT", "LIGHT", "SPINDLE"])
-    frame += m.vfd((250, 0, TABLE_Z - 290))
+    frame += m.wall_electronics(560, 780, 380, TABLE_Z - 290, 430.0)
+    frame += m.front_panel(TABLE_Z, 300, 300, ["VACUUM", "COOLANT", "LIGHT", "SPINDLE"])
     visuals = {"frame": frame, "y_carriage": m.moving_table(TABLE_Z, 300, 300), "x_gantry": m.x_carriage(74, 150),
                "z_slide": m.z_slide(spindle, accent=ACCENT)}
     return merge(definition, visuals)

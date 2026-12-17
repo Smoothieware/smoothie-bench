@@ -49,7 +49,8 @@ def fix_materials():
             b = m.node_tree.nodes["Principled BSDF"]
             if b.inputs["Alpha"].default_value < 0.99:
                 b.inputs["Roughness"].default_value = 0.05
-                b.inputs["Transmission Weight"].default_value = 0.8
+                b.inputs["Transmission Weight"].default_value = 0.0
+                b.inputs["Specular IOR Level"].default_value = 0.2
 
 
 def frame_and_light(pose):
@@ -78,8 +79,11 @@ def frame_and_light(pose):
     fm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.36, 0.38, 0.42, 1)
     fm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.75
     floor.data.materials.append(fm)
-    target = Vector((0, 0, ext.z * 0.42))
+    target = Vector((0, 0, ext.z * 0.5))
     az, el, zoom = math.radians(pose.get("az", -38)), math.radians(pose.get("el", 24)), pose.get("zoom", 1.0)
+    slender = ext.z > 2.6 * max(ext.x, ext.y)
+    if slender:
+        el = max(el, math.radians(26))
     reach = max(ext.x, ext.y, ext.z) * 0.5 + math.hypot(ext.x, ext.y) * 0.25
     dist = (2.7 + reach * 1.5) / zoom
     cam_data = bpy.data.cameras.new("cam")
@@ -90,7 +94,7 @@ def frame_and_light(pose):
     cam.rotation_euler = (target - cam.location).to_track_quat("-Z", "Y").to_euler()
     sc.camera = cam
     # a long thin tool would fill only a sliver of the wide frame: roll the camera so it lies diagonally
-    if ext.z > 2.6 * max(ext.x, ext.y):
+    if slender:
         cam.rotation_euler.rotate_axis("Z", math.radians(-58))
     # fit: move the camera along its view line until the model's bounds fill ~84% of the frame
     from bpy_extras.object_utils import world_to_camera_view
@@ -102,11 +106,11 @@ def frame_and_light(pose):
         cam.location = target + direction * mid
         bpy.context.view_layer.update()
         pts = [world_to_camera_view(sc, cam, c) for c in corners]
-        span = max(max(p.x for p in pts) - min(p.x for p in pts), (max(p.y for p in pts) - min(p.y for p in pts)))
-        fits = (max(p.x for p in pts) - min(p.x for p in pts)) < 0.84 and (max(p.y for p in pts) - min(p.y for p in pts)) < 0.84
+        margin = max(0.045, 0.08 - (zoom - 1) * 0.08)
+        fits = all(p.z > 0 and margin <= p.x <= 1-margin and margin <= p.y <= 1-margin for p in pts)
         if fits: far = mid
         else: near = mid
-    cam.location = target + direction * (far / zoom ** 0.3)
+    cam.location = target + direction * far
     for name, loc, energy, sz in (("key", (-2.5, -3, 4), 260, 3), ("fill", (4, -2, 2), 70, 4), ("rim", (1, 4, 3), 130, 2)):
         ld = bpy.data.lights.new(name, "AREA")
         ld.energy = energy
@@ -132,7 +136,7 @@ def main():
         fix_materials()
         pose = {}
         for o in bpy.context.scene.objects:
-            if o.name.startswith("model") and "pose" in o.keys():
+            if o.name.startswith("visual:") and "pose" in o.keys():
                 pose = json.loads(o["pose"]) if isinstance(o["pose"], str) else o["pose"].to_dict()
         frame_and_light(pose)
         bpy.context.scene.render.filepath = str(target)

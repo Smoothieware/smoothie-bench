@@ -6,7 +6,7 @@ speed up to 4.3 m/s; 60 to 120 W CO2). The Z travel (305 mm) is from memory, not
 from derive import Spec
 from models import laser_cabinet as L
 
-C = L.Laser(wide=1016.0, deep=610.0, z_max=305.0, margin_x=206.0, front=120.0, back=110.0, drop=80.0, top=150.0, sill=-110.0, legs=520.0,
+C = L.Laser(fascia="speedy", wide=1016.0, deep=610.0, z_max=305.0, margin_x=206.0, front=120.0, back=145.0, drop=80.0, top=150.0, sill=-110.0, legs=520.0,
             case=(0.93, 0.93, 0.94), accent=(0.8, 0.02, 0.07), window=(0.9, 0.45, 0.0, 0.22))
 
 SPEC = Spec(

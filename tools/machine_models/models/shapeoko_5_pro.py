@@ -7,7 +7,7 @@ the generic router's, not Carbide 3D's figures. Joint zero: tool over the back-l
 from derive import Spec
 from models import gantry_router as G
 
-R = G.Router(wide=623.0, deep=623.0, zt=155.0, drop=90.0, body=(0.06, 0.065, 0.075), accent=(0.92, 0.38, 0.06), tool_r=42.0, tool_h=200.0, shoe=55.0)
+R = G.Router(hybrid_table=True, wide=623.0, deep=623.0, zt=155.0, drop=90.0, body=(0.06, 0.065, 0.075), accent=(0.92, 0.38, 0.06), tool_r=42.0, tool_h=200.0, shoe=55.0)
 
 SPEC = Spec(
     base="router_1300",

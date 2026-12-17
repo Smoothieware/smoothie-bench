@@ -13,3 +13,8 @@ Re-render after the catalogue gains products or changes a size, shape or colour.
 Each product is a TypeScript Three.js builder in `ui/src/three/workshop/models/` (rules in `registry.ts`), used by the room and exported to glb.
 `preview.sh REGEX OUTDIR` previews a family; full run: `bun run scripts/export_shop_models.ts ENTRIES.json GLBDIR` (from `ui/`), then Blender `render_glb.py -- GLBDIR PNGDIR 0 1` (auto-framing camera), then `to_webp.py PNGDIR`.
 `bun run scripts/check_shop_models.ts ENTRIES.json` must report bare 0, outside 0, heavy 0, dupes 0.
+
+## Machines (current pipeline)
+
+Machine thumbnails are NOT drawn from the TypeScript builders (`models/machines.ts` are stylised stand-ins). The room draws a machine from its template definition, so its thumbnail must too:
+`blender -b -P render_template.py -- crates/bench_config/templates OUT_DIR TEMPLATE_ID ...` renders each template's primitive tree at its zero pose (box, cylinder, sphere, triangle prism like `ui/src/three/shapes.ts`), then `to_webp.py OUT_DIR`, then copy `<template>.webp` to `ui/public/shop-thumbs/<catalogue id>.webp` for every machine entry whose `template` in `crates/bench_workshop/catalogue/machines.toml` is that template. Re-render after a template changes.

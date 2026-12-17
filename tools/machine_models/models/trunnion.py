@@ -53,4 +53,4 @@ def frame(accent: tuple) -> list:
     out += m.columns(-100, 400, 62, -280, 245)
     out += m.beam(-100, 400, 74, 150)
     out += m.front_panel(-172, 300, 250, ["VACUUM", "COOLANT", "SPINDLE"])
-    return out + m.control_box((60, 60, -420), screen=False) + m.vfd((250, 60, -420))
+    return out + m.wall_electronics(560, 780, 340, -420.0, 430.0)

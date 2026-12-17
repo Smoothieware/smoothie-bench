@@ -31,21 +31,27 @@ for (const e of entries) {
         if (n.userData['mech'] !== undefined) { if (names.has(n.name)) { dupes++; console.log(`DUPLICATE mechanism name ${n.name} in ${e.id}`); } names.add(n.name); }
     });
     // Functional check: every working part must really move when it is worked.
-    const mech = new Mechanisms();
     const holder = new THREE.Group(); holder.add(model);
-    mech.pose(e.id, holder);
     const nodes: THREE.Object3D[] = [];
     model.traverse(n => { if (n.userData['mech'] !== undefined) nodes.push(n); });
     if (nodes.length === 0) { inert++; inert_ids.push(e.id); } else {
         working++;
+        // Linked handles can operate the next control before its own test. Restore
+        // every local rest transform, including driven parts without mechanisms.
+        const rest: Array<() => void> = [];
+        model.traverse(part => {
+            const position = part.position.clone();
+            const rotation = part.rotation.clone();
+            rest.push(() => { part.position.copy(position); part.rotation.copy(rotation); });
+        });
         for (const node of nodes) {
-            const before = node.matrix.clone().copy(node.matrixWorld.identity()); node.updateMatrix();
+            for (const reset of rest) reset();
+            const mech = new Mechanisms();
+            mech.pose(e.id, holder);
             const p0 = [node.position.x, node.position.y, node.position.z, node.rotation.x, node.rotation.y, node.rotation.z, node.scale.x];
-            const part = (mech as unknown as { live: Map<string, Array<{ node: THREE.Object3D }>> }).live.get(e.id)?.find(m => m.node === node);
-            (mech as unknown as { actuate(id: string, p: unknown): void }).actuate(e.id, part);
+            mech.activate(e.id, node.name);
             mech.step(new Map([[e.id, holder]]), true);
             const p1 = [node.position.x, node.position.y, node.position.z, node.rotation.x, node.rotation.y, node.rotation.z, node.scale.x];
-            void before;
             if (p0.every((v, i) => Math.abs(v - p1[i]!) < 1e-9)) { dead++; console.log(`DEAD mechanism ${node.name} in ${e.id}`); }
         }
     }

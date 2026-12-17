@@ -6,7 +6,7 @@ Makita RT0701C). The axis speeds are the generic router's. Joint zero: tool over
 from derive import Spec
 from models import gantry_router as G
 
-R = G.Router(wide=1222.0, deep=816.0, zt=133.0, drop=170.0, body=(0.10, 0.10, 0.11), accent=(0.78, 0.10, 0.10), tool_r=45.0, tool_h=210.0, shoe=58.0)
+R = G.Router(round_rails=True, wide=1222.0, deep=816.0, zt=133.0, drop=170.0, body=(0.10, 0.10, 0.11), accent=(0.78, 0.10, 0.10), tool_r=45.0, tool_h=210.0, shoe=58.0)
 
 SPEC = Spec(
     base="router_1300",

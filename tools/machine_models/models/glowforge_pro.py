@@ -6,7 +6,7 @@ The real machine focuses automatically and has a motorised bed only for focus, s
 from derive import Spec
 from models import laser_cabinet as L
 
-C = L.Laser(wide=495.0, deep=279.0, z_max=50.0, margin_x=235.0, front=70.0, back=60.0, drop=40.0, top=70.0, sill=-40.0,
+C = L.Laser(wide=495.0, deep=279.0, z_max=50.0, margin_x=235.0, front=70.0, back=123.0, drop=40.0, top=120.0, sill=-40.0,
             case=(0.92, 0.92, 0.9), accent=(0.78, 0.8, 0.82), window=(0.05, 0.05, 0.06, 0.55), pass_through=True)
 
 SPEC = Spec(

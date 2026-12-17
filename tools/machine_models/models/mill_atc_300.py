@@ -23,7 +23,8 @@ def build(definition: dict) -> dict:
     spindle += p.cyl(22, 34, (0, 0, 158), p.ALU_DARK) + p.cyl(6, 14, (0, 0, 182), p.BRASS) + p.cyl(3, 60, (18, 0, 200), p.BLUE)
     frame = m.bed_frame(TABLE_Z, 300, 300, 300, ACCENT)
     frame += m.columns(-80, 380, 62, TABLE_Z - 110, 245) + m.beam(-80, 380, 74, 150)
-    frame += m.control_box((60, 0, TABLE_Z - 290), screen=False) + m.front_panel(TABLE_Z, 300, 300, ["VACUUM", "COOLANT", "LIGHT", "SPINDLE"]) + m.vfd((250, 0, TABLE_Z - 290))
+    frame += m.wall_electronics(560, 780, 380, TABLE_Z - 290, 430.0)
+    frame += m.front_panel(TABLE_Z, 300, 300, ["VACUUM", "COOLANT", "LIGHT", "SPINDLE"])
     # Compressor tank on the floor beside the right column (feet bottom at TABLE_Z - 245), on two saddles, piped to the
     # drawbar valve on the column.
     tank_z = TABLE_Z - 245 + 10 + 45

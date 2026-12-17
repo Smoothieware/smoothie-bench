@@ -1,12 +1,11 @@
-"""Ultimaker S5 (UltiMaker, Netherlands/US): enclosed dual-extrusion H-bot printer with a 330 x 240 x 300 mm heated glass
+"""Ultimaker S5 (UltiMaker, Netherlands/US): enclosed dual-extrusion crossed-rod printer with a 330 x 240 x 300 mm heated glass
 bed, a swappable print-core head, 2.85 mm filament and a 4.7 inch touch screen on the front.
 
 Sources: UltiMaker's S5 data sheet (build 330 x 240 x 300 mm with one head; outer 495 x 585 x 780 mm with the spool holder;
-0.4 mm print cores; 2.85 mm filament; heated glass bed). The H-bot has the same linear motor-to-axis map as CoreXY.
-Temperature limits are from the data sheet as remembered and not re-checked. Joint zero: nozzle at the front-left corner."""
+0.4 mm print cores; 2.85 mm filament; heated glass bed). The bench retains a CoreXY drive approximation and one active core. Joint zero: nozzle at the front-left corner."""
 import parts as p
 from derive import Spec
-from models import corexy_frame as f
+from models.common import merge, prismatic, xyz_limits
 
 TRAVEL = (330.0, 240.0)
 BLUE = (0.05, 0.28, 0.62)
@@ -16,8 +15,8 @@ SPEC = Spec(
     base="corexy_printer_250",
     template_id="ultimaker_s5",
     name="Ultimaker S5",
-    description="UltiMaker S5: enclosed H-bot printer, 330 x 240 x 300 mm, swappable 0.4 mm print core, 2.85 mm filament, heated glass bed.",
-    comment="Ultimaker S5 (UltiMaker), enclosed H-bot FDM printer, 330 x 240 x 300 mm, 2.85 mm filament. One board.",
+    description="UltiMaker S5: enclosed crossed-rod printer, 330 x 240 x 300 mm, swappable 0.4 mm print core, 2.85 mm filament, heated glass bed.",
+    comment="Ultimaker S5 (UltiMaker), enclosed crossed-rod FDM printer, 330 x 240 x 300 mm, 2.85 mm filament. One board.",
     axes={
         "x": {"max": "330.0", "max_speed": "300.0", "max_acceleration": "3000.0"},
         "y": {"max": "240.0", "max_speed": "300.0", "max_acceleration": "3000.0"},
@@ -41,19 +40,45 @@ def build(definition: dict) -> dict:
     plate += p.box((wide + 4, deep + 4, 2), (wide / 2, deep / 2, -4.5), (0.8, 0.12, 0.01), tag="glow:bed_heater")
     plate += p.box((wide + 16, deep + 16, 5), (wide / 2, deep / 2, -9), p.ALU)
     plate += p.box((60, 6, 4), (wide / 2, -6, 1), STEELGREY) + p.box((60, 6, 4), (wide / 2, deep + 6, 1), STEELGREY)  # clips
-    bed = f.moving_platform(TRAVEL, plate, BLUE)
-    head = p.box((70, 26, 60), (0, -4, 62), STEELGREY) + p.box((50, 6, 30), (0, -20, 72), p.BLACK)
-    head += p.box((24, 8, 26), (-26, -30, 20), BLUE) + p.box((24, 8, 26), (26, -30, 20), BLUE, tag="spin:part_fan")
-    head += p.cyl(8, 36, (0, 0, 10), p.ALU_DARK) + p.cyl(3.5, 3, (0, 0, 3), p.BRASS) + p.cyl(1.2, 2, (0, 0, 0.8), p.BRASS)  # print core and nozzle
-    head += p.cyl(6, 24, (0, 0, 40), p.ALU) + p.box((12, 6, 18), (0, 12, 38), (0.4, 0.05, 0.03), tag="glow:hotend")
-    head += p.cyl(4, 14, (0, 6, 100), p.STEEL, axis="y") + p.cyl(1.6, 80, (0, 6, 150), p.WHITE)
-    side = wide + 85 + 40
-    extra = p.box((60, 16, 30), (side - 20, deep / 2, 160), STEELGREY)
-    for dz in (0, 110):
-        extra += p.cyl(5, 80, (side, deep / 2, 160 + dz * 0.5), p.STEEL, axis="x")
-    extra += p.spool((side + 8, deep / 2, 160), axis="x", radius=100, width=66, color=BLUE, tag="spin:extruder")
-    extra += p.spool((side + 8, deep / 2, 270), axis="x", radius=100, width=66, color=p.ORANGE)
-    return f.build(definition, TRAVEL, head, bed, extra, BLUE)
+    frame = p.box((495, 450, 82), (165, 140, -402), p.WHITE)
+    frame += p.display((165, -90, -401), size=(106, 10, 55))
+    frame += p.box((495, 14, 556), (165, 358, -83), p.WHITE)
+    frame += p.box((495, 26, 55), (165, -72, 167), p.WHITE)
+    beam, cross = [], []
+    for side in (-1, 1):
+        x = 165 + side*240
+        frame += p.box((15, 450, 556), (x, 140, -83), p.WHITE)
+        frame += p.box((229, 5, 500), (165+side*116, -83, -111), (0.36,0.53,0.65,0.18))
+        frame += p.box((12, 18, 82), (165+side*14, -94, -89), STEELGREY)
+        for z in (-312, 92):
+            frame += p.box((24, 12, 38), (165+side*220, -87, z), p.CHARCOAL)
+        rail_x, rail_y = 165+side*209, 120+side*178
+        frame += p.cyl(5, 410, (rail_x, 130, 84), p.STEEL, axis="y")
+        frame += p.cyl(5, 460, (165, rail_y, 110), p.STEEL, axis="x")
+        beam += p.box((24, 42, 34), (rail_x, 0, 84), p.BLACK)
+        cross += p.box((42, 24, 34), (0, rail_y, 110), p.BLACK)
+        guide = 165 + side*125
+        frame += p.cyl(10, 420, (guide, 320, -150), p.STEEL)
+        plate += p.cyl(18, 44, (guide, 320, -29), STEELGREY)
+        plate += p.box((24, 330, 18), (guide, 162, -20), STEELGREY)
+        frame += p.cyl(11, 92, (guide, 411, -175), p.BLACK, axis="y")
+        frame += p.spool((guide, 411, -175), axis="y", radius=100, width=66, color=BLUE if side<0 else p.ORANGE)
+        frame += p.box((54, 38, 72), (guide, 384, 55), p.CHARCOAL)
+    frame += p.lead_screw("z", 420, (165, 320, -150), radius=7, tag="turn:joint_z:45")
+    plate += p.box((282, 38, 29), (165, 320, -26), STEELGREY)
+    beam += p.cyl(4, 428, (165, 0, 84), p.STEEL, axis="x")
+    cross += p.cyl(4, 372, (0, 120, 110), p.STEEL, axis="y")
+    head = p.box((76, 62, 90), (9, 0, 77), p.WHITE)
+    head += p.fan((9, -34, 62), size=42, tag="spin:part_fan")
+    for x, lift in ((0, 0), (18, 3)):
+        head += p.cyl(1, 4, (x, 0, 2+lift), p.BRASS)
+        head += p.cyl(7, 31, (x, 0, 19.5+lift), p.STEEL)
+        head += p.cyl(6, 12, (x, 0, 128), BLUE)
+        head += p.cyl(3, 70, (x, 0, 169), p.WHITE)
+    rod = prismatic("cross_x", "frame", (1,0,0), {"solver_output":{"joint":"x"}})
+    tree = merge(definition, {"frame":frame, "y_carriage":beam, "cross_rod":cross,
+                              "printhead":head, "bed":plate}, links=[("cross_rod","cross_x")], joints=[rod])
+    return xyz_limits(definition, tree)
 
 
 CATALOGUE = {

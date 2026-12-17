@@ -36,7 +36,8 @@ def base() -> list:
     out += p.box((WIDE + 190, 400, 20), (WIDE / 2, -DEEP / 2, floor + 60), p.MDF)
     # Control panel hung on the front cross beam, flush with its top, centred between the front legs.
     out += panel.control_panel((WIDE / 2, y0 + 40 - 25 - 6, TABLE_Z - 186 - 55), 560, 110, [])
-    out += m.control_box((WIDE / 2 - 250, -DEEP / 2, floor + 76), screen=False) + m.vfd((WIDE / 2 + 120, -DEEP / 2, floor + 70))
+    # Electronics on the wall behind the machine, to its right, instead of on the floor shelf.
+    out += m.wall_electronics(WIDE + 340, WIDE + 600, y1 + 220, floor, TABLE_Z - floor + 250)
     return out
 
 

@@ -86,9 +86,17 @@ def base_and_column(c: Vmc) -> list:
     # Feet and floor plate.
     for x in (-c.half_x + 120, c.half_x - 120):
         for y in (c.y_front + 80, c.y_col + c.col_depth - 80):
-            out += p.box((140, 140, 30), (x, y, fl + 15), p.CHARCOAL) + p.foot((x, y, fl - 8))
-    # Electronics on the floor beside the machine.
-    out += m.control_box((-c.half_x - 280, 0, fl + 3)) + m.vfd((-c.half_x - 280, 360, fl + 3))
+            out += p.box((140, 140, 120), (x, y, fl + 60), p.CHARCOAL) + p.foot((x, y, fl - 8))
+    # Electronics on the wall behind the machine, to its left at eye level (a backer board, not the floor).
+    out += m.wall_electronics(-c.half_x - 300, -c.half_x - 560, c.y_col + c.col_depth + 220, fl, 1250.0)
+    # Continuous plinth and service panels below the way covers.
+    out += p.box((2*c.half_x-220, 100, 120), (0, c.y_front+80, fl+60), p.CHARCOAL)
+    for side in (-1, 1):
+        cx = side*(c.half_x-60)/2
+        out += p.box((c.half_x-85, 16, bt-fl-190), (cx, c.y_front-9, (bt+fl+120)/2), c.body)
+        out += p.box((104, 22, 16), (cx, c.y_front-26, bt-100), p.CHARCOAL)
+        for i in range(6):
+            out += p.box((158, 4, 8), (cx, c.y_front-18, fl+200+i*22), p.ALU_DARK)
     # Pendant: display and keys on an arm at the front right.
     px, py, pz = c.half_x - 140, c.y_front - 120, c.table_top + 260
     out += p.box((70, 70, 20), (px + 140, c.y_front - 40, pz), p.CHARCOAL) + p.box((40, 40, 20), (px + 80, c.y_front - 70, pz), p.CHARCOAL)
@@ -97,8 +105,14 @@ def base_and_column(c: Vmc) -> list:
     for i in range(10):
         out += p.box((24, 4, 18), (px - 150 + i * 33, py - 42, pz - 105), p.STEEL)
     out += p.estop((px + 170, py - 36, pz - 60))
+    out += p.box((52, 200, 52), (px, py+116, pz), p.CHARCOAL)
+    out += p.box((52, 52, pz-bt), (px, py+190, (pz+bt)/2), p.CHARCOAL)
     if c.enclosure:
         out += guards(c)
+    else:
+        for x in (-c.half_x+42, c.half_x-42):
+            out += p.box((6, c.y_col-c.y_front, 255), (x, (c.y_col+c.y_front)/2, bt+125), c.body)
+        out += p.box((2*c.half_x-82, 8, 170), (0, c.y_front, bt+85), c.body)
     if c.slots:
         out += tool_carousel(c)
     return out
@@ -112,6 +126,13 @@ def guards(c: Vmc) -> list:
     zc = bt + 80 + h / 2
     glass = (0.35, 0.5, 0.58, 0.14)
     out = []
+    out += p.box((2*xs, 54, 112), (0, y0, top-80), c.body)
+    out += p.box((2*xs, 16, 25), (0, y0-34, top-115), c.accent)
+    out += p.box((2*xs, 28, h*.24), (0, y0, bt+80+h*.12), c.body)
+    for side in (-1, 1):
+        out += p.box((xs*.26, 40, h), (side*xs*.87, y0, zc), c.body)
+        out += p.box((28, 20, h*.74), (side*15, y0-12, bt+80+h*.60), c.door)
+        out += p.box((12, y1-y0, h*.26), (side*xs, (y1+y0)/2, bt+80+h*.13), c.body)
     for x in (-xs, xs):
         out += p.panel((6, y1 - y0, h), (x, (y0 + y1) / 2, zc), glass)
         for y in (y0, y1):
