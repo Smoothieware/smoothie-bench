@@ -1106,7 +1106,8 @@
    "origin_dirty": true,
    "sha256_as_copied": "bf122ee820e4ba0fe0afbe23a7f086acee855831dc8f845ac256b26248333e97",
    "license": "GPL-2.0-or-later",
-   "copied_at": "2026-11-21 01:19:45"
+   "copied_at": "2026-11-21 01:19:45",
+   "sha256_current": "dd4be02b0eb5ecc56fa8215b586090519274d316dd3430e8f927b73c99f25c52"
   },
   {
    "path": "firmware/host/Makefile.v2",
@@ -1175,7 +1176,7 @@
    "sha256_as_copied": "cbadc6ecb73c3883230914216ef6d706104b4757b20cdf340f924b558c9e1b18",
    "license": "GPL-2.0-or-later",
    "copied_at": "2026-11-21 01:19:45",
-   "sha256_current": "40e586b2d1ec80403a6d4c2584b6ef580dba9a4fa2098634d6cfb39ae2a19d41"
+   "sha256_current": "1e892a4607bac5b2d8346a26d0ea1204b2afc0df503863d6b9449d007ab4175f"
   },
   {
    "path": "firmware/host/v2_bench_stream.h",
@@ -1287,7 +1288,8 @@
    "origin_dirty": true,
    "sha256_as_copied": "aa26598411e2dbdf27f47f58394d3d6fff1970d0bf87cc2ca8f5daaafdada398",
    "license": "GPL-2.0-or-later",
-   "copied_at": "2026-11-21 01:19:45"
+   "copied_at": "2026-11-21 01:19:45",
+   "sha256_current": "63222fc27492bc04c83d64242bf71d9ae7874d6fd03525ccb313d189ee0bbfb7"
   },
   {
    "path": "firmware/host/v2_memory_pool_bootstrap.cpp",
@@ -1375,7 +1377,8 @@
    "origin_dirty": true,
    "sha256_as_copied": "e17d154ca100d4e05a23b1048dbddada38009f2612c5d77fb0f3dd2e02ed2201",
    "license": "GPL-2.0-or-later",
-   "copied_at": "2026-11-21 01:19:45"
+   "copied_at": "2026-11-21 01:19:45",
+   "sha256_current": "d92aac84c7662a04f261a36f0c56fb4c4981a275c39c6698fab8195ba0be1bdf"
   },
   {
    "path": "firmware/host/v2_rtos_heap.cpp",
@@ -1849,7 +1852,8 @@
    "origin_dirty": false,
    "sha256_as_copied": "d451fc1de134f68652a7c52bcb66443b2e109b96523df2ff668d4a07f717eb08",
    "license": "GPL-2.0-or-later",
-   "copied_at": "2026-11-21 01:19:45"
+   "copied_at": "2026-11-21 01:19:45",
+   "sha256_current": "f1c18c30882e0f448b527a88d204a589632b4c6bd54c9a2028128658a793f68b"
   },
   {
    "path": "firmware/host/storage/v2_sd_volume.h",
@@ -2469,7 +2473,7 @@
    "sha256_as_copied": "f90fe2916398c0f264da5198a92152e5fecb8708b13ebccdc5b18116e6c689db",
    "license": "GPL-2.0-or-later",
    "copied_at": "2026-11-21 01:19:45",
-   "sha256_current": "3267dd49c775efe254fe8a11f45c28e7473f5bdabcc34b59ba0e0e0e5050e178"
+   "sha256_current": "c3bc4e6faffac3f233490b5eb9324aac43384d81d9ce218461e778dab5294bfb"
   },
   {
    "path": "firmware/tools/stage_v2_shell_lifetime.py",

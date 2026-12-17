@@ -1,6 +1,7 @@
 #include "v2_bench_stream.h"
 #include "bench_wire.h"
 #include "v2_host_startup.h"
+#include "v2_host_timer_driver.h"
 
 #include "v2_thermal_runtime.h"
 #include "v2_network_report.h"
@@ -343,7 +344,7 @@ void drain_tools(std::uint64_t now_us)
 {
     std::deque<int> events;
     {
-        std::lock_guard<std::mutex> hold(tool_lock);
+        smoothie::server::TaskLock hold(tool_lock);
         events.swap(tool_events);
     }
     for (const int tool : events) {
@@ -447,7 +448,7 @@ bool v2_configure_bench()
     xTaskResumeAll();
     Dispatcher::getInstance()->add_handler(Dispatcher::MCODE_HANDLER, 6, [](GCode& gcode, OutputStream&) {
         if (gcode.has_arg('T')) {
-            std::lock_guard<std::mutex> hold(tool_lock);
+            smoothie::server::TaskLock hold(tool_lock);
             if (tool_events.size() < 256) tool_events.push_back(gcode.get_int_arg('T'));
         }
         return false;   // observation only: the firmware's own handling is unchanged

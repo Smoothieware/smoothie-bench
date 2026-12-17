@@ -142,6 +142,10 @@ PATCHES = (
     ('modules/tools/filamentdetector/FilamentDetector.cpp',
      '    filament_out_alarm= false;\n    bulge_detected= false;',
      '    detector_pin= nullptr;\n    filament_out_alarm= false;\n    bulge_detected= false;'),
+    # `snprintf` is given the whole buffer at every offset: harmless on the board, but the host build's
+    # _FORTIFY_SOURCE check aborts the firmware on the first `md5sum`.
+    ('libs/md5.cpp', 'snprintf(buf + i * 2, sizeof(buf), "%02x", digest[i]);',
+     'snprintf(buf + i * 2, sizeof(buf) - i * 2, "%02x", digest[i]);'),
 )
 
 

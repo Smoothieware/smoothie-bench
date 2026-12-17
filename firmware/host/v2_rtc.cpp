@@ -1,3 +1,5 @@
+#include "v2_host_timer_driver.h"
+
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
@@ -14,7 +16,7 @@ Clock::time_point base_tick;
 
 extern "C" int rtc_init()
 {
-    std::lock_guard<std::mutex> lock(clock_mutex);
+    smoothie::server::TaskLock lock(clock_mutex);
     if (!initialized) {
         const std::time_t now = std::time(nullptr);
         if (now == static_cast<std::time_t>(-1)) return 0;
@@ -43,7 +45,7 @@ extern "C" int rtc_setdatetime(uint8_t year, uint8_t month, uint8_t day, uint8_t
         normalized.tm_mon != requested.tm_mon || normalized.tm_mday != requested.tm_mday ||
         normalized.tm_hour != requested.tm_hour || normalized.tm_min != requested.tm_min ||
         normalized.tm_sec != requested.tm_sec) return 0;
-    std::lock_guard<std::mutex> lock(clock_mutex);
+    smoothie::server::TaskLock lock(clock_mutex);
     if (!initialized) return 0;
     base_utc = timestamp;
     base_tick = Clock::now();
@@ -55,7 +57,7 @@ extern "C" void rtc_get_datetime(char *buffer, size_t size)
     if (!buffer || size == 0) return;
     std::time_t current;
     {
-        std::lock_guard<std::mutex> lock(clock_mutex);
+        smoothie::server::TaskLock lock(clock_mutex);
         if (!initialized) { buffer[0] = '\0'; return; }
         current = base_utc + std::chrono::duration_cast<std::chrono::seconds>(Clock::now() - base_tick).count();
     }

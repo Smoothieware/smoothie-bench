@@ -3,8 +3,11 @@ namespace {
 // Returns 0 or an errno value; unknown "--bench-*" options are rejected.
 int parse_options()
 {
+    int counted = 0;
     for (int i = 0; i < v2_host_extra_option_count(); ++i) {
         const std::string option = v2_host_extra_option(i);
+        if (option.rfind("--bench-demo-", 0) == 0) continue;   // read by the SD volume (the /demo folder)
+        ++counted;
         if (option.rfind("--bench-fd=", 0) == 0) {
             const auto value = option.substr(11);
             int descriptor = -1;
@@ -28,7 +31,7 @@ int parse_options()
             options.pace = true;
         } else return EINVAL;
     }
-    if (options.descriptor < 0 && v2_host_extra_option_count() > 0) return EINVAL;   // format/log need a channel
+    if (options.descriptor < 0 && counted > 0) return EINVAL;   // format/log need a channel
     return 0;
 }
 }

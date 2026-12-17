@@ -16,7 +16,7 @@ void report_probe(std::uint64_t now_us)
 {
     ProbeArm current;
     {
-        std::lock_guard<std::mutex> hold(probe_lock);
+        smoothie::server::TaskLock hold(probe_lock);
         current = active_probe;
     }
     if (current.token == reported_probe.token && !repeat_probe) return;
@@ -44,7 +44,7 @@ void report_probe(std::uint64_t now_us)
 
 void accept_probe_ready(int pin, std::uint32_t token)
 {
-    std::lock_guard<std::mutex> hold(probe_lock);
+    smoothie::server::TaskLock hold(probe_lock);
     if (active_probe.token == token && active_probe.pin == pin) ready_probe_token = token;
 }
 }
@@ -72,7 +72,7 @@ smoothie::server::ProbeCycle::ProbeCycle(int pin, float feed_mm_s, unsigned axes
         ? std::clamp(static_cast<double>(feed_mm_s) * 1000.0, 0.0, static_cast<double>(UINT32_MAX))
         : 0.0;
     {
-        std::lock_guard<std::mutex> hold(probe_lock);
+        smoothie::server::TaskLock hold(probe_lock);
         if (++next_probe_token == 0) ++next_probe_token;
         token_ = next_probe_token;
         ready_probe_token = 0;
@@ -81,7 +81,7 @@ smoothie::server::ProbeCycle::ProbeCycle(int pin, float feed_mm_s, unsigned axes
     ready_ = false;
     while (!Module::is_halted()) {
         {
-            std::lock_guard<std::mutex> hold(probe_lock);
+            smoothie::server::TaskLock hold(probe_lock);
             if (ready_probe_token == token_ || !supported.load()) {
                 ready_ = true;
                 break;
@@ -94,6 +94,6 @@ smoothie::server::ProbeCycle::ProbeCycle(int pin, float feed_mm_s, unsigned axes
 smoothie::server::ProbeCycle::~ProbeCycle()
 {
     if (!token_) return;
-    std::lock_guard<std::mutex> hold(probe_lock);
+    smoothie::server::TaskLock hold(probe_lock);
     if (active_probe.token == token_) active_probe = {};
 }

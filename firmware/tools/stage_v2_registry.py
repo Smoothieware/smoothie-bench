@@ -45,11 +45,14 @@ def main():
     main_cpp = replace_once(main_cpp, INCLUDE, INCLUDE + '\n#include "v2_host_timer_driver.h"')
     main_cpp = replace_once(main_cpp, INCLUDE, INCLUDE + '\n#include "v2_thermal_startup.h"\n#include "v2_simulation_ini.h"\n#include "v2_bench_stream.h"')
     main_cpp = replace_once(main_cpp, INCLUDE, INCLUDE + '\n#include "sd_open.h"\n#include <ext/stdio_filebuf.h>\n#include <unistd.h>')
-    main_cpp = replace_once(main_cpp, INCLUDE, INCLUDE + '\n#include <atomic>')
+    main_cpp = replace_once(main_cpp, INCLUDE, INCLUDE + '\n#include <atomic>\n#include <time.h>')
     main_cpp = replace_once(main_cpp, '    extern bool config_error_detected;',
                             '    extern std::atomic<bool> config_error_detected;')
     main_cpp = replace_once(main_cpp, OLD_LOOP, '        smoothie::server::v2_load_registered_modules(cr);')
     main_cpp = replace_once(main_cpp, 'Adc::allocated_channels.size() > 0', 'Adc::allocated_count() > 0')
+    # The host port's idle task would otherwise spin on a CPU core; the idle hook (enabled in FreeRTOSConfig.base.h) sleeps a moment instead.
+    main_cpp = replace_once(main_cpp, 'extern "C" void vApplicationIdleHook( void )\n{',
+                            'extern "C" void vApplicationIdleHook( void )\n{\n    { struct timespec idle_nap = {0, 500000}; nanosleep(&idle_nap, nullptr); }')
     main_cpp = replace_once(main_cpp, 'int main(int argc, char *argv[])\n{',
                             'int main(int argc, char *argv[])\n{\n    if (const int startup_error = v2_host_startup_prepare(argc, argv)) {\n        printf("ERROR: host startup failed: %d\\n", startup_error);\n        return 1;\n    }')
     main_cpp = replace_once(main_cpp, 'static void smoothie_startup(void *)\n{',
