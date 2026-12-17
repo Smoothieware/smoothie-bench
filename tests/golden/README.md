@@ -64,5 +64,11 @@ built firmware under `out/firmware/`. Scenario 6 also needs the Python `websocke
 | `golden54.py` | coolant tank | the tank is filled from a bottle of concentrate |
 | `golden55.py` | bench order | dragging the bench name sideways swaps it with its neighbour |
 | `golden61.py` | desk lamps | all four lamps are in the shop, arrive as parcels, open into lamps, and a dragged head saves its pose |
-| `golden68.py` | double click a bench name plate (from the bench and from the whole row), edit it on the 3D plate workbench, reuse the saved style on another bench | |
+| `golden85.py` | a bench name plate is a shop item: free with each workbench, rewritten on the 3D plate workbench (from the bench and the whole row), moved, deleted and bought | |
 | `golden65.py`, `golden66.py` | the 13 named machines (printers and lasers; mills and routers) are unpacked, switched on and homed | |
+| `golden84.py` | hovering a mill draws the select and use zones over it and clears them when the pointer leaves | the exact outline shape (checked by eye) |
+| `golden110.py` | refused and accepted program drops on the laptop, the draft kept over a reload without the card, byte-exact save, outside edits and lost answers never overwrite, two tabs, one deliberate start | a drag by a real pointer from a real file manager (the browser's own drag events are sent instead) |
+| `golden111.py` | two laptops restore their own desktops at several sizes and scales, copied addresses drive the machine, the console over a board restart, each job on its own board, the monitor (paused, running, off) without extra requests, closing the lid ends a held jog | |
+| `golden112.py` | the browser is closed completely and started again on the same profile: windows and unsaved program come back and the program is saved without starting | a crash of the browser in the half second before a draft is kept |
+| `golden113.py` | parcels opened by hand with pointer gestures: a carton (knife along the seam, one lift opens the top), a strapped machine carton (straps first), a padded mailer (tear strip), a tube (end cap pulled off), a crate (screwdriver held on every screw, lid lifted) and a pallet (straps cut, carton lifted) | touch gestures (a touch hold on a screw is covered by a unit test) |
+| `golden114.py` | Settings → Board emulation switches a running mill to the fast board (boards table, control app homes it) and back to the firmware | |

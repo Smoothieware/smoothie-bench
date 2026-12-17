@@ -62,13 +62,15 @@ def run(w) -> None:
     for _ in range(4):
         if have("mill_desktop_3axis") and have(stock_id):
             break
-        if shown("workshop-parcels"):
+        if page.locator("[data-testid=unbox]").count():
+            pass  # the camera went to the delivery by itself
+        elif shown("workshop-parcels"):
             page.focus("[data-testid=workshop-parcels]")
             page.keyboard.press("Enter")
         else:
             walk_to("parcel")
             page.keyboard.press("Enter")
-        w.wait("the parcel to be taken up", lambda: shown("unbox"), 120)
+        w.wait("the parcel to be taken up", lambda: page.locator("[data-testid=unbox]").count(), 120)
         page.keyboard.press("Enter")
         w.steady("the unpacking to finish", lambda: len(w.items()), quiet_s=8)
     w.check(have("mill_desktop_3axis") and have(stock_id), "mill and stock are unboxed")

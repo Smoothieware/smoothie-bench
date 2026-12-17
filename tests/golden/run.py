@@ -23,6 +23,9 @@ from playwright.sync_api import sync_playwright
 from workshop import Workshop, emit
 
 ROOT = Path(__file__).resolve().parents[2]
+# The workshop loads the staged smoothie-control app from /control/; a server started outside the repository root needs the folder named.
+if (ROOT / "third_party/smoothie-control-dist").is_dir():
+    os.environ.setdefault("BENCH_CONTROL_DIR", str(ROOT / "third_party/smoothie-control-dist"))
 GPU_GL_ARGS = "--use-gl=angle --use-angle=vulkan --enable-features=Vulkan --ozone-platform=headless"
 
 
@@ -80,7 +83,9 @@ def run_scenario(name: str, options: argparse.Namespace) -> bool:
         command = [str(options.bench), "--port", str(api_port), "--data-dir", str(folder / "data"), "--dev-origin", ui_url,
                    "--render", getattr(importlib.import_module(name), "RENDER", "off"), "--board-port-base", str(board_base), "--allow-unpinned-firmware",
                    "--firmware", str(options.firmware)]
-        server = start(command, "server.log")
+        # A private settings file: a scenario that changes a setting (golden114 switches board emulation) must not write the user's own.
+        server_env = {k: v for k, v in os.environ.items() if not k.startswith("SMOOTHIE_BENCH__")} | {"XDG_CONFIG_HOME": str(folder / "config")}
+        server = start(command, "server.log", env=server_env)
         vite = start([options.bunx, "vite", "--port", str(ui_port), "--strictPort"], "vite.log", cwd=ROOT / "ui",
                      env={**os.environ, "BENCH_SERVER_URL": f"http://127.0.0.1:{api_port}", "BENCH_VITE_CACHE": str(folder / "vite-cache")})
         wait_for(f"{api_url}/shop/catalogue", server)
@@ -91,14 +96,20 @@ def run_scenario(name: str, options: argparse.Namespace) -> bool:
                                                  # test page, against ~5% at 60 frames/s, and the loops of golden runs starved the whole machine.
                                                  # GOLDEN_GL_ARGS replaces these flags, e.g. the swiftshader flags on a machine without a usable GPU.
                                                  args=os.environ.get("GOLDEN_GL_ARGS", GPU_GL_ARGS).split())
-            workshop = Workshop(browser.new_page(viewport={"width": 1280, "height": 800}), api_url, ui_url, folder)
+            width, height = (int(v) for v in os.environ.get("GOLDEN_VIEWPORT", "1280x800").split("x"))  # the plan's acceptance sizes: 1280x720, 1920x1080, 720x1080
+            workshop = Workshop(browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=getattr(importlib.import_module(name), "DEVICE_SCALE", 1)), api_url, ui_url, folder)
+            mode = os.environ.get("GOLDEN_MODE", "")  # "reduced_motion" or "high_contrast": the browser's own preference, on top of the workshop's setting
+            if mode == "reduced_motion":
+                workshop.page.emulate_media(reduced_motion="reduce")
+            elif mode == "high_contrast":
+                workshop.page.emulate_media(forced_colors="active", contrast="more")
 
             def restart_server() -> None:
                 """Stops this scenario's own server and starts it again on the same data folder."""
                 nonlocal server
                 os.killpg(server.pid, signal.SIGTERM)
                 server.wait(timeout=60)
-                server = start(command, f"server-{len(started)}.log")
+                server = start(command, f"server-{len(started)}.log", env=server_env)
                 wait_for(f"{api_url}/shop/catalogue", server)
 
             workshop.restart_server = restart_server

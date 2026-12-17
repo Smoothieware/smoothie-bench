@@ -3,9 +3,10 @@
 
 def run(w) -> None:
     def brightness() -> float:
-        # Mean of the canvas pixels, read back from a downscaled copy.
-        return w.page.evaluate("""() => {
-            const canvas = document.querySelector('canvas');
+        # Mean of the canvas pixels, read back from a downscaled copy of the room's own photo (the canvas keeps no
+        # drawn frame between frames, so it is drawn and read in one go).
+        return w.page.evaluate("""async () => {
+            const canvas = new Image(); canvas.src = window.__workshop.photo(); await canvas.decode();
             const small = document.createElement('canvas'); small.width = 16; small.height = 16;
             const context = small.getContext('2d'); context.drawImage(canvas, 0, 0, 16, 16);
             const data = context.getImageData(0, 0, 16, 16).data;

@@ -1,6 +1,6 @@
 """Golden scenario 65: named machines of real makes (prusa_mk4s, prusa_core_one, ultimaker_s5, glowforge_pro, epilog_zing_24, universal_vls660, trotec_speedy_400) are ordered, unpacked, switched on and homed with the real firmware."""
 
-MACHINES = ["prusa_mk4s", "prusa_core_one", "ultimaker_s5", "glowforge_pro", "epilog_zing_24", "universal_vls660", "trotec_speedy_400"]
+MACHINES = ["prusa_mk4s", "prusa_core_one", "ultimaker_s5", "glowforge_pro", "epilog_zing_24", "universal_vls660", "trotec_speedy_400", "signstech_1060"]
 
 
 def run(w) -> None:
@@ -61,6 +61,12 @@ def run(w) -> None:
             w.page.click("[data-testid=item-power]")
             w.wait(f"{catalogue_id} to stop", lambda: not w.items()[machine]["state"]["powered"] and not w.session(), 600)
         except Exception as error:
+            import json as _json
+            try:
+                boards = w.get("/boards")
+            except Exception as problem:
+                boards = str(problem)
+            print(_json.dumps({"debug": catalogue_id, "console": w.errors[heard:][-6:], "boards": boards, "item": w.items()[machine]["state"]}, default=str)[:3000], flush=True)
             w.screenshot(f"failed-{catalogue_id}")
             failures.append((catalogue_id, str(error)[:300]))
             continue

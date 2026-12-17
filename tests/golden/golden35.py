@@ -45,8 +45,15 @@ def run(w) -> None:
     if page.locator("[data-testid=computer-close]").count():
         page.keyboard.press("Escape")
     page.wait_for_timeout(1500)
-    walk_to("parcel")
-    page.keyboard.press("Enter")
+    # A delivery may bring its parcel up close by itself; otherwise walk to it and take it up.
+    is_close = lambda: page.locator("[data-testid=unbox]").count() > 0
+    for _ in range(10):
+        if is_close():
+            break
+        page.wait_for_timeout(500)
+    if not is_close():
+        walk_to("parcel")
+        page.keyboard.press("Enter")
     w.wait("the parcel to be taken up", lambda: page.locator("[data-testid=unbox]").count() > 0, 120)
     page.keyboard.press("Enter")
     w.wait("the calipers", lambda: any(i["catalogue_id"] == "caliper_150" for i in w.items().values()), 120)

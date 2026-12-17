@@ -39,7 +39,12 @@ def run(w) -> None:
     w.check(True, "stock and cutter were dragged onto the mill with the pointer")
     rocker = at("power", mill)
     w.check(rocker is not None, "the mill's power rocker can be found on screen")
+    page.mouse.move(*rocker, steps=8)
+    page.wait_for_timeout(500)
     page.mouse.click(*rocker)
+    page.wait_for_timeout(2500)
+    if not w.items()[mill]["state"]["powered"]:
+        page.mouse.click(*rocker)  # a first press can only select the machine
     w.wait("the session", w.session, 300)
     # A thing standing on a machine takes you into it, and so does the bed.
     page.keyboard.press("Escape")

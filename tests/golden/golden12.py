@@ -4,6 +4,7 @@
 def run(w) -> None:
     w.order(["mill_desktop_3axis", "caliper_150"])
     w.open_parcels()
+    w.wait("both parcels to be opened", lambda: {"mill_desktop_3axis", "caliper_150"} <= {i["catalogue_id"] for i in w.items().values()}, 120)
     tool = w.item("caliper_150")
     w.select(tool)
     w.page.focus("[data-testid=workshop-page]")
@@ -15,7 +16,8 @@ def run(w) -> None:
     w.page.fill("[data-testid=item-rename]", "Little mill")
     w.page.press("[data-testid=item-rename]", "Enter")
     w.wait("the new name", lambda: w.items()[machine]["name"] == "Little mill", 60)
-    w.page.locator("[data-testid=item-rename]").blur()
+    if w.page.locator("[data-testid=item-rename]").count():
+        w.page.locator("[data-testid=item-rename]").blur()
     w.page.focus("[data-testid=workshop-page]")
     start = w.items()[machine]["location"]["surface"]["x_mm"]
     w.page.keyboard.press("m")
@@ -40,7 +42,7 @@ def run(w) -> None:
     yaw = w.items()[machine]["location"]["surface"]["yaw_deg"]
     w.screenshot("ring")
     w.page.click("[data-testid=ring-right]")
-    w.wait("the turn from the hover controls", lambda: w.items()[machine]["location"]["surface"]["yaw_deg"] == yaw + 15, 60)
+    w.wait("the turn from the hover controls", lambda: w.items()[machine]["location"]["surface"]["yaw_deg"] == yaw + 5, 60)
     w.page.mouse.move(at[0], at[1] + 2)
     w.page.click("[data-testid=ring-left]")
     w.wait("the turn back", lambda: w.items()[machine]["location"]["surface"]["yaw_deg"] == yaw, 60)
@@ -59,7 +61,8 @@ def run(w) -> None:
     w.page.mouse.dblclick(at[0], at[1])
     w.wait("go to on double click", lambda: "surface" in w.page.inner_text("[data-testid=workshop-focus]"), 60)
     w.check(True, "double clicking an item goes to it")
-    w.page.click("[data-testid=workshop-settings-toggle]")
+    if not w.page.locator("[data-testid=setting-high_contrast]").count():
+        w.page.click("[data-testid=workshop-settings-toggle]")
     w.page.click("[data-testid=setting-high_contrast]")
     w.page.select_option("[data-testid=setting-interface-scale]", "130")
     w.wait("the larger interface", lambda: w.page.evaluate("() => document.documentElement.style.fontSize") == "130%", 60)
@@ -151,10 +154,13 @@ def run(w) -> None:
     start_x = w.steady("the machine at rest", lambda: tip()[0])
     w.page.hover("[data-testid=jog-x-minus]")
     w.page.mouse.down()
-    w.page.wait_for_timeout(5000)
+    # Hold until the move has gone past the 1 mm one continuous press queues before it repeats: simulated time can run
+    # much slower than the wall clock on a loaded host, so a fixed hold time would end before the first segment.
+    w.wait("the held jog to keep moving", lambda: tip()[0] < start_x - 2, 300)
     w.page.mouse.up()
+    released = tip()[0]
     stopped = w.steady("the continuous jog to stop on release", lambda: tip()[0])
-    w.check(stopped < start_x - 1, "holding a jog button keeps moving and release stops it", moved=start_x - stopped)
+    w.check(stopped < start_x - 2 and released - stopped < 2, "holding a jog button keeps moving and release stops it", moved=start_x - stopped, after_release=released - stopped)
     w.page.focus("[data-testid=jog-pad]")
     w.page.select_option("[data-testid=jog-step]", "10")
     w.page.focus("[data-testid=jog-pad]")

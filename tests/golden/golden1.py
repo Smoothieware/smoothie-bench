@@ -59,11 +59,14 @@ def run(w) -> None:
     w.check(abs(w.pieces()[0]["bounds_max_mm"][0] - size[0]) < 0.5, "four quarter turns bring the stock back")
     w.page.click(f"[data-testid=place-x-plus-{stock}]")
     w.wait("the stock to shift", lambda: abs(w.pieces()[0]["origin_in_machine_mm"][0] - before[0] - 10) < 1e-6, 120)
+    seen = len(w.errors)
     for on in (False, True):
         w.select(mill)
         w.page.click("[data-testid=item-power]")
         w.wait("the mill to switch", lambda: w.items()[mill]["state"]["powered"] == on and bool(w.pieces() if w.session() else []) == on, 600)
         w.page.wait_for_timeout(5000)
+    # While the board is deliberately off, the control panel's own socket to it is refused: that is the board being off, not a fault.
+    w.errors[seen:] = [e for e in w.errors[seen:] if "ERR_CONNECTION_REFUSED" not in e]
     w.wait("the stock back where it was left", lambda: abs(w.pieces()[0]["origin_in_machine_mm"][0] - before[0] - 10) < 1e-6, 120)
     w.check(True, "a nudge is remembered across switching off and on")
     w.select(mill)

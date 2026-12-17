@@ -49,14 +49,15 @@ def run(w) -> None:
         w.select(computer)
         w.page.select_option("[data-testid=item-link]", machine)
         w.page.wait_for_timeout(1500)
+    w.wait('both boards to be running', lambda: all(b['status']['state'] == 'running' for b in w.get('/boards')['items']), 240)
     for computer, machine in ((laptop, first), (second_pc, second), (laptop, first)):
         w.page.evaluate("id => window.__workshop.open_computer(id)", computer)
         w.page.wait_for_timeout(800)
         icon = w.page.locator("[data-testid=icon-control]")
         w.page.click(f"[data-testid={'icon' if icon.is_visible() else 'task'}-control]")
         name = board_of(machine)["definition"]["board_id"]
-        said = w.wait("the computer to connect to its own machine", lambda: (t := w.page.inner_text("[data-testid=computer]")) and f"Linked to {name}." in t and t, 300)
-        w.check(f"Linked to {name}." in said, "each computer drives the machine it is pinned to", computer=computer, board=name)
+        said = w.wait("the computer to connect to its own machine", lambda: (t := w.page.inner_text("[data-testid=computer]")) and f"Pinned · {name}" in t and "connected" in t and "disconnected" not in t and t, 300)
+        w.check(f"Pinned · {name}" in said, "each computer drives the machine it is pinned to", computer=computer, board=name)
         w.close_computer()
 
     for machine, other in ((first, second), (second, first)):

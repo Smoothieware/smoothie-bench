@@ -142,6 +142,8 @@ class Workshop:
             unbox = self.page.locator("[data-testid=open-all-parcels], [data-testid=unbox]")
             # On a loaded machine the camera may still be gliding when the click lands, so look again and click again.
             for _ in range(6):
+                if unbox.count():  # the camera goes to a fresh delivery by itself
+                    break
                 if "floor" in self.items()[sealed[0]]["location"]:
                     # A pallet stands on the floor, below the bench views; the bar above the room opens it.
                     self.page.click("[data-testid=workshop-parcels]")
@@ -151,9 +153,7 @@ class Workshop:
                     corner = self.page.locator("canvas").first.bounding_box()
                     self.page.mouse.click(corner["x"] + at["x"], corner["y"] + at["y"])
                 self.page.wait_for_timeout(2500)
-                if unbox.count():
-                    break
-            else:
+            if not unbox.count():
                 raise AssertionError(f"clicking parcel {sealed[0]} never offered to open it")
             every = self.page.locator("[data-testid=open-all-parcels]")
             if every.count():
@@ -209,13 +209,17 @@ class Workshop:
             if aim is not None:
                 ax, ay, _ = self._canvas_xy(aim)
                 self.page.mouse.move(ax, ay)
+            self.page.evaluate("document.activeElement && document.activeElement.blur()")  # keys typed while a frame or a control holds focus never reach the room
             if tool != "wrench":
                 self.page.keyboard.press("n")
             self.page.keyboard.press("Enter")
-            self.page.wait_for_timeout(1500)
+            # The command is queued behind any earlier one; pressing again before it lands would undo it (a second use toggles the hold).
+            for _ in range(12):
+                self.page.wait_for_timeout(500)
+                if done():
+                    break
         self.wait(what, done, 120)
-        self.page.keyboard.press("Escape")
-        self.page.keyboard.press("Escape")
+        self.leave_machine_view()
         self.page.wait_for_timeout(800)
 
     def _canvas_xy(self, item_id: str):
@@ -283,7 +287,13 @@ class Workshop:
         box = page.locator("canvas").first.bounding_box()
         spot = page.evaluate("id => window.__workshop.where('power', id)", machine_id)
         self.check(spot is not None, "the power rocker can be found on screen")
+        page.mouse.move(box["x"] + spot["x"], box["y"] + spot["y"], steps=8)  # a real hand arrives first, so the rocker is hovered
+        page.wait_for_timeout(500)
         page.mouse.click(box["x"] + spot["x"], box["y"] + spot["y"])
+        page.wait_for_timeout(2500)
+        if not self.items()[machine_id]["state"]["powered"]:
+            # A first press on a machine can only select it; the next one works the rocker.
+            page.mouse.click(box["x"] + spot["x"], box["y"] + spot["y"])
 
     def instrument(self, machine_id: str, back: int) -> None:
         """Use an instrument of the rail, counted from its far end (1 is the last one laid out)."""
@@ -295,9 +305,16 @@ class Workshop:
             self.page.keyboard.press("Shift+U")
         self.page.keyboard.press("Enter")
         self.page.wait_for_timeout(1500)
-        self.page.keyboard.press("Escape")
-        self.page.keyboard.press("Escape")
+        self.leave_machine_view()
         self.select(machine_id)
+
+    def leave_machine_view(self) -> None:
+        """Press Escape once per step back (an open control dock, the held tool, then the view) until the view is left."""
+        for _ in range(5):
+            if not self.page.locator("[data-testid=machine-view-leave]").count():
+                return
+            self.page.keyboard.press("Escape")
+            self.page.wait_for_timeout(300)
 
     def hold(self, machine_id: str, stock_id: str, hold: str) -> None:
         """Set how a blank is held; using the tool that holds it again takes it off."""

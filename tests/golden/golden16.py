@@ -6,14 +6,14 @@ def run(w) -> None:
         return w.page.inner_text("[data-testid=workshop-focus]")
 
     def laptop() -> dict:
-        location = next(item["location"] for item in w.items().values())
+        location = next(item["location"] for item in w.items().values() if item["catalogue_id"] == "laptop")
         return location.get("surface") or location.get("wall") or {}
 
     w.page.click("[data-testid=workshop-add-right]")
     w.wait("two benches", lambda: len(w.get("/workshops/default")["slots"]) == 2, 60)
     w.page.wait_for_timeout(2000)
     w.screenshot("before-drag")
-    lx, ly, _ = w._canvas_xy(next(iter(w.items())))
+    lx, ly, _ = w._canvas_xy(next(key for key, item in w.items().items() if "surface" in item["location"]))
     w.page.mouse.move(lx, ly)
     w.page.mouse.down()
     w.page.mouse.move(640, 400, steps=5)
