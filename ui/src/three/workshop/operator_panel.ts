@@ -3,13 +3,15 @@ import * as THREE from 'three';
 
 // Ours
 import { estop_face, rocker_face } from './power_rocker';
+import { build_dial, DIAL_SPINDLE } from './panel_dial';
 
 /** The mesh names of the START and STOP push buttons. */
 export const START = 'start';
 export const STOP = 'stop';
 
 /** Outer size of the operator box, in metres: width, height, depth. */
-export const PANEL_SIZE = { w: 0.27, h: 0.115, d: 0.04 } as const;
+export const DIAL_WIDTH = .142;
+export const PANEL_SIZE = { w: 0.375, h: 0.115, d: 0.04 } as const;
 
 function legend(text: string, width: number): THREE.Mesh | null {
     if (typeof document === 'undefined') return null;
@@ -67,20 +69,56 @@ export function build_operator_panel(is_on: boolean): THREE.Group {
     }
     const place = (item: THREE.Object3D, x: number, y: number, depth_offset = 0): void => { item.position.set(x, y, d + depth_offset); group.add(item); };
     // One row, left to right, laid out from measured widths so that nothing overlaps: bezel 0.029, bezel 0.029, rocker housing
-    // 0.064, e-stop collar 0.06, with a 0.014 gap and a margin of 0.016 at both ends; the leftover width is shared as extra gap.
-    const widths = [0.029, 0.029, 0.064, 0.06];
+    // 0.064, feed dial 0.052, spindle dial 0.052, e-stop collar 0.06, with a 0.014 gap and a margin of 0.016 at both ends; the leftover width is shared as extra gap.
+    const widths = [0.029, 0.029, 0.064, 0.052, 0.052, 0.06];
     const gap = (w - 2 * 0.016 - widths.reduce((sum, value) => sum + value, 0)) / (widths.length - 1);
     const centres: number[] = [];
     let cursor = -w / 2 + 0.016;
     for (const width of widths) { centres.push(cursor + width / 2); cursor += width + gap; }
-    const [start_x, stop_x, rocker_x, estop_x] = centres as [number, number, number, number];
+    const [start_x, stop_x, rocker_x, dial_x, spindle_x, estop_x] = centres as [number, number, number, number, number, number];
     place(push_button(0x2fbf4f, START, is_on), start_x, 0.014);
     place(push_button(0xd22a20, STOP, false), stop_x, 0.014);
     place(rocker_face(is_on), rocker_x, 0.014, -0.007);
+    place(build_dial(), dial_x, 0.004, 0);
+    const spindle_dial = build_dial(DIAL_SPINDLE);
+    spindle_dial.traverse(node => { if (node.name === 'dial_confirmed') node.visible = false; });
+    place(spindle_dial, spindle_x, 0.004, 0);
     place(estop_face(), estop_x, 0.0, 0);
-    for (const [text, x] of [['START', start_x], ['STOP', stop_x], ['POWER', rocker_x]] as const) {
+    // The green power light above the rocker: dark when the machine is off, glowing when it is on.
+    const led = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.004, 16), new THREE.MeshStandardMaterial({
+        color: is_on ? 0x6bff9a : 0x123a1f, emissive: is_on ? 0x35ff7a : 0x000000, emissiveIntensity: is_on ? 2 : 0, roughness: 0.3,
+    }));
+    led.rotation.x = Math.PI / 2;
+    led.name = 'power_led';
+    place(led, rocker_x, 0.048, 0.002);
+    for (const [text, x] of [['START', start_x], ['STOP', stop_x], ['POWER', rocker_x], ['FEED', dial_x], ['SPINDLE', spindle_x]] as const) {
         const mark = legend(text, 0.027);
-        if (mark !== null) { mark.position.set(x, -0.03, d + 0.0006); group.add(mark); }
+        if (mark !== null) { mark.name = `legend:${text}`; mark.position.set(x, -0.03, d + 0.0006); group.add(mark); }
     }
     return group;
+}
+
+/** Names whose parts a machine with its own front panel already has: buttons, rocker, emergency stop and their legends. */
+const DUPLICATES = new Set([START, STOP, 'power', 'estop', 'power_led', 'legend:START', 'legend:STOP', 'legend:POWER']);
+
+/**
+ * Shrinks the operator box to the two override dials for a machine whose model has its own power, function buttons and
+ * emergency stop: those stay where the model draws them, and the dials (which no model draws) sit on a compact box.
+ */
+export function keep_dials_only(panel: THREE.Object3D): void {
+    const { w } = PANEL_SIZE;
+    const spacing = 0.036;
+    const at = new Map<string, number>([['dial:feed', -spacing], ['dial:spindle', spacing]]);
+    for (const child of [...panel.children]) {
+        let is_duplicate = false;
+        child.traverse(node => { if (DUPLICATES.has(node.name)) is_duplicate = true; });
+        const dial = child.userData.dial as string | undefined;
+        if (dial !== undefined) { child.position.x = at.get(dial) ?? 0; continue; }
+        if (child.name === 'legend:FEED') { child.position.x = -spacing; continue; }
+        if (child.name === 'legend:SPINDLE') { child.position.x = spacing; continue; }
+        if (child.name === 'panel_box') { child.scale.x = DIAL_WIDTH / w; continue; }
+        if (is_duplicate) { child.visible = false; continue; }
+        // Screws and anything else follow the narrower box.
+        child.position.x = Math.sign(child.position.x) * (spacing + 0.035 - 0.006);
+    }
 }

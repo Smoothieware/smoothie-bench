@@ -3,9 +3,15 @@ import * as THREE from 'three';
 
 // Ours
 import type { ShopEntry } from '@shared-types/generated';
+import { build_machine_placeholder } from './machine_placeholder';
 import { build_model } from './models/registry';
+import { ModelTemplates } from './model_templates';
+import { batch_static } from './static_batch';
 
 const MM = 0.001;
+
+/** Shop-item models built once per page and copied for every later room rebuild. */
+export const MODEL_TEMPLATES = new ModelTemplates();
 
 /** What the visual builder needs from a catalogue entry (so tests need no full entry). */
 export type VisualSource = Pick<ShopEntry, 'size_mm' | 'visual'> & Partial<Pick<ShopEntry, 'bore_mm' | 'id' | 'name' | 'kind'>>;
@@ -26,8 +32,15 @@ function part(geometry: THREE.BufferGeometry, material: THREE.Material, x = 0, y
  * centred on the box centre, with +y up. Everything is generic and generated here; no outside asset (plan 22.1).
  */
 export function build_item_visual(source: VisualSource): THREE.Group {
+    // A machine is drawn from its definition (`MachineModels`); until that arrives only its size box shows.
+    if (source.kind === 'machine') return build_machine_placeholder(source.size_mm);
     if (source.id !== undefined && source.name !== undefined) {
-        const model = build_model({ id: source.id, name: source.name, size_mm: source.size_mm, bore_mm: source.bore_mm ?? null, kind: source.kind, visual: source.visual });
+        const model_source = { id: source.id, name: source.name, size_mm: source.size_mm, bore_mm: source.bore_mm ?? null, kind: source.kind, visual: source.visual };
+        const model = MODEL_TEMPLATES.copy(JSON.stringify(model_source), () => {
+            const built = build_model(model_source);
+            if (built !== null) batch_static(built); // Repeated parts (keys, graduations) become one draw call per material.
+            return built;
+        });
         if (model !== null) return model;
     }
     const [w, d, h] = source.size_mm.map(v => v * MM) as [number, number, number];
@@ -153,13 +166,16 @@ export function build_item_visual(source: VisualSource): THREE.Group {
 /** Frees the GPU buffers of a built visual. */
 export function dispose_visual(group: THREE.Object3D): void {
     group.traverse(node => {
+        // Textures and materials marked shared (parcel cardboard, kept between rebuilds) stay alive.
         if (node instanceof THREE.Mesh || node instanceof THREE.Sprite) {
-            for (const material of [node.material].flat()) (material as THREE.Material & { map?: THREE.Texture | null }).map?.dispose();
+            for (const material of [node.material].flat()) {
+                const map = (material as THREE.Material & { map?: THREE.Texture | null }).map;
+                if (map && !map.userData.shared) map.dispose();
+            }
         }
         if (node instanceof THREE.Mesh) {
-            node.geometry.dispose();
-            const material = node.material as THREE.Material | THREE.Material[];
-            if (Array.isArray(material)) material.forEach(m => m.dispose()); else material.dispose();
+            if (!node.geometry.userData.shared) node.geometry.dispose(); // Shared: a model template's, kept for the next copy.
+            for (const material of [node.material as THREE.Material | THREE.Material[]].flat()) if (!material.userData.shared) material.dispose();
         }
     });
 }

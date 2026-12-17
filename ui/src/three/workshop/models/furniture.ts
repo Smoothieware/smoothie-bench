@@ -112,7 +112,17 @@ function wall_hanger(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const y0 = -h / 2;
     const steel = mat('#2c2e33', 0.45, 0.6);
     b.add(box(w * 0.4, h * 0.6, 0.004), steel, 0, y0 + h * 0.5, -d / 2 + 0.002, 'plate');
-    if (n.includes('single hook') || n.includes('double') || n.includes('angled')) { const hooks = n.includes('double') ? 2 : 1; for (let i = 0; i < hooks; i++) b.add(tube(Array.from({ length: 12 }, (_, k) => [0, y0 + h * 0.5 + (i - (hooks - 1) / 2) * h * 0.3 + Math.sin((k / 11) * PI) * h * 0.1 * (k > 6 ? 1 : 0.1), -d / 2 + 0.004 + (k / 11) * d * 0.7] as [number, number, number]), 0.004, 20), steel, 0, 0, 0, 'hook'); return b.group; }
+    if (n.includes('hook')) {
+        const wires=n.includes('double') ? [-0.016,0.016] : [0];
+        const rise=n.includes('angled') ? h*0.47 : h*0.08;
+        for (const x of wires) {
+            b.add(tube([[0,0,-d/2+0.002],[x,-0.01,-d/2+0.013],[x,rise-0.012,d/2-0.018],
+                [x,rise-0.005,d/2-0.008],[x,rise+0.01,d/2-0.006]],0.0038,28),mat('steel'),0,0,0,'hook');
+            b.add(new THREE.SphereGeometry(0.005,16,10),mat('#d86724'),x,rise+0.01,d/2-0.006,'cap');
+        }
+        for (const sign of [-1,1]) b.add(cyl(0.004,0.004,0.003,6),mat('chrome'),0,sign*h*0.21,-d/2+0.005,'bolt').rotation.x=PI/2;
+        return b.group;
+    }
     if (n.includes('bracket')) { b.add(extrude([[0, 0], [d * 0.9, 0], [0, h * 0.8]] as P2[], 0.012, 0.001).rotateY(PI / 2), steel, 0, y0, -d / 2 + 0.004, 'bracket'); return b.group; }
     if (n.includes('clip')) { b.add(extrude([[0, 0], [0.02, 0], [0.02, 0.02], [0.012, 0.03], [0.008, 0.03], [0.012, 0.02], [0.008, 0.012], [0, 0.012]] as P2[], 0.02, 0.001), mat('#c8201a', 0.5), 0, y0 + h * 0.3, 0, 'spring_clip'); return b.group; }
     if (n.includes('bin')) { b.add(extrude([[0, 0], [d * 0.9, 0], [d * 0.9, h * 0.35], [0, h * 0.8]] as P2[], w * 0.9, 0.003).rotateY(PI / 2).translate(-w * 0.45, y0, -d / 2), mat('#2a6ac8', 0.5), 0, 0, 0, 'bin'); return b.group; }
@@ -132,9 +142,26 @@ function storage(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     if (n.includes('foam')) { b.add(rbox(w * 0.9, 0.03, d * 0.9, 0.004), mat('#2c2e33', 0.95), 0, y0 + 0.015, 0, 'foam'); for (let i = 0; i < 6; i++) b.add(rbox(0.035, 0.032, 0.09, 0.004), mat('#15171a', 0.95), -w * 0.3 + (i % 3) * w * 0.3, y0 + 0.016, (Math.floor(i / 3) - 0.5) * d * 0.4, 'cutout'); return b.group; }
     if (n.includes('dividers')) { for (let i = 0; i < 5; i++) b.add(box(0.002, h * 0.5, d * 0.8), mat('#e8e9ea', 0.5), -w * 0.3 + i * w * 0.15, y0 + h * 0.25, 0, 'divider'); b.add(rbox(w * 0.8, 0.003, d * 0.8, 0.001), mat('#e8e9ea', 0.5), 0, y0 + 0.0015, 0, 'tray'); return b.group; }
     if (n.includes('label')) { b.add(rbox(w * 0.3, h * 0.7, d * 0.3, 0.012), mat('#2a6ac8', 0.5), 0, y0 + h * 0.35, 0, 'body'); b.add(box(w * 0.2, 0.002, d * 0.12), mat('#9fb0a0', 0.2), 0, y0 + h * 0.71, -d * 0.05, 'display'); for (let i = 0; i < 12; i++) b.add(box(0.012, 0.003, 0.012), mat('#f2f2ee'), -0.04 + (i % 4) * 0.026, y0 + h * 0.7, d * 0.05 + Math.floor(i / 4) * 0.02, 'key'); const tape = b.pivot('label_tape', w * 0.1, y0 + h * 0.5, d * 0.16, { kind: 'slide', axis: 'z', travel: 0.03 }); b.add(box(0.012, 0.0008, 0.02), mat('#f2f2ee'), 0, 0, 0.01, 'label_strip', tape); return b.group; }
-    const drawers = n.includes('7') ? 7 : n.includes('5') ? 5 : n.includes('shallow') ? 3 : n.includes('deep') ? 2 : 3;
-    b.add(rbox(w, h, d, 0.01), body, 0, y0 + h / 2, 0, 'cabinet');
-    for (let i = 0; i < drawers; i++) { const yy = y0 + (h / drawers) * (i + 0.5); const dr = b.pivot(`drawer_${i}`, 0, yy, d / 2, { kind: 'slide', axis: 'z', travel: d * 0.5 }); b.add(rbox(w * 0.94, (h / drawers) * 0.9, 0.012, 0.004), mat('#e8e9ea', 0.45, 0.2), 0, 0, 0.006, 'drawer_front', dr); b.add(box(w * 0.3, 0.01, 0.014), mat('chrome', 0.2, 0.9), 0, 0, 0.018, 'handle', dr); b.add(rbox(w * 0.88, (h / drawers) * 0.7, d * 0.8, 0.004), mat('#8a8e94', 0.5, 0.4), 0, -0.002, -d * 0.4, 'drawer_tray', dr); b.add(box(w * 0.18, (h / drawers) * 0.3, 0.001), mat('#f2f2ee'), 0, 0.0, 0.0125, 'label_card', dr); }
+    const drawers = Number(n.match(/[357]/)?.[0] ?? (n.includes('deep') ? 2 : 3));
+    const pitch=(h-0.02)/drawers;
+    const steel=mat('steel');
+    const liner=mat('#414a54');
+    for (const side of [-1,1]) {
+        b.add(rbox(w,0.01,d,0.003),body,0,side*(h/2-0.005),0,'deck');
+        b.add(box(0.012,h-0.02,d),body,side*(w/2-0.006),0,0,'side');
+    }
+    b.add(box(w-0.024,h-0.02,0.008),body,0,0,0.004-d/2,'back');
+    for (let i=0;i<drawers;i++) {
+        const yy=y0+0.01+pitch*(i+0.5);
+        const drawer=b.pivot('drawer_'+i,0,yy,d/2-0.032,{kind:'slide',axis:'z',travel:d*0.73});
+        b.add(rbox(w-0.029,pitch-0.004,0.012,0.002),mat('#dce2e5'),0,0,0,'front',drawer);
+        b.add(rbox(w*0.69,0.008,0.019,0.003),steel,0,pitch*0.22,0.014,'pull',drawer);
+        b.add(box(w*0.15,pitch*0.22,0.002),mat('paper'),-w*0.26,-pitch*0.17,0.007,'label',drawer);
+        b.add(box(w-0.04,0.005,d*0.85),liner,0,-pitch*0.41,-d*0.425,'floor',drawer);
+        b.add(box(w-0.04,pitch*0.81,0.006),liner,0,0,-d*0.85,'rear',drawer);
+        for (const sign of [-1,1]) b.add(box(0.006,pitch*0.81,d*0.85),liner,sign*(w/2-0.021),0,-d*0.425,'wall',drawer);
+        if (n.includes('shallow')) for (let k=-2;k<=2;k++) b.add(box(0.003,pitch*0.75,d*0.84),steel,k*w*0.15,0,-d*0.425,'divider',drawer);
+    }
     return b.group;
 }
 
@@ -191,7 +218,16 @@ function decoration(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     return b.group;
 }
 
+/** Blank slate before the player writes on it in the room. */
+function name_plate(_source: ModelSource, { w, h, d }: Dims): THREE.Group {
+    const b = new Builder();
+    b.add(rbox(w, h, d - 0.001, 0.003), mat('#3a404b'), 0, 0, -0.0005, 'frame');
+    b.add(rbox(w - 0.008, h - 0.008, 0.001, 0.0004), mat('#20242b'), 0, 0, d / 2 - 0.0005, 'slate');
+    return b.group;
+}
+
 export const FURNITURE_RULES: ModelRule[] = [
+    { name: 'name_plate', match: re(/^name_plate$/), build: name_plate, pose: { az: -32, el: 20 } },
     { name: 'housekeeping', match: re(/^housekeeping_/), build: housekeeping, pose: { az: -30, el: 24 } },
     { name: 'industrial', match: re(/^dust_gear_/), build: industrial, pose: { az: -30, el: 22 } },
     { name: 'air_gear', match: re(/^air_gear_/), build: air_gear, pose: { az: -30, el: 28, zoom: 1.0 } },

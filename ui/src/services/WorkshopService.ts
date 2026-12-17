@@ -32,13 +32,13 @@ export class WorkshopService {
     }
 
     /** `POST /workshops/{id}/undo`. */
-    public undo(workshop_id: string): Promise<ServiceResult<CommandOutcome>> {
-        return this.api.request({ method: 'POST', path: `/workshops/${encodeURIComponent(workshop_id)}/undo`, guard: is_command_outcome });
+    public undo(workshop_id: string, revision: number): Promise<ServiceResult<CommandOutcome>> {
+        return this.api.request({ method: 'POST', path: `/workshops/${encodeURIComponent(workshop_id)}/undo`, headers: { 'If-Match': `"rev-${revision}"` }, guard: is_command_outcome });
     }
 
     /** `POST /workshops/{id}/redo`. */
-    public redo(workshop_id: string): Promise<ServiceResult<CommandOutcome>> {
-        return this.api.request({ method: 'POST', path: `/workshops/${encodeURIComponent(workshop_id)}/redo`, guard: is_command_outcome });
+    public redo(workshop_id: string, revision: number): Promise<ServiceResult<CommandOutcome>> {
+        return this.api.request({ method: 'POST', path: `/workshops/${encodeURIComponent(workshop_id)}/redo`, headers: { 'If-Match': `"rev-${revision}"` }, guard: is_command_outcome });
     }
 
     /** `GET /shop/catalogue`. */

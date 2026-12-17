@@ -47,7 +47,7 @@ export function mount_for(kind: ShopEntry['kind'], machine_size_mm: readonly [nu
     if (tags.includes('feeder')) return { feeder: { lane: free_lane } };
     if (kind === 'consumable') return compat.some(key => key.startsWith('spool:')) ? 'spool' : compat.includes('holder:pen') ? 'tool_mount' : null;
     if (kind === 'tool') return 'tool_mount';
-    if (kind === 'stock' || kind === 'workholding' || tags.includes('pcb')) return { work_area: { x_mm: Math.round(machine_size_mm[0] / 2), y_mm: Math.round(machine_size_mm[1] / 2), yaw_deg: 0 } };
+    if (kind === 'stock' || kind === 'workholding' || tags.includes('pcb')) return { work_area: { x_mm: machine_size_mm[0] / 2, y_mm: machine_size_mm[1] / 2, yaw_deg: 0 } };
     return null;
 }
 

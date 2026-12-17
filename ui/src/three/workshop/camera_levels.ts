@@ -77,9 +77,28 @@ export function level_above(level: FocusLevel): FocusLevel | null {
     return level === 'overview' ? null : 'overview';
 }
 
-/** Linear interpolation between two poses with an ease-in-out curve; `t` in 0..1. */
+/** Turn along the short arc so leaving a rear view never flies through the machine. */
 export function blend(from: CameraPose, to: CameraPose, t: number): CameraPose {
-    const k = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    const k = t * t * (3 - 2 * t);
     const mix = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k, z: a.z + (b.z - a.z) * k });
-    return { eye: mix(from.eye, to.eye), target: mix(from.target, to.target) };
+    if (t <= 0) return from;
+    if (t >= 1) return to;
+    const target = mix(from.target, to.target);
+    const a = orbit_of(from), b = orbit_of(to);
+    const turn = b.yaw - a.yaw;
+    const yaw = a.yaw + Math.atan2(Math.sin(turn), Math.cos(turn)) * k;
+    const pitch = a.pitch + (b.pitch - a.pitch) * k;
+    const distance = a.distance + (b.distance - a.distance) * k;
+    const ground = Math.cos(pitch) * distance;
+    return { target, eye: {
+        x: target.x + Math.sin(yaw) * ground,
+        y: target.y + Math.sin(pitch) * distance,
+        z: target.z + Math.cos(yaw) * ground,
+    } };
+}
+
+/** Express an eye relative to its own target, in room axes. */
+export function orbit_of({ eye, target }: CameraPose): { yaw: number; pitch: number; distance: number } {
+    const x = eye.x - target.x, y = eye.y - target.y, z = eye.z - target.z;
+    return { yaw: Math.atan2(x, z), pitch: Math.atan2(y, Math.hypot(x, z)), distance: Math.hypot(x, y, z) };
 }

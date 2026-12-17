@@ -14,7 +14,14 @@ export const use_control_screen_store = defineStore('control_screen', () => {
     const viewport_px = ref(typeof window === 'undefined' ? 1280 : window.innerWidth);
     const is_open = computed(() => screen.value !== null);
     /** Pixels the dock covers on the right of the machine view, so the machine can stay centred in the rest. */
-    const dock_px = computed(() => (screen.value === null ? 0 : dock_width(screen.value, viewport_px.value)));
+    const preferred_px = ref<number | null>(null);
+    const maximum_px = computed(() => Math.max(1, Math.min(viewport_px.value - 24, Math.max(320, Math.round(viewport_px.value * 0.72)))));
+    const minimum_px = computed(() => Math.min(320, maximum_px.value));
+    const dock_px = computed(() => {
+        if (!screen.value) return 0;
+        const preferred = preferred_px.value ?? dock_width(screen.value, viewport_px.value);
+        return Math.round(Math.max(minimum_px.value, Math.min(maximum_px.value, preferred)));
+    });
 
     /** The screen each machine was last shown on, so a machine reopens on the screen it had. */
     const last_by_machine = ref<Record<string, ControlScreenSize>>({});
@@ -46,9 +53,9 @@ export const use_control_screen_store = defineStore('control_screen', () => {
     /** Closes the dock. */
     function close(): void {
         if (screen.value !== null) last_closed.value = { screen: screen.value, machine_id: machine_id.value };
-        screen.value = null; machine_id.value = null;
+        screen.value = null; machine_id.value = null; notice.value = null;
     }
     /** Records the window width the dock is sized from. */
     function set_viewport(width_px: number): void { viewport_px.value = width_px; }
-    return { screen, machine_id, is_open, dock_px, last_by_machine, press, button_on, notice, press_button, open, screen_for, reopen, close, set_viewport };
+    return { screen, machine_id, last_closed, is_open, dock_px, minimum_px, maximum_px, preferred_px, last_by_machine, press, button_on, notice, press_button, open, screen_for, reopen, close, set_viewport };
 });

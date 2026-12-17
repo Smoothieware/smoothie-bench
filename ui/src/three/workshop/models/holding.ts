@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 
 // Ours
-import { Builder, box, cached, cyl, extrude, lathe, mat, rbox, tube, works } from './kit';
+import { clamp_step, clamping_kit } from './clamps';
+import { Builder, box, cached, cyl, extrude, helix, lathe, mat, rbox, tube, works } from './kit';
 import type { Drive } from './kit';
 import type { Dims, ModelRule, ModelSource } from './types';
 
@@ -17,38 +18,70 @@ function vise(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const centring = n.includes('self-centring');
     const sine = n.includes('sine');
     const low = n.includes('low-profile');
-    const jaw_h = h * (low ? 0.32 : 0.45);
-    const base_h = h * (low ? 0.3 : 0.4);
-    const casting = mat('#2f6fa8', 0.45, 0.5);
-    const body_len = w * 0.82;
-    b.add(rbox(body_len, base_h, d, 0.004), casting, -w * 0.06, y0 + base_h / 2, 0, 'base');
-    // the two keyways / bolt lugs
-    for (const s of [-1, 1]) b.add(rbox(0.02, base_h * 0.5, d * 0.35, 0.003), casting, -w * 0.06 + s * body_len * 0.55 * 0.9, y0 + base_h * 0.25, 0, 'mount_lug');
-    b.add(box(body_len * 0.8, 0.002, d * 0.5), mat('black_oxide', 0.3, 0.7), -w * 0.04, y0 + base_h + 0.001, 0, 'way');
-    const jaw_len = d;
-    const jaw_x = centring ? -w * 0.2 : -w * 0.3;
-    const fixed = b.pivot('fixed_jaw', jaw_x, y0 + base_h, 0);
-    b.add(rbox(w * 0.07, jaw_h, jaw_len, 0.002), casting, 0, jaw_h / 2, 0, 'fixed_body', fixed);
-    b.add(box(0.006, jaw_h * 0.6, jaw_len * 0.9), mat('steel', 0.3, 0.9), w * 0.04, jaw_h * 0.4, 0, 'fixed_face', fixed);
-    const jaw = b.pivot('moving_jaw', w * 0.02, y0 + base_h, 0);
-    b.add(rbox(w * 0.11, jaw_h, jaw_len, 0.002), casting, w * 0.03, jaw_h / 2, 0, 'jaw_body', jaw);
-    b.add(box(0.006, jaw_h * 0.6, jaw_len * 0.9), mat('steel', 0.3, 0.9), -w * 0.025, jaw_h * 0.4, 0, 'jaw_face', jaw);
-    let drives: Drive[] = [{ node: 'moving_jaw', axis: 'x', per_rad: -0.003, min: -w * 0.28, max: 0 }];
-    if (centring) {
-        const jaw2 = b.pivot('moving_jaw_b', -w * 0.1, y0 + base_h, 0);
-        b.add(rbox(w * 0.11, jaw_h, jaw_len, 0.002), casting, -w * 0.03, jaw_h / 2, 0, 'jaw_b_body', jaw2);
-        drives = [{ node: 'moving_jaw', axis: 'x', per_rad: -0.003, min: -w * 0.18, max: 0 }, { node: 'moving_jaw_b', axis: 'x', per_rad: 0.003, min: 0, max: w * 0.18 }];
-    }
+    const jaw_width = Math.min(d, Number(n.match(/(\d+) mm/)?.[1] ?? 100) / 1000);
+    const jaw_height = Math.min(low ? 0.024 : 0.038, jaw_width * 0.48);
+    const bed = y0 + (low ? 0.022 : 0.033);
+    const centre = -w * 0.055;
+    const gap = Math.min(w * 0.42, jaw_width * 0.94);
+    const iron = mat(n.includes('toolmaker') ? 'steel' : centring ? '#38485c' : '#255987', 0.38, 0.55);
+    const ground = mat('steel', 0.26, 0.83);
+    const oxide = mat('black_oxide');
+    const rail = jaw_width * 0.28;
+    const length = w * 0.81;
+    const floor = sine ? y0 + 0.012 : y0;
     if (sine) {
-        b.add(rbox(w * 0.5, h * 0.08, d * 0.9, 0.002), mat('steel', 0.3, 0.9), -w * 0.05, y0 + h * 0.04, 0, 'sine_plate');
-        for (const s of [-1, 1]) b.add(cyl(h * 0.06, h * 0.06, d * 0.9, 20), mat('chrome'), -w * 0.05 + s * w * 0.18, y0 + h * 0.02, 0, 'sine_roller').rotation.x = PI / 2;
+        b.add(rbox(length, 0.005, jaw_width, 0.001), ground, centre, y0 + 0.0025, 0, 'sine_plate');
+        for (const sign of [-1, 1]) b.add(cyl(0.0035, 0.0035, jaw_width, 32), ground, centre + sign * length * 0.4, y0 + 0.0085, 0, 'roller').rotation.x = PI / 2;
     }
-    // lead screw out of the base towards the handle
-    b.add(cyl(0.009, 0.009, w * 0.5, 16), mat('steel', 0.25, 0.9), w * 0.2, y0 + base_h + jaw_h * 0.25, 0, 'screw').rotation.z = PI / 2;
-    const handle = b.pivot('handle', w * 0.46, y0 + base_h + jaw_h * 0.25, 0, { kind: 'spin', axis: 'x', per_click_rad: PI / 10, drives });
-    b.add(cyl(0.011, 0.011, 0.02, 16), mat('black_oxide', 0.3, 0.8), 0, 0, 0, 'hub', handle).rotation.z = PI / 2;
-    b.add(cyl(0.004, 0.004, d * 1.2, 10), mat('steel', 0.2, 0.9), 0, 0, 0, 'bar', handle).rotation.x = PI / 2;
-    for (const s of [-1, 1]) b.add(new THREE.SphereGeometry(0.008, 12, 8), mat('black_oxide', 0.4, 0.6), 0, 0, s * d * 0.6, 'knob', handle);
+    b.add(rbox(length, bed - floor - 0.018, jaw_width, 0.001), iron, centre, (floor + bed - 0.018) / 2, 0, 'base');
+    for (const sign of [-1, 1]) {
+        const z = sign * (jaw_width - rail) / 2;
+        b.add(rbox(length, 0.015, rail, 0.001), iron, centre, bed - 0.0105, z, 'guide');
+        b.add(rbox(length, 0.003, rail, 0.0004), ground, centre, bed - 0.0015, z, 'way');
+        for (const end of [-1, 1]) {
+            const x = centre + end * (length / 2 - 0.009);
+            b.add(cyl(0.005, 0.005, 0.0004, 24), oxide, x, bed, z, 'counterbore');
+            b.add(cyl(0.003, 0.003, 0.0006, 6), ground, x, bed, z, 'socket');
+        }
+    }
+
+    // Jaw origins lie on the two contact planes. Equal and opposite leads
+    // preserve the midpoint on the self-centring model.
+    const lead = 0.006;
+    const travel = centring ? gap / 2 : gap;
+    const drives: Drive[] = [];
+    for (const sign of [-1, 1]) {
+        const name = sign > 0 ? 'moving_jaw' : centring ? 'moving_jaw_b' : 'fixed_jaw';
+        const jaw = b.pivot(name, centre + sign * gap / 2, bed, 0);
+        if (sign < 0) jaw.rotation.y = PI;
+        if (centring || sign > 0) {
+            drives.push({ node: name, axis: 'x', per_rad: -sign * lead / (2 * PI), min: sign > 0 ? -travel : 0, max: sign > 0 ? 0 : travel });
+            b.add(box(0.022, 0.018, 0.018), ground, 0.018, -0.009, 0, 'nut', jaw);
+        }
+        b.add(rbox(0.029, jaw_height, jaw_width, 0.002), iron, 0.0205, jaw_height / 2, 0, 'casting', jaw);
+        b.add(rbox(0.006, jaw_height, jaw_width, 0.0005), ground, 0.003, jaw_height / 2, 0, 'contact', jaw);
+        for (const side of [-1, 1]) {
+            const z = side * jaw_width * 0.31;
+            b.add(cyl(0.0045, 0.0045, 0.001, 24), oxide, 0.035, jaw_height * 0.6, z, 'bolt', jaw).rotation.z = PI / 2;
+            b.add(cyl(0.0024, 0.0024, 0.0012, 6), mat('rubber'), 0.035, jaw_height * 0.6, z, 'hex', jaw).rotation.z = PI / 2;
+        }
+    }
+    const shaft_y = bed - 0.009;
+    const hub_x = 0.45 * w;
+    const handle = b.pivot('handle', hub_x, shaft_y, 0, { kind: 'spin', axis: 'x', per_click_rad: PI / 2, drives });
+    const half = length / 2;
+    for (const sign of [-1, 1]) {
+        b.add(rbox(0.013, 0.018, jaw_width * 0.44, 0.001), iron, centre + sign * (half - 0.0065), shaft_y, 0, 'bearing_block');
+        const thread = b.add(helix(0.006, 0.001, half, half / lead), ground, centre - hub_x, 0, 0, 'thread', handle);
+        thread.rotation.z = -sign * PI / 2;
+        if (centring && sign < 0) thread.scale.z = -1;
+    }
+    const span = hub_x - centre + half;
+    b.add(cyl(0.0055, 0.0055, span, 32), oxide, -span / 2, 0, 0, 'shaft', handle).rotation.z = PI / 2;
+    b.add(cyl(0.011, 0.011, 0.024, 24), oxide, 0, 0, 0, 'hub', handle).rotation.z = PI / 2;
+    const arm = Math.min(shaft_y - y0 - 0.005, 0.046);
+    b.add(cyl(0.003, 0.003, arm * 2, 16), ground, 0, 0, 0, 'bar', handle).rotation.x = PI / 2;
+    for (const sign of [-1, 1]) b.add(new THREE.SphereGeometry(0.005, 16, 10), oxide, 0, 0, sign * arm, 'knob', handle);
     return b.group;
 }
 
@@ -69,51 +102,17 @@ function jaws(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     return b.group;
 }
 
-function clamp_step(source: ModelSource, { w, h, d }: Dims): THREE.Group {
-    const b = new Builder();
-    const n = source.name.toLowerCase();
-    const y0 = -h / 2;
-    const steel = mat('black_oxide', 0.4, 0.7);
-    if (n.includes('cam') || n.includes('toggle')) {
-        b.add(rbox(w * 0.7, h * 0.3, d, 0.003), steel, 0, y0 + h * 0.15, 0, 'base');
-        const lever = b.pivot('lever', -w * 0.15, y0 + h * 0.45, 0, { kind: 'hinge', axis: 'z', open_rad: 1.2, closed_rad: 0 });
-        b.add(rbox(w * 0.55, h * 0.18, d * 0.5, 0.003), mat('#c8201a', 0.45), w * 0.27, 0, 0, 'lever_arm', lever);
-        b.add(rbox(w * 0.12, h * 0.18, d * 0.5, 0.003), mat('rubber'), w * 0.56, 0, 0, 'grip', lever);
-        b.add(cyl(0.004, 0.004, d * 0.7, 10), mat('chrome'), 0, 0, 0, 'pivot_pin', lever).rotation.x = PI / 2;
-        b.add(rbox(w * 0.25, 0.006, d * 0.6, 0.002), steel, w * 0.35, y0 + h * 0.3 + 0.003, 0, 'foot');
-        return b.group;
-    }
-    const step = n.includes('step') || n.includes('bridge');
-    const clamp_h = h * 0.4;
-    b.add(rbox(w, clamp_h, d * 0.7, 0.003), steel, 0, y0 + h * 0.5, 0, 'strap');
-    if (n.includes('toe')) b.add(rbox(w * 0.15, h * 0.4, d * 0.7, 0.002), steel, -w * 0.4, y0 + h * 0.2, 0, 'toe');
-    if (n.includes('side')) b.add(rbox(w * 0.15, h * 0.5, d * 0.7, 0.002), steel, w * 0.35, y0 + h * 0.2, 0, 'side_pad');
-    if (n.includes('finger')) b.add(rbox(w * 0.3, h * 0.15, d * 0.4, 0.002), steel, w * 0.5, y0 + h * 0.42, 0, 'finger');
-    b.add(cyl(0.005, 0.005, h * 0.9, 12), mat('steel', 0.3, 0.9), 0, y0 + h * 0.45, 0, 'stud');
-    const nut = b.pivot('nut', 0, y0 + h * 0.74, 0, { kind: 'spin', axis: 'y', per_click_rad: 0.5 });
-    b.add(lathe([[0.0035, 0], [0.0085, 0], [0.0085, 0.0075], [0.0035, 0.0075]], 6), mat('steel', 0.3, 0.9), 0, 0, 0, 'hex_nut', nut);
-    if (step) for (let i = 0; i < 3; i++) b.add(box(w * 0.22, h * 0.1, d * 0.7), steel, -w * 0.4 + i * w * 0.1, y0 + h * 0.1 + i * h * 0.1, 0, 'step_block');
-    else b.add(rbox(w * 0.22, h * 0.4, d * 0.7, 0.002), steel, -w * 0.38, y0 + h * 0.2, 0, 'heel');
-    return b.group;
-}
-
 function clamp_hardware(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const b = new Builder();
     const n = source.name.toLowerCase();
     const y0 = -h / 2;
     const steel = mat('steel', 0.35, 0.9);
+    if (n.includes('kit')) return clamping_kit();
     if (n.includes('t-nut')) {
         const M = parseFloat(/m(\d+)/.exec(n)?.[1] ?? '6');
         const tw = Math.min(M * 0.0028, w * 0.6);
         b.add(extrude([[-tw / 2, 0], [tw / 2, 0], [tw / 2, h * 0.35], [tw * 0.3, h * 0.35], [tw * 0.3, h * 0.6], [-tw * 0.3, h * 0.6], [-tw * 0.3, h * 0.35], [-tw / 2, h * 0.35]], d * 0.5, 0.0004).rotateY(PI / 2), steel, 0, y0, 0, 't_nut');
         b.add(cyl(M * 0.0004, M * 0.0004, h * 0.3, 12), mat('abs_black'), 0, y0 + h * 0.62, 0, 'thread');
-        return b.group;
-    }
-    if (n.includes('kit')) {
-        b.add(rbox(w, h * 0.35, d, 0.004), mat('#c8501a', 0.5), 0, y0 + h * 0.175, 0, 'case');
-        for (let i = 0; i < 4; i++) b.add(box(0.014, 0.008, 0.02), steel, -w * 0.3 + i * 0.016, y0 + h * 0.4, -d * 0.25, 'nut');
-        for (let i = 0; i < 3; i++) b.add(cyl(0.0025, 0.0025, w * 0.6, 8), steel, 0, y0 + h * 0.4 + i * 0.006, d * 0.1 + i * 0.008, 'stud').rotation.z = PI / 2;
-        b.add(rbox(w * 0.25, h * 0.4, d * 0.3, 0.002), mat('black_oxide'), w * 0.3, y0 + h * 0.55, -d * 0.1, 'block');
         return b.group;
     }
     if (n.includes('washer')) {

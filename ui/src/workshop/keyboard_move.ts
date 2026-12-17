@@ -10,7 +10,7 @@ export function nudged(from: Location, key: string, is_fine: boolean): Location 
     const dx = key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : 0;
     const dy = key === 'ArrowDown' ? -1 : key === 'ArrowUp' ? 1 : 0;
     if ((dx === 0 && dy === 0) || typeof from === 'string') return null;
-    const step = is_fine ? FINE_MM : STEP_MM;
+    const step = is_fine && !('drawer' in from) ? FINE_MM : STEP_MM;
     if ('surface' in from) return { surface: { ...from.surface, x_mm: from.surface.x_mm + dx * step, y_mm: from.surface.y_mm + dy * step, stacked_on: null } };
     if ('drawer' in from) return { drawer: { ...from.drawer, x_mm: from.drawer.x_mm + dx * step, y_mm: from.drawer.y_mm + dy * step } };
     // Pegboard rows count downwards, and the smallest step is one hole.

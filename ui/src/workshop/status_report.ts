@@ -32,6 +32,26 @@ function numbers(text: string): number[] {
     return text.split(',').map(Number).filter(value => Number.isFinite(value));
 }
 
+/** An axis vector, or null when any entry is empty or not finite, so a later axis never shifts into an earlier column. */
+export function parse_axis_vector(text: string): number[] | null {
+    const tokens = text.split(',').map(token => token.trim());
+    if (tokens.some(token => token === '' || !Number.isFinite(Number(token)))) return null;
+    return tokens.map(Number);
+}
+
+/**
+ * The entries of the `F` field, or null unless there are exactly two (requested, override) or three (current,
+ * requested, override) non-empty finite numbers. `Number('')` is 0, so empty tokens are rejected explicitly: a
+ * malformed `600,,85` must never be read as an idle report or confirm a pending feed change.
+ */
+export function parse_feed_field(text: string): number[] | null {
+    const tokens = text.split(',').map(token => token.trim());
+    if (tokens.length < 2 || tokens.length > 3) return null;
+    if (tokens.some(token => token === '')) return null;
+    const values = tokens.map(Number);
+    return values.every(value => Number.isFinite(value)) ? values : null;
+}
+
 /** Parses one status reply, or null for any other text. */
 export function parse_report(text: string): StatusReport | null {
     const found = /<([A-Za-z]+)\|([^>]*)>/.exec(text);
@@ -45,14 +65,16 @@ export function parse_report(text: string): StatusReport | null {
         if (colon < 0) continue;
         const name = field.slice(0, colon);
         const values = numbers(field.slice(colon + 1));
-        const [first = null, second = null, third = null] = values;
-        if (name === 'MPos') report.machine_mm = values;
-        else if (name === 'WPos') report.work_mm = values;
+        const [first = null, second = null] = values;
+        if (name === 'MPos') report.machine_mm = parse_axis_vector(field.slice(colon + 1));
+        else if (name === 'WPos') report.work_mm = parse_axis_vector(field.slice(colon + 1));
         else if (name === 'F') {
-            const is_moving = values.length > 2;
-            report.current_feed = is_moving ? first : null;
-            report.requested_feed = is_moving ? second : first;
-            report.override_percent = is_moving ? third : second;
+            const feed = parse_feed_field(field.slice(colon + 1));
+            if (feed === null) continue;
+            const is_moving = feed.length > 2;
+            report.current_feed = is_moving ? feed[0] ?? null : null;
+            report.requested_feed = is_moving ? feed[1] ?? null : feed[0] ?? null;
+            report.override_percent = is_moving ? feed[2] ?? null : feed[1] ?? null;
         } else if (name === 'S') report.s_value = first;
         else if (name === 'L') report.laser_power = first;
         else if (name === 'SD') report.job = first === null || second === null ? null : { elapsed_s: first, percent: second };

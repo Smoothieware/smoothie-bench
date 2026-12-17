@@ -2,7 +2,7 @@
 import { mount } from '@vue/test-utils';
 import PrimeVue from 'primevue/config';
 import InputNumber from 'primevue/inputnumber';
-import { Mesh, MeshBasicMaterial, Vector3 } from 'three';
+import { Group, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Ours
@@ -17,10 +17,12 @@ import type { HeightfieldRequest, HeightfieldResponse, WorkerLike } from '../ser
 import { WebSocketService } from '../services/WebSocketService';
 import type { SocketLike } from '../services/WebSocketService';
 import { WorkpieceService } from '../services/WorkpieceService';
+import { make_palette, surface_color } from '../three/tile_surface';
 import { TileMesh } from '../three/heightfield_mesh';
 import { MachineView } from '../three/MachineView';
 import { NO_NEIGHBORS } from '../three/tile_seams';
 import { WorkpieceView, material_color } from '../three/WorkpieceView';
+import { RoomParts } from '../three/workshop/room_parts';
 import { MILL_DEFINITION, make_sbhf, make_summary } from './fixtures';
 
 /** SYNTHETIC column of `width` x `height` samples all at `top`. */
@@ -232,6 +234,29 @@ describe('three.js workpiece view', () => {
         expect(view.root.getWorldPosition(new Vector3()).toArray()).toEqual([150, -36, -96]);
         machine.dispose();
         view.dispose();
+    });
+
+    it('should release a hidden blank when it leaves the machine before the next snapshot', () => {
+        const group = new Group();
+        const blank = new Mesh();
+        blank.name = 'visual:stock';
+        group.add(blank);
+        const parts = new RoomParts(new Map([['wood', group]]));
+        parts.empty('mill', 'wood');
+        parts.reconcile_mounts(() => 'mill');
+        expect(blank.visible).toBe(false);
+        parts.reconcile_mounts(() => null);
+        expect(blank.visible).toBe(true);
+        parts.dispose();
+    });
+
+    it('should expose lighter fibres below the original face of oak', () => {
+        const oak = material_color(['hardwood_oak']);
+        expect(oak).toBe(0xc59a63);
+        const palette = make_palette([], oak);
+        palette.wood_top = 20;
+        expect(surface_color(palette, 0, 19.7).g).toBeGreaterThan(surface_color(palette, 0, 20).g);
+        expect(surface_color(palette, 0, 20).getHex()).toBe(oak);
     });
 
     it('should colour the stock by material', () => {

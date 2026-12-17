@@ -12,6 +12,8 @@ export const CURSORS = {
     grab: cursor("<path d='M9 28c-3-5-6-8-6-11 0-2 3-2 4 0l2 3V8c0-2.5 3.5-2.5 3.5 0v7V5c0-2.5 3.5-2.5 3.5 0v10V7c0-2.5 3.5-2.5 3.5 0v9v-5c0-2.5 3.5-2.5 3.5 0v9c0 4-2 6-3 8z'/>", 14, 14, 'grab'),
     /** Fist: carrying it. */
     grabbing: cursor("<path d='M9 28c-2-4-5-6-5-10 0-3 4-3 4-1v-4c0-2.5 4-2.5 4 0c0-2.5 4-2.5 4 0c0-2.5 4-2.5 4 0c0-2 4-2 4 1v7c0 3-2 5-3 7z'/>", 14, 16, 'grabbing'),
+    /** The current target cannot take the held item. */
+    blocked: cursor("<path d='M9 28c-2-4-5-6-5-10 0-3 4-3 4-1v-5c0-3 4-3 4 0c0-3 4-3 4 0v9z'/><circle cx='21' cy='11' r='9' fill='#fff4d6' stroke='#9d1717' stroke-width='3'/><path d='M15 5l12 12' stroke='#9d1717' stroke-width='3'/>", 14, 16, 'not-allowed'),
     /** Pointing finger: press this. */
     point: cursor("<path d='M10 29c-3-5-6-8-6-10 0-2 3-2 4 0l2 2V4c0-3 4-3 4 0v10c0-2.5 3.5-2.5 3.5 0c0-2.5 3.5-2 3.5 .5c0-2.5 3.5-2 3.5 .5v7c0 3-1 5-2 7z'/>", 12, 2, 'pointer'),
     /** Magnifier: step up closer. */

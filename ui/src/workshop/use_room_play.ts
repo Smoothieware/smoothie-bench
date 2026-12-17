@@ -28,7 +28,7 @@ const TOAST_MS = 5000;
 
 /** The game side of the workshop: its props, the hint under the pointer, the pinned to-do note and the milestones. */
 export function use_room_play(store: ReturnType<typeof use_workshop_store>, scene: () => WorkshopScene | null, hands: Hands) {
-    const hint = ref<{ text: string; x: number; y: number } | null>(null);
+    const hint = ref<{ text: string; x: number; y: number; refusal?: string | null } | null>(null);
     // The list is the note pinned on the wall; it is read up close only when taken, or asked back for in Settings.
     const is_note_open = ref(false);
     watch(() => store.settings?.steps_hidden, (now, before) => { if (before !== undefined) is_note_open.value = now === false; });
@@ -48,7 +48,7 @@ export function use_room_play(store: ReturnType<typeof use_workshop_store>, scen
     });
     const show_state = (): void => { scene()?.set_prop_state(prop_state.value); };
     watch(prop_state, show_state);
-    use_machine_motion(store, scene, hands.services);
+    const { live_note, directory, refresh_boards } = use_machine_motion(store, scene, hands.services);
 
     function use_prop(name: PropName): void {
         hint.value = null;
@@ -136,5 +136,5 @@ export function use_room_play(store: ReturnType<typeof use_workshop_store>, scen
         void store.send([{ rename_item: { item_id: open.item_id, name: next } }]).then(sent => bench_sound.play(sent.is_ok ? 'rename' : 'refuse'));
     }
 
-    return { tag, write_tag, save_tag, instruments, hint, is_note_open, toasts, steps, use_prop, show_state, handle_tool, announce, absent };
+    return { live_note, directory, refresh_boards, tag, write_tag, save_tag, instruments, hint, is_note_open, toasts, steps, use_prop, show_state, handle_tool, announce, absent };
 }

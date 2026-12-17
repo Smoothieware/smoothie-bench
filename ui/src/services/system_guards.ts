@@ -41,6 +41,7 @@ export function is_server_settings(value: unknown): value is ServerSettingsView 
         && is_record(value.resolution) && typeof value.resolution.default_mode === 'string'
         && is_record(value.workpiece) && typeof value.workpiece.default_pitch_mm === 'number'
         && is_record(value.recorder) && typeof value.recorder.auto_start === 'boolean'
+        && is_record(value.boards) && typeof value.boards.emulation === 'string'
         && is_record(value.api) && typeof value.api.allow_shutdown_endpoint === 'boolean'
         && is_record(value.shutdown) && is_deadline_ms(value.shutdown.board_ms) && is_deadline_ms(value.shutdown.simulator_ms)
         && is_record(value.sources) && Object.values(value.sources).every(source => typeof source === 'string');

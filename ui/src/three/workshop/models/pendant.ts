@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 
 // Ours
+import { legend } from './legend';
+import { PENDANT_BUTTONS } from '../../../workshop/pendant_map';
 import { Builder, box, cyl, extrude, helix, lathe, mat, rbox, rrect, works } from './kit';
 import type { ModelRule, ModelSource, Dims } from './types';
 
@@ -16,7 +18,8 @@ function ribbed_rim(b: Builder, parent: THREE.Object3D, radius: number, thicknes
 
 /** A rotary selector knob on a skirt: a pointer line and a dial of tick marks around it. */
 function selector(b: Builder, x: number, z: number, top: number, radius: number, ticks: number, pointer: THREE.Material, name: string): void {
-    const dial = b.pivot(name, x, top, z, { kind: 'detent', axis: 'y', steps: ticks, step_rad: (Math.PI * 2) / (ticks + 1) });
+    const dial = b.pivot(name, x, top, z, { kind: 'detent', axis: 'y', steps: ticks, step_rad: -Math.PI * 1.5 / ticks });
+    dial.rotation.y = Math.PI * 0.75;
     b.add(lathe([[radius * 1.05, 0], [radius * 1.05, radius * 0.5], [radius * 0.92, radius * 0.9], [radius * 0.82, radius * 1.1], [0.0001, radius * 1.1]]), mat('abs_black'), 0, 0, 0, `${name}_cap`, dial);
     const bar = b.add(box(radius * 0.16, radius * 0.16, radius * 0.9), pointer, 0, radius * 1.12, -radius * 0.45, `${name}_pointer`, dial);
     bar.rotation.y = 0;
@@ -24,11 +27,11 @@ function selector(b: Builder, x: number, z: number, top: number, radius: number,
     for (let i = 0; i < ticks + 1; i++) {
         const a = -Math.PI * 0.75 + (i / ticks) * Math.PI * 1.5;
         const t = b.add(box(radius * 0.07, 0.0004, radius * 0.22), mat('white_plastic'), x + Math.sin(a) * radius * 1.45, top + 0.0002, z - Math.cos(a) * radius * 1.45, 'tick');
-        t.rotation.y = a;
+        t.rotation.y = -a;
     }
 }
 
-/** XHC WHB04B-4 style wired pendant: LCD, sixteen keys, two rotary selectors, a handwheel and a deadman switch. */
+/** XHC WHB04B-4 style wired pendant: LCD, fifteen keys, two rotary selectors, a handwheel and a deadman switch. */
 function build_whb04b(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const b = new Builder();
     const body_h = h * 0.62;
@@ -47,41 +50,39 @@ function build_whb04b(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const lcd_z = -d * 0.37;
     b.add(rbox(lcd_w + 0.004, 0.003, lcd_d + 0.004, 0.0015), mat('#14171b', 0.3), 0, face_y + 0.0045, lcd_z, 'lcd_bezel');
     b.add(rbox(lcd_w, 0.002, lcd_d, 0.001), mat('screen'), 0, face_y + 0.0062, lcd_z, 'display');
-    // seven-segment style digits: three rows of lit bars
-    for (let row = 0; row < 3; row++) for (let i = 0; i < 6; i++) {
-        b.add(box(lcd_w * 0.1, 0.0006, lcd_d * 0.15), mat('led_green'), -lcd_w * 0.34 + i * lcd_w * 0.125, face_y + 0.0074, lcd_z - lcd_d * 0.28 + row * lcd_d * 0.28, 'digit');
+    // A disconnected pendant shows empty coordinate fields.
+    for (const [i, axis] of ['X', 'Y', 'Z'].entries()) {
+        b.add(legend(axis + '  --.---'), mat('#c3f6ed'), 0, face_y + 0.0073, lcd_z + (i - 1) * lcd_d * 0.31, 'reading').scale.set(0.0016, 1, 0.001);
     }
-    // sixteen keys in four rows of four
-    const key_w = w * 0.185;
-    const key_d = d * 0.046;
-    const rows = [-0.265, -0.2, -0.135, -0.07];
-    const colours = [
-        ['#c0322b', '#2f7d3c', '#d1a21f', '#3a3e45'],
-        ['#3a3e45', '#3a3e45', '#3a3e45', '#3a3e45'],
-        ['#3a3e45', '#3a3e45', '#3a3e45', '#3a3e45'],
-        ['#3a3e45', '#3a3e45', '#3a3e45', '#3a3e45'],
-    ];
-    rows.forEach((rz, r) => {
-        for (let c = 0; c < 4; c++) {
-            const x = (c - 1.5) * (key_w * 1.18);
-            const key = b.add(rbox(key_w, 0.0042, key_d, 0.0014), mat(colours[r]![c]!, 0.5), x, face_y + 0.0062, rz * d, `key_${r}_${c}`);
-            works(key, { kind: 'press', axis: 'y', depth: 0.0018 });
-            // a white legend bar on each cap
-            b.add(box(key_w * 0.5, 0.0004, key_d * 0.14), mat('white_plastic'), 0, 0.0023, key_d * 0.12, 'legend', key);
-        }
-    });
+    const labels = ['RST', 'STOP', 'RUN', 'F+', 'F-', 'S+', 'S-', 'M-H', 'Z+', 'W-H', 'S/0', 'FN', 'Z-', 'CONT', 'STEP'];
+    const key_w = w * 0.245;
+    const key_d = d * 0.05;
+    for (const [index, button] of PENDANT_BUTTONS.entries()) {
+        const x = (index % 3 - 1) * w * 0.28;
+        const z = (Math.floor(index / 3) * 0.061 - 0.269) * d;
+        const colour = ['#d58a26', '#be2925', '#2a884e'][index] ?? (button.id === 'fn' ? '#2676af' : '#41464d');
+        const key = b.add(rbox(key_w, 0.0042, key_d, 0.0014), mat(colour), x, face_y + 0.0062, z, button.id);
+        works(key, { kind: 'press', axis: 'y', depth: 0.0018 });
+        b.add(legend(labels[index]!), mat('paper'), 0, 0.00215, 0, 'legend', key).scale.setScalar(0.00094);
+    }
     // selectors left and right of the wheel, wheel in the lower middle
-    const wheel_z = d * 0.2;
+    const wheel_z = d * 0.268;
     const wheel_r = Math.min(w * 0.36, d * 0.14);
-    selector(b, -w * 0.31, d * 0.06, face_y + 0.002, w * 0.095, 7, mat('#d9a441'), 'feed_selector');
-    selector(b, w * 0.31, d * 0.06, face_y + 0.002, w * 0.095, 6, mat('#d9a441'), 'axis_selector');
+    selector(b, -w * 0.31, d * 0.069, face_y + 0.004, w * 0.095, 7, mat('#d9a441'), 'feed_selector');
+    selector(b, w * 0.31, d * 0.069, face_y + 0.004, w * 0.095, 6, mat('#d9a441'), 'axis_selector');
     // handwheel: a rim with ribs, a dished face, a finger dimple and a centre cap, on a collar
-    b.add(lathe([[wheel_r * 1.12, 0], [wheel_r * 1.12, 0.003], [wheel_r * 0.98, 0.0035], [0.0001, 0.0035]]), mat('abs_black'), 0, face_y + 0.001, wheel_z, 'collar');
-    const wheel = b.pivot('wheel', 0, face_y + 0.0035, wheel_z, { kind: 'spin', axis: 'y', per_click_rad: (Math.PI * 2) / 100 });
+    b.add(lathe([[wheel_r * 1.12, 0], [wheel_r * 1.12, 0.003], [wheel_r * 0.98, 0.0035], [0.0001, 0.0035]]), mat('abs_black'), 0, face_y + 0.004, wheel_z, 'collar');
+    const wheel = b.pivot('wheel', 0, face_y + 0.0075, wheel_z, { kind: 'spin', axis: 'y', per_click_rad: (Math.PI * 2) / 100 });
     b.add(lathe([[wheel_r, 0], [wheel_r, h * 0.2], [wheel_r * 0.96, h * 0.24], [wheel_r * 0.8, h * 0.25], [wheel_r * 0.78, h * 0.2], [wheel_r * 0.3, h * 0.17], [0.0001, h * 0.17]], 64), mat('#1d1f23', 0.35, 0.1), 0, 0, 0, 'wheel_body', wheel);
     ribbed_rim(b, wheel, wheel_r * 0.99, h * 0.18, 48, mat('#2b2e33', 0.6));
-    b.add(cyl(wheel_r * 0.16, wheel_r * 0.16, 0.0025, 24), mat('chrome'), wheel_r * 0.55, h * 0.255, 0, 'finger_dimple', wheel);
+    b.add(cyl(wheel_r * 0.16, wheel_r * 0.16, 0.0025, 24), mat('chrome'), wheel_r * 0.55, h * 0.20, 0, 'finger_dimple', wheel);
     b.add(cyl(wheel_r * 0.2, wheel_r * 0.2, 0.002, 24), mat('chrome'), 0, h * 0.18, 0, 'wheel_cap', wheel);
+    for (let i = 0; i < 100; ++i) {
+        const angle = i * Math.PI / 50;
+        const radius = wheel_r * 0.88;
+        const tick = b.add(box(0.00036, 0.0003, i % 10 ? 0.0015 : 0.003), mat('paper'), radius * Math.sin(angle), h * 0.248, -radius * Math.cos(angle), 'graduation', wheel);
+        tick.rotation.y = -angle;
+    }
     // deadman enable switch on the long edge
     const enable = b.add(rbox(0.006, h * 0.3, d * 0.09, 0.002), mat('#d9a441', 0.5), w / 2 + 0.0004, y0 + body_h * 0.55, d * 0.1, 'enable_switch');
     works(enable, { kind: 'press', axis: 'x', depth: 0.003 });
@@ -95,6 +96,6 @@ function build_whb04b(source: ModelSource, { w, h, d }: Dims): THREE.Group {
 }
 
 export const PENDANT_RULES: ModelRule[] = [
-    { name: 'pendant_whb04b', match: s => s.id.startsWith('pendant_wired_pendant_whb04b'), build: build_whb04b, pose: { az: -28, el: 38, zoom: 1.45 } },
+    { name: 'pendant_whb04b', match: s => s.id.startsWith('pendant_wired_pendant_whb04b'), build: build_whb04b, pose: { az: -28, el: 57, zoom: 1.05 } },
 ];
 

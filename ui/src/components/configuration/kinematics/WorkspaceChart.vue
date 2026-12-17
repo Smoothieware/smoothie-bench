@@ -46,9 +46,11 @@ watch(() => JSON.stringify([editor.definition?.kinematics, editor.definition?.ax
     abort?.abort();
     const current = editor.definition;
     if (!services || !current) return;
-    abort = new AbortController();
-    const result = await services.definitions.workspace(current, abort.signal);
-    if (result.is_ok) samples.value = result.value.samples;
+    const controller = new AbortController();
+    abort = controller;
+    const result = await services.definitions.workspace(current, controller.signal);
+    // A reply that raced past its abort must not overwrite the newer chart.
+    if (result.is_ok && !controller.signal.aborted) samples.value = result.value.samples;
 }, { immediate: true });
 onBeforeUnmount(() => abort?.abort());
 </script>

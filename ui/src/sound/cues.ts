@@ -2,14 +2,17 @@
 import { noise, repeat, tone } from './voices';
 import type { Voice } from './voices';
 
-/** Groups of cues with their own volume. */
+/** Kinds of sound with their own volume. The first four are continuous sounds of working machines. */
 export const SOUND_GROUPS = {
-    handling: 'Picking up and putting down',
-    interface: 'Buttons, panels and the computer',
-    machines: 'Switches and machine actions',
-    running: 'Running machines (continuous)',
+    motors: 'Motors',
+    tools: 'Spindles and tools',
+    fans: 'Fans',
+    impacts: 'Hitting the frame',
+    handling: 'Handling things',
+    interface: 'Buttons and screens',
+    machines: 'Switches and relays',
     shop: 'Shop and parcels',
-    warnings: 'Refusals, warnings and results',
+    warnings: 'Warnings and results',
 } as const;
 export type SoundGroup = keyof typeof SOUND_GROUPS;
 
@@ -107,7 +110,11 @@ export const CUES = {
     wish: spec('shop', 'Wishlist', ...chime([1568, 2093, 2637], 0.04, 0.055)),
     order: spec('shop', 'Order placed', tick(0, 1600, 0.16), noise(0.03, 0.1, 5200, 0.07, { q: 4 }), ...chime([1318, 1760], 0.1, 0.09, 0.08), ...chime([784, 622], 0.1, 0.2, 0.55)),
     tape: spec('shop', 'Cut the tape', ...repeat(7, 0.035, index => [noise(0, 0.05, 2400 + (index % 3) * 600, 0.09, { q: 2 })])),
-    screw: spec('shop', 'Remove a screw, strap or cap', ...repeat(4, 0.055, index => [tick(0, 2400 - index * 200, 0.1), tone(0, 0.03, 300 + index * 40, 0.05, 'sawtooth')])),
+    flap: spec('shop', 'Lift a carton flap', noise(0, 0.16, 900, 0.1, { to_hz: 2200, q: 0.9, attack: 0.03 }), noise(0.05, 0.05, 300, 0.07, { filter: 'lowpass' })),
+    strap: spec('shop', 'Cut a strap', tick(0, 3200, 0.16), noise(0.01, 0.08, 1800, 0.12, { to_hz: 600, q: 1.5 }), tone(0.01, 0.12, 180, 0.05, 'triangle', 90)),
+    tear: spec('shop', 'Pull a tear strip', ...repeat(5, 0.04, index => [noise(0, 0.05, 1600 + (index % 2) * 900, 0.08, { q: 1.2 })])),
+    pop: spec('shop', 'Pull off a cap', tone(0, 0.08, 420, 0.1, 'sine', 180), noise(0, 0.04, 2400, 0.08, { q: 2 })),
+    screw: spec('shop', 'Remove a screw', ...repeat(4, 0.055, index => [tick(0, 2400 - index * 200, 0.1), tone(0, 0.03, 300 + index * 40, 0.05, 'sawtooth')])),
     unpack: spec('shop', 'Open a parcel', noise(0, 0.22, 800, 0.14, { to_hz: 2000, q: 0.8, attack: 0.05 }), noise(0.18, 0.18, 1500, 0.11, { q: 0.8 }), ...chime([659, 880, 1175], 0.07, 0.08, 0.34)),
 
     // Refusals, warnings and results

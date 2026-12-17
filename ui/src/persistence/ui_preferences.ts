@@ -25,6 +25,8 @@ export interface UiPreferences {
     confirm_destructive: boolean;
     developer_mode: boolean;
     selected_session_id: string | null;
+    panel_widths?: Record<string, number>;
+    workshop_screen?: { item: string; size: string } | null;
 }
 
 interface UiPreferencesRecord extends UiPreferences {
@@ -58,6 +60,8 @@ export function default_ui_preferences(): UiPreferences {
         confirm_destructive: true,
         developer_mode: false,
         selected_session_id: null,
+        panel_widths: {},
+        workshop_screen: null,
     };
 }
 
@@ -82,6 +86,8 @@ export function serialize_ui_preferences(value: UiPreferences): UiPreferencesRec
         confirm_destructive: value.confirm_destructive,
         developer_mode: value.developer_mode,
         selected_session_id: value.selected_session_id,
+        panel_widths: panel_widths(value.panel_widths),
+        workshop_screen: value.workshop_screen ? { item: value.workshop_screen.item, size: value.workshop_screen.size } : null,
         updated_at_ms: Date.now(),
     })) as UiPreferencesRecord;
 }
@@ -99,6 +105,14 @@ function bounded(value: unknown, limits: [number, number], fallback: number): nu
 /** Reads a toggle stored by the UI. */
 function toggle(value: unknown, fallback: boolean): boolean {
     return typeof value === 'boolean' ? value : fallback;
+}
+
+function panel_widths(value: unknown): Record<string, number> {
+    if (!is_record(value)) return {};
+    return Object.fromEntries(Object.entries(value).filter((entry): entry is [string, number] => {
+        const [id, width] = entry;
+        return !!id && typeof width === 'number' && Number.isFinite(width) && width > 0;
+    }));
 }
 
 /** Keeps valid fields in an old row and fills absent fields with current defaults. */
@@ -125,10 +139,33 @@ export function deserialize_ui_preferences(value: unknown): UiPreferences {
         confirm_destructive: toggle(value.confirm_destructive, defaults.confirm_destructive),
         developer_mode: toggle(value.developer_mode, defaults.developer_mode),
         selected_session_id: typeof value.selected_session_id === 'string' ? value.selected_session_id : null,
+        panel_widths: panel_widths(value.panel_widths),
+        workshop_screen: is_record(value.workshop_screen) && typeof value.workshop_screen.item === 'string'
+            && typeof value.workshop_screen.size === 'string'
+            ? { item: value.workshop_screen.item, size: value.workshop_screen.size } : null,
     };
 }
 
+export interface MachineBookmark {
+    schema: 1;
+    workshop: string;
+    item: string;
+    definition: string;
+    yaw: number;
+    pitch: number;
+    ratio: number;
+    pivot_kind: 'fit' | 'explicit';
+    pivot: [number, number, number];
+    diagonal: number;
+}
+
+/** Tuple encoding keeps workshop and item names containing delimiters distinct. */
+export function machine_key(workshop: string, item: string): string {
+    return JSON.stringify(['machine_view', workshop, item]);
+}
+
 class UiDatabase extends Dexie {
+    public machine_views!: Table<MachineBookmark, string>;
     public ui_preferences!: Table<UiPreferencesRecord, string>;
     public warning_ack!: Table<WarningAckRecord, [string, string]>;
 
@@ -140,6 +177,7 @@ class UiDatabase extends Dexie {
                 Object.assign(row, serialize_ui_preferences(deserialize_ui_preferences(row)));
             }));
         this.version(3).stores({ warning_ack: '[session_id+warning_id], session_id' });
+        this.version(4).stores({ machine_views: '' });
     }
 }
 
@@ -150,6 +188,31 @@ export class DexieUiPreferences {
     /** Uses one browser database in the application and an isolated name in tests. */
     public constructor(name = 'smoothie_bench_ui') {
         this.database = new PageDatabase(() => new UiDatabase(name));
+    }
+
+    private readonly writes = new Map<string, Promise<void>>();
+
+    /** Wait for any outstanding Home or gesture on this machine. */
+    public async read_machine_view(key: string): Promise<MachineBookmark | undefined> {
+        await this.writes.get(key);
+        return this.database.run(database => database.machine_views.get(key));
+    }
+
+    /** Serialize per key so a delayed write cannot resurrect a cleared viewpoint. */
+    public async save_machine_view(key: string, value: MachineBookmark | null): Promise<void> {
+        const row: MachineBookmark | null = value && JSON.parse(JSON.stringify({
+            schema: 1, workshop: value.workshop, item: value.item, definition: value.definition,
+            yaw: value.yaw, pitch: value.pitch, ratio: value.ratio, pivot_kind: value.pivot_kind,
+            pivot: value.pivot, diagonal: value.diagonal,
+        }));
+        const previous = this.writes.get(key) ?? Promise.resolve();
+        const write = previous.catch(() => undefined).then(() => this.database.run(async database => {
+            if (row) await database.machine_views.put(row, key);
+            else await database.machine_views.delete(key);
+        }));
+        this.writes.set(key, write);
+        try { await write; }
+        finally { if (this.writes.get(key) === write) this.writes.delete(key); }
     }
 
     /** Reads the current preferences, or null if no row has been created. */

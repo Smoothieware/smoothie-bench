@@ -54,7 +54,8 @@ export const use_definition_editor_store = defineStore('definition_editor', () =
     /** Distinguishes answers for an earlier `load`. */
     let load_serial = 0;
 
-    const is_dirty = computed(() => definition.value !== null
+    // The same object (just loaded or saved) is never dirty: skip serialising both copies.
+    const is_dirty = computed(() => definition.value !== null && definition.value !== saved.value
         && JSON.stringify(definition.value) !== JSON.stringify(saved.value));
     const editor_state = computed<EditorState>(() => {
         if (phase.value !== 'ready') return phase.value;

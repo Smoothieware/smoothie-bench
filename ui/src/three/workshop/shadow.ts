@@ -91,6 +91,7 @@ export function build_shadow(group: THREE.Object3D, view: View): THREE.Mesh {
     else plane.translate(middle.x, middle.y, 0);
     const mesh = new THREE.Mesh(plane, material);
     mesh.name = 'drop_shadow';
+    mesh.raycast = () => {};
     mesh.renderOrder = 3;
     return mesh;
 }

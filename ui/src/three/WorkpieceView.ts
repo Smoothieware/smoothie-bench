@@ -17,26 +17,8 @@ import { TilePlaneBatch } from './tile_planes';
 import { TileResidency } from './tile_residency_state';
 import type { ResidencyHost } from './tile_residency_state';
 
-/** Surface colour per material id prefix (stock reads as the material it is made of). */
-const MATERIAL_COLORS: readonly (readonly [string, number])[] = [
-    ['aluminium', 0xb8c0c8],
-    ['steel', 0x7d8590],
-    ['brass', 0xc9a64a],
-    ['wood', 0xc59a63],
-    ['aluminum', 0xb8c0c8],
-    ['pla', 0xe8e4d8],
-    ['abs', 0xd9d2c5],
-    ['petg', 0x9fd3d8],
-];
-
-/** Colour used for a material the table does not know. */
-export const DEFAULT_MATERIAL_COLOR = 0xa9b4bf;
-
-/** Colour of the first material present in a workpiece. */
-export function material_color(material_ids: readonly string[]): number {
-    const id = (material_ids[0] ?? '').toLowerCase();
-    return MATERIAL_COLORS.find(([prefix]) => id.startsWith(prefix))?.[1] ?? DEFAULT_MATERIAL_COLOR;
-}
+import { DEFAULT_MATERIAL_COLOR, is_wood, material_color } from './stock_color';
+export { DEFAULT_MATERIAL_COLOR, material_color } from './stock_color';
 
 /** Resolution map colours, level 0 (finest) to 6 (coarsest): green to violet (plan 12 AR-21). */
 export const LEVEL_COLORS: readonly number[] = [0x4caf50, 0x9ccc65, 0xd4e157, 0xffca28, 0xff8a65, 0xe57373, 0xba68c8];
@@ -91,6 +73,8 @@ const RETIRED_DROP_MM = 0.01;
 const DECIMATION_PERIOD_MS = 100;
 /** Most tiles rebuilt per frame for a decimation change (keeps frames short while zooming). */
 const DECIMATION_BUDGET = 48;
+/** Scratch normal for the layer-view clip plane (Plane.set copies it). */
+const CLIP_NORMAL = new Vector3();
 
 /**
  * The workpiece in the 3D view: one mesh pair per tile column (`u/v` or `u/v@level`), updated in place, with
@@ -118,6 +102,7 @@ export class WorkpieceView {
     private readonly sampler: SurfaceSampler;
     private stock_bottom_mm = 0;
     private palette: MaterialPalette | null = null;
+    private wood_top?: number;
     private stock_color = DEFAULT_MATERIAL_COLOR;
     private full_pitch_mm = 0;
     private target_pixels_per_cell = 1.5;
@@ -202,7 +187,10 @@ export class WorkpieceView {
         this.apply_stock_color();
         this.full_pitch_mm = summary?.full_pitch_mm ?? 0;
         const bottom = summary?.bounds_min_mm[2] ?? 0;
-        if (bottom !== this.stock_bottom_mm) {
+        const top = summary && is_wood(summary.materials_present[0] ?? '') ? summary.bounds_max_mm[2] : undefined;
+        if (bottom !== this.stock_bottom_mm || top !== this.wood_top) {
+            this.wood_top = top;
+            if (this.palette) this.palette.wood_top = top;
             this.stock_bottom_mm = bottom;
             this.rebuild(new Set(this.tiles.keys()), new Set());
         }
@@ -211,6 +199,7 @@ export class WorkpieceView {
     /** Sets the server's material table: surfaces are then coloured by the material of each sample. */
     public set_material_table(entries: readonly { material_index: number; color_srgb: readonly number[] }[]): void {
         this.palette = entries.length === 0 ? null : make_palette(entries, DEFAULT_MATERIAL_COLOR);
+        if (this.palette) this.palette.wood_top = this.wood_top;
         this.material.vertexColors = this.palette !== null;
         this.material.needsUpdate = true;
         this.apply_stock_color();
@@ -422,7 +411,7 @@ export class WorkpieceView {
     private update_clip_plane(): void {
         if (this.clip_height_mm === null) return;
         this.root.updateWorldMatrix(true, false);
-        this.clip_plane.set(new Vector3(0, 0, -1), this.clip_height_mm).applyMatrix4(this.root.matrixWorld);
+        this.clip_plane.set(CLIP_NORMAL.set(0, 0, -1), this.clip_height_mm).applyMatrix4(this.root.matrixWorld);
     }
 
     /** Shows or hides the resolution map: tiles tinted by their level instead of the stock colour. */
@@ -468,27 +457,32 @@ export class WorkpieceView {
         this.root.updateWorldMatrix(true, true);
         const groups = [...this.tiles.values()].map(tile => tile.group);
         for (const hit of raycast.intersectObjects(groups, true)) {
-            const point = this.root.worldToLocal(hit.point);
-            if (this.clip_height_mm !== null && point.z > this.clip_height_mm) continue;
-            const entry = this.index.at(point.x, point.y);
-            if (entry === undefined) continue;
-            const column = entry.column;
-            const i = Math.floor((point.x - column.origin_x_mm) / column.pitch_mm);
-            const j = Math.floor((point.y - column.origin_y_mm) / column.pitch_mm);
-            const sampled_level = column.top_levels?.[j * column.width + i];
-            const level = sampled_level === undefined || sampled_level === NO_TOP_LEVEL
-                ? (column.source_level ?? entry.level) : sampled_level;
-            return {
-                level,
-                pitch_mm: column.pitch_mm * 2 ** (level - entry.level),
-                position_mm: [point.x, point.y, point.z],
-                is_precision: this.precision_regions.some(region => [point.x, point.y, point.z].every(
-                    (coordinate, axis) => coordinate >= (region.bounds_min_mm[axis] ?? Infinity)
-                        && coordinate <= (region.bounds_max_mm[axis] ?? -Infinity),
-                )),
-            };
+            const sample = this.sample_at(hit.point);
+            if (sample) return sample;
         }
         return null;
+    }
+    /** Reuse a known surface hit from the workshop's raycast. */
+    public sample_at(world: Vector3): WorkpieceHover | null {
+        const point = this.root.worldToLocal(world.clone());
+        if (this.clip_height_mm !== null && point.z > this.clip_height_mm) return null;
+        const entry = this.index.at(point.x, point.y);
+        if (entry === undefined) return null;
+        const column = entry.column;
+        const i = Math.floor((point.x - column.origin_x_mm) / column.pitch_mm);
+        const j = Math.floor((point.y - column.origin_y_mm) / column.pitch_mm);
+        const sampled_level = column.top_levels?.[j * column.width + i];
+        const level = sampled_level === undefined || sampled_level === NO_TOP_LEVEL
+            ? (column.source_level ?? entry.level) : sampled_level;
+        return {
+            level,
+            pitch_mm: column.pitch_mm * 2 ** (level - entry.level),
+            position_mm: [point.x, point.y, point.z],
+            is_precision: this.precision_regions.some(region => [point.x, point.y, point.z].every(
+                (coordinate, axis) => coordinate >= (region.bounds_min_mm[axis] ?? Infinity)
+                    && coordinate <= (region.bounds_max_mm[axis] ?? -Infinity),
+            )),
+        };
     }
 
     /** The material of a tile: the stock's, or its level colour while the map is shown. */

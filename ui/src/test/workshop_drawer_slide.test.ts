@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 
 // Ours
+import { build_bench } from '../three/workshop/bench_build';
+import { first_bench_part, bench_part_click } from '../three/workshop/drawer_control';
 import { build_cabinet, SHUT_DRAWERS } from '../three/workshop/bench_cabinet';
 import { DrawerSlides } from '../three/workshop/drawer_slide';
 import type { BenchFrame } from '../three/workshop/workshop_layout';
@@ -84,4 +86,15 @@ describe('closed cabinet', () => {
         const shut = build({ drawer: 1, extent: 0 }).getObjectByName('drawerbox:1') as THREE.Group;
         expect(new THREE.Box3().setFromObject(shut.children[0] as THREE.Mesh).min.z).toBeCloseTo(frame.depth / 2, 6);
     });
+});
+
+it('picks the empty machine table by its top or leg without making a leg a drop surface', () => {
+    const room = new THREE.Group();
+    room.add(build_bench({ ...frame, leg_m: 0.04, wall_columns: 0, wall_rows: 0, drawer_count: 0 }, new THREE.Texture(), SHUT_DRAWERS));
+    room.updateMatrixWorld(true);
+    const top = new THREE.Raycaster(new THREE.Vector3(0, 2, 0), new THREE.Vector3(0, -1, 0));
+    const leg = new THREE.Raycaster(new THREE.Vector3(0.71, 0.4, 2), new THREE.Vector3(0, 0, -1));
+    expect(bench_part_click(first_bench_part(top, room, true)!).slot_id).toBe('a');
+    expect(bench_part_click(first_bench_part(leg, room, true)!).slot_id).toBe('a');
+    expect(first_bench_part(leg, room)).toBeUndefined();
 });

@@ -9,9 +9,9 @@ export const ROCKER = 'power';
 /** The mesh name of a machine's own emergency stop. */
 export const ESTOP = 'estop';
 
-/** Machines and computers carry their own switch. */
+/** Machines carry their own switch; computers have none, they are only ever shut or open. */
 export function has_switch(item: Item): boolean {
-    return item.kind === 'computer' || (typeof item.kind !== 'string' && 'machine' in item.kind);
+    return typeof item.kind !== 'string' && 'machine' in item.kind;
 }
 
 /** The rocker alone, centred on its housing and facing +z: tipped and lit green when it is on. */
@@ -19,7 +19,7 @@ export function rocker_face(is_on: boolean): THREE.Group {
     const group = new THREE.Group();
     const housing = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.048, 0.014), new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.6 }));
     const rocker = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.032, 0.014), new THREE.MeshStandardMaterial({
-        color: is_on ? 0x35d06a : 0xc2392f, emissive: is_on ? 0x1d9c45 : 0x000000, roughness: 0.4,
+        color: is_on ? 0x6bff9a : 0x24272b, emissive: is_on ? 0x35d06a : 0x000000, emissiveIntensity: is_on ? 1.4 : 0, roughness: 0.4,
     }));
     housing.position.z = 0.007;
     rocker.position.z = 0.015;
@@ -29,7 +29,7 @@ export function rocker_face(is_on: boolean): THREE.Group {
     return group;
 }
 
-/** A rocker switch on the front of a computer: tipped and lit green when it is on. */
+/** A rocker switch on a machine: dark when off, glowing green when on. */
 export function build_power_rocker(size_mm: readonly [number, number, number], is_on: boolean): THREE.Group {
     const [w, d, h] = [size_mm[0] / 1000, size_mm[1] / 1000, size_mm[2] / 1000];
     const group = rocker_face(is_on);

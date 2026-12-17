@@ -53,8 +53,15 @@ export interface Heightfield {
     material: Uint8Array;
 }
 
+/** Whether typed arrays share the file's little-endian byte order on this machine. */
+const IS_LITTLE_ENDIAN_HOST = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
+
 /** Reads `count` little-endian floats starting at `start`. */
 function read_floats(view: DataView, start: number, count: number): Float32Array {
+    // Little-endian host and a 4-byte aligned start: one bulk copy instead of a DataView read per sample.
+    if (IS_LITTLE_ENDIAN_HOST && start % 4 === 0 && view.byteOffset % 4 === 0) {
+        return new Float32Array(view.buffer, view.byteOffset + start, count).slice();
+    }
     const out = new Float32Array(count);
     for (let i = 0; i < count; i += 1) {
         out[i] = view.getFloat32(start + 4 * i, true);

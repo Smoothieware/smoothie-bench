@@ -7,7 +7,10 @@ import { CURSORS } from './cursors';
 import type { Glide } from './glide';
 import type { WorkshopSceneEvents } from './scene_events';
 
-const DRAG_THRESHOLD_PX = 5;
+import { is_above } from '../../workshop/pile';
+import { travel, TurnWheel } from '../../workshop/hand_intent';
+import type { HandIntent } from '../../workshop/hand_intent';
+import { MOUSE_SLOP_PX, TOUCH_SLOP_PX } from './room_pointer';
 
 export interface HandHost extends CarryHost {
     canvas: HTMLCanvasElement;
@@ -19,12 +22,12 @@ export interface HandHost extends CarryHost {
     picked_up: (group: THREE.Group) => void;
     set_mount: (machine_id: string | null) => void;
     dragged: (event: PointerEvent, ray: THREE.Raycaster) => void;
-    /** The hand is empty again; the id of a thing that was let go of on purpose, else null. */
-    put_down: (item_id: string | null) => void;
+    /** The hand is empty again. */
+    put_down: () => void;
     bin_lid: () => void;
 }
 
-interface Press { item_id: string; mesh: string | null; x: number; y: number; ray: THREE.Raycaster }
+interface Press { control: boolean; revision: number; item_id: string; mesh: string | null; state: HandIntent; wheel: TurnWheel; lead: string; local: THREE.Vector3; source: string; selected: Set<string> }
 
 type Place = Parameters<NonNullable<WorkshopSceneEvents['on_item_mount']>>[2];
 
@@ -41,13 +44,26 @@ export class Hand {
     /** Whether a thing is off its place, in the hand (its marks would be stale). */
     public carries(item_id: string): boolean { return this.carry?.ids.includes(item_id) === true; }
 
+    public sample() { return this.carry?.sample() ?? null; }
+    public get lifting(): boolean { return this.carry?.lifting ?? false; }
+    public get stale(): boolean { return this.carry?.unchanged() === false; }
     public get is_carrying(): boolean { return this.carry !== null; }
 
-    public press(item_id: string, mesh: string | null, event: PointerEvent, ray: THREE.Raycaster): void {
-        const copy = new THREE.Raycaster();
-        copy.ray.copy(ray.ray);
-        copy.camera = ray.camera;
-        this.pressed = { item_id, mesh, x: event.clientX, y: event.clientY, ray: copy };
+    public press(item_id: string, mesh: string | null, event: PointerEvent, ray: THREE.Raycaster, control = false): void {
+        const selected = new Set(this.host.group_ids());
+        const items = this.host.workshop()?.items ?? {};
+        const bases = selected.has(item_id) ? [...selected].filter(id => is_above(items, item_id, id)) : [];
+        const lead = bases.find(id => !bases.some(base => is_above(items, id, base))) ?? item_id;
+        const group = this.host.meshes.get(lead);
+        const touched = this.host.meshes.get(item_id);
+        if (!group || !touched) return;
+        const hit = ray.intersectObject(touched, true).find(found => found.object instanceof THREE.Mesh)?.point ?? touched.position;
+        const local = group.worldToLocal(hit.clone());
+        this.pressed = { control, revision: this.host.workshop()?.revision ?? 0, item_id, mesh, state: {
+            kind: 'pressed', pointer: event.pointerId, x: event.clientX, y: event.clientY,
+            threshold: event.pointerType === 'touch' ? TOUCH_SLOP_PX : MOUSE_SLOP_PX,
+        }, wheel: new TurnWheel(), lead, local, selected,
+        source: JSON.stringify(items[lead]?.location) };
         this.last = event;
     }
 
@@ -59,13 +75,34 @@ export class Hand {
         if (pressed === null) return;
         this.last = event;
         if (this.carry === null) {
-            if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < DRAG_THRESHOLD_PX) return;
+            pressed.state = travel(pressed.state, event);
+            if (pressed.state.kind !== 'carrying') return;
             this.take(pressed);
         }
         this.carry?.tilt(Math.max(-0.25, Math.min(0.25, -event.movementX * 0.012)));
         const ray = this.drag(event);
         // Only the player's own movement changes the view: after it moved, a resting pointer must not move it again.
         if (ray !== null && this.host.stage() === null) this.host.dragged(event, ray);
+    }
+
+    /** Consume fractional wheel events too, so no camera zoom leaks through. */
+    public wheel(event: WheelEvent): boolean {
+        if (!this.pressed) return false;
+        const degrees = this.pressed.wheel.degrees(event);
+        if (degrees) this.turn(degrees);
+        return true;
+    }
+
+    /** Re-evaluate the last ray when a modifier changes without pointer movement. */
+    public key(event: KeyboardEvent): boolean {
+        if (!this.carry || !this.last) return false;
+        if (event.key === 'Shift' || event.key === 'Alt') {
+            this.last = new PointerEvent('pointermove', { clientX: this.last.clientX, clientY: this.last.clientY,
+                pointerId: this.last.pointerId, shiftKey: event.shiftKey, altKey: event.altKey });
+            this.refresh();
+            return false;
+        }
+        return event.type === 'keydown' && !event.ctrlKey && !event.metaKey && event.key.toLowerCase() === 'r' && this.turn(event.shiftKey ? -15 : 15);
     }
 
     /** The wheel turns what is in the hand; false when the hand is empty. */
@@ -84,6 +121,10 @@ export class Hand {
 
     /** Puts the carried things back in a rebuilt room; false when nothing is carried. */
     public reattach(): boolean {
+        if (this.carry && !this.carry.unchanged()) {
+            this.let_go();
+            return false;
+        }
         this.carry?.reattach();
         return this.carry !== null;
     }
@@ -91,28 +132,53 @@ export class Hand {
     /** A running machine stays where it is. */
     private take(pressed: Press): void {
         if (this.carry !== null) return;
-        const item = this.host.workshop()?.items[pressed.item_id];
-        const group = this.host.meshes.get(pressed.item_id);
-        const size = this.host.entry_of(item?.catalogue_id ?? '')?.size_mm;
-        if (item === undefined || group === undefined || size === undefined) return;
+        if (pressed.control) { this.pressed = null; return; }
+        if (this.host.events.is_pending?.(pressed.lead) || this.host.workshop()?.revision !== pressed.revision) {
+            this.host.events.on_item_blocked?.(pressed.lead, 'Placement changed. Pick it up again.');
+            this.pressed = null;
+            return;
+        }
+        const item = this.host.workshop()?.items[pressed.lead];
+        const group = this.host.meshes.get(pressed.lead);
+        const size = item?.size_mm ?? this.host.entry_of(item?.catalogue_id ?? '')?.size_mm;
+        if (!item || !group || !size || JSON.stringify(item.location) !== pressed.source) {
+            this.pressed = null;
+            return;
+        }
         if (item.state.powered && (item.kind === 'computer' || (typeof item.kind !== 'string' && 'machine' in item.kind))) {
             this.pressed = null;
-            this.host.events.on_item_blocked?.(pressed.item_id, `Switch ${item.name} off before moving it.`);
+            this.host.events.on_item_blocked?.(pressed.lead, `Switch ${item.name} off before moving it.`);
             return;
         }
         this.host.glide.stop(group);
-        this.carry = new Carry(this.host, pressed.item_id, group, size, pressed.ray, this.host.group_ids());
+        this.carry = new Carry(this.host, pressed.lead, group, size, pressed.local, pressed.selected);
         this.host.picked_up(group);
         this.host.canvas.style.cursor = CURSORS.grabbing;
         this.host.events.on_hint?.(null);
-        this.host.events.on_item_pickup?.(pressed.item_id);
+        this.host.events.on_item_pickup?.(pressed.lead);
     }
 
     private drag(event: PointerEvent): THREE.Raycaster | null {
         const carry = this.carry;
         if (carry === null) return null;
         const ray = this.host.aim(event);
-        carry.move(ray);
+        carry.move(ray, event.shiftKey, event.altKey);
+        const result = carry.release(this.host.workshop()?.items ?? {});
+        this.host.canvas.style.cursor = result.kind === 'cancel' ? CURSORS.blocked : CURSORS.grabbing;
+        const place = carry.bed_place;
+        if (place && carry.mount_id) {
+            const rect = this.host.canvas.getBoundingClientRect();
+            const angle = carry.turn_against(this.host.meshes.get(carry.mount_id));
+            const mode = event.shiftKey ? 'Fine ×0.1' : 'Shift for fine';
+            this.host.events.on_hint?.({
+                text: `X ${place.x_mm.toFixed(1)}  Y ${place.y_mm.toFixed(1)} mm · ${angle}° · ${mode}`,
+                x: event.clientX - rect.left, y: event.clientY - rect.top,
+            });
+        } else {
+            const text = carry.hint();
+            const rect = this.host.canvas.getBoundingClientRect();
+            this.host.events.on_hint?.(text ? { text, refusal: result.kind === 'cancel' ? text : null, x: event.clientX - rect.left, y: event.clientY - rect.top } : null);
+        }
         this.host.set_mount(carry.mount_id);
         return ray;
     }
@@ -123,16 +189,20 @@ export class Hand {
         if (pressed === null) return null;
         if (this.carry === null) {
             this.pressed = null;
-            return pressed;
+            return travel(pressed.state, event).kind === 'pressed' ? pressed : null;
         }
-        this.drag(event);
         const carry = this.carry;
-        const ray = this.host.aim(event).ray;
-        const outcome = carry.release(this.host.workshop()?.items ?? {});
+        const items = this.host.workshop()?.items ?? {};
+        const stationary = this.last?.clientX === event.clientX && this.last.clientY === event.clientY;
+        const preview = (): string => JSON.stringify([carry.release(items), carry.bed_place], (key, value: unknown) => key === 'serial' ? undefined : value);
+        const before = preview();
+        this.drag(event);
+        const outcome: Release = !carry.unchanged() || (stationary && before !== preview())
+            ? { kind: 'cancel', reason: 'Placement changed' } : carry.release(items);
         const place = outcome.kind !== 'mount' ? undefined
-            : { ...(this.host.beds().place(outcome.machine_id, pressed.item_id, ray) ?? { x_mm: 0, y_mm: 0 }), turn_deg: carry.turn_against(this.host.meshes.get(outcome.machine_id)) };
-        this.let_go(pressed.item_id);
-        this.finish(pressed.item_id, outcome, place);
+            : { ...(carry.bed_place ?? { x_mm: 0, y_mm: 0 }), turn_deg: carry.turn_against(this.host.meshes.get(outcome.machine_id)) };
+        this.let_go();
+        this.finish(pressed.lead, outcome, place);
         return null;
     }
 
@@ -141,32 +211,40 @@ export class Hand {
         if (outcome.kind === 'mount' && place !== undefined) events.on_item_mount?.(item_id, outcome.machine_id, place);
         else if (outcome.kind === 'bin') { this.host.bin_lid(); events.on_bin_drop?.(item_id); }
         else if (outcome.kind === 'tray') events.on_tray_drop?.(item_id);
-        else if (outcome.kind === 'drop') events.on_item_drop(item_id, outcome.to);
+        else if (outcome.kind === 'drop') events.on_item_drop(item_id, JSON.parse(JSON.stringify(outcome.proposal)));
         else if (outcome.kind === 'cancel') {
             if (outcome.reason !== null) events.on_item_blocked?.(item_id, outcome.reason);
             events.on_cancel();
         }
     }
 
-    private let_go(item_id: string | null): void {
+    private let_go(): void {
+        this.host.events.on_hint?.(null);
         this.carry?.tilt(0);
         this.carry?.end();
         this.carry = null;
         this.pressed = null;
         this.host.set_mount(null);
         this.host.canvas.style.cursor = '';
-        this.host.put_down(item_id);
+        this.host.put_down();
+    }
+
+    /** The caller is already rebuilding the room. Do not trigger another sync through on_cancel. */
+    public release_for_view_change(): void {
+        if (this.carry) this.let_go();
+        this.pressed = null;
+        this.last = null;
     }
 
     /** Escape, a right button, a cancelled touch or a lost window puts the thing back where it was. */
     public abort(event?: Event): void {
-        if (this.carry === null) { if (event !== undefined && event.type !== 'keydown') this.pressed = null; return; }
+        if (this.carry === null) { if (!(event instanceof KeyboardEvent)) this.pressed = null; return; }
         if (event instanceof KeyboardEvent) {
             if (event.key !== 'Escape') return;
             event.preventDefault();
             event.stopPropagation();
         }
-        this.let_go(null);
+        this.let_go();
         this.host.events.on_cancel();
     }
 }

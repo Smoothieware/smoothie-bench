@@ -21,7 +21,7 @@ export const WORKSHOP_TUNING = {
     /** Pitch of the surface camera in degrees below horizontal. */
     surface_pitch_deg: 78,
     /** Lift of a picked-up item in metres. */
-    pick_lift_m: 0.03,
+    pick_lift_m: 0.012,
 } as const;
 
 /** The levels of the focus stack that have a camera pose in this slice (plan 21 section 21.2). */

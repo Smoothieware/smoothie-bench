@@ -1,4 +1,5 @@
 // Ours
+import type { Item } from '@shared-types/generated';
 import { read_preference, write_preference } from '../services/local_preferences';
 
 /** A blank panel from the pile: what the plate is made of, before anything is written on it. */
@@ -73,7 +74,6 @@ export const PENS: readonly Pen[] = [
 
 export const DEFAULT_LOOK: PlateLook = { panel_id: 'slate', stencil_id: 'plain', pen_id: 'chalk' };
 
-const LOOKS_KEY = 'workshop.bench_plates';
 const STYLES_KEY = 'workshop.plate_styles';
 
 function is_record(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null && !Array.isArray(value); }
@@ -116,12 +116,15 @@ export function with_saved_look(saved: readonly SavedStyle[], look: PlateLook): 
     return [...saved, { ...look, id: `style-${n}`, name }];
 }
 
-/** Every bench's look by slot id. */
-export function load_looks(): Record<string, PlateLook> {
-    const stored = read_preference(LOOKS_KEY, is_record) ?? {};
-    return Object.fromEntries(Object.entries(stored).map(([slot, look]) => [slot, sane_look(look)]));
+/** The catalogue id of a name plate. */
+export const PLATE_ID = 'name_plate';
+
+/** The look stored in a plate item's parameters; null for anything that is not a plate. */
+export function look_of_item(item: Item): PlateLook | null {
+    if (item.catalogue_id !== PLATE_ID) return null;
+    const word = (key: string): string | undefined => { const value = item.params[key]; return typeof value === 'string' ? value : undefined; };
+    return sane_look({ panel_id: word('plate_panel'), stencil_id: word('plate_stencil'), pen_id: word('plate_pen') });
 }
-export function save_looks(looks: Record<string, PlateLook>): void { write_preference(LOOKS_KEY, looks); }
 
 export function load_styles(): SavedStyle[] {
     const stored = read_preference(STYLES_KEY, (value): value is unknown[] => Array.isArray(value)) ?? [];

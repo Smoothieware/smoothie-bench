@@ -34,17 +34,54 @@ function bulb_points(source: LampSource): THREE.Vector3[] {
     return points;
 }
 
+/** Clips the running interval [near, far] (packed in `span`) to one slab of a box; false when it becomes empty. */
+function clip_slab(span: Float64Array, origin: number, direction: number, low: number, high: number): boolean {
+    if (Math.abs(direction) < 1e-12) return origin >= low && origin <= high;
+    let t0 = (low - origin) / direction;
+    let t1 = (high - origin) / direction;
+    if (t0 > t1) { const swap = t0; t0 = t1; t1 = swap; }
+    if (t0 > span[0]!) span[0] = t0;
+    if (t1 < span[1]!) span[1] = t1;
+    return span[0]! <= span[1]!;
+}
+/** Scratch interval for `segment_hits_box`, reused across calls (the trace is synchronous). */
+const SPAN = new Float64Array(2);
+
+/**
+ * Whether the segment from (px, py, pz) along the unit direction (dx, dy, dz) crosses the box before `length`: the slab test
+ * on plain numbers, so the trace's inner loop allocates nothing (it runs hundreds of thousands of times per lamp).
+ */
+function segment_hits_box(px: number, py: number, pz: number, dx: number, dy: number, dz: number, length: number, box: THREE.Box3): boolean {
+    SPAN[0] = 0;
+    SPAN[1] = length - 1e-4;
+    return clip_slab(SPAN, px, dx, box.min.x, box.max.x) && clip_slab(SPAN, py, dy, box.min.y, box.max.y) && clip_slab(SPAN, pz, dz, box.min.z, box.max.z);
+}
+
+/** Whether any of the boxes stops the segment (allocation free). */
+function any_hit(boxes: readonly THREE.Box3[], px: number, py: number, pz: number, dx: number, dy: number, dz: number, length: number): boolean {
+    for (const box of boxes) if (segment_hits_box(px, py, pz, dx, dy, dz, length, box)) return true;
+    return false;
+}
+
 /** Whether the segment from one point to another crosses any box. */
 export function is_blocked(from: THREE.Vector3, to: THREE.Vector3, boxes: readonly THREE.Box3[]): boolean {
-    const direction = new THREE.Vector3().subVectors(to, from);
-    const length = direction.length();
+    const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+    const length = Math.hypot(dx, dy, dz);
     if (length < 1e-9) return false;
-    const ray = new THREE.Ray(from, direction.divideScalar(length));
-    const hit = new THREE.Vector3();
-    for (const box of boxes) {
-        if (ray.intersectBox(box, hit) !== null && hit.distanceTo(from) < length - 1e-4) return true;
-    }
-    return false;
+    return any_hit(boxes, from.x, from.y, from.z, dx / length, dy / length, dz / length, length);
+}
+
+/**
+ * The boxes that can shade this desk from this bulb: a ray from a desk texel to the bulb stays inside the box spanned by the
+ * desk rectangle and the bulb, so anything outside it (other benches, the wall, things below the top) is dropped before the
+ * per-texel loop. A culling broad phase: the result is identical, the work scales with what stands on this desk only.
+ */
+export function desk_occluders(source: LampSource, desk: DeskRect, boxes: readonly THREE.Box3[]): THREE.Box3[] {
+    const reach = new THREE.Box3(
+        new THREE.Vector3(Math.min(desk.x0, source.bulb.x - source.radius), desk.y, Math.min(desk.z0, source.bulb.z - source.radius)),
+        new THREE.Vector3(Math.max(desk.x1, source.bulb.x + source.radius), Math.max(desk.y, source.bulb.y + source.radius), Math.max(desk.z1, source.bulb.z + source.radius)),
+    );
+    return boxes.filter(box => box.intersectsBox(reach));
 }
 
 /**
@@ -55,6 +92,7 @@ export function is_blocked(from: THREE.Vector3, to: THREE.Vector3, boxes: readon
 export function trace_desk(source: LampSource, desk: DeskRect, occluders: readonly THREE.Box3[], nx: number, ny: number): Float32Array {
     const out = new Float32Array(nx * ny);
     const points = bulb_points(source);
+    const shading = desk_occluders(source, desk, occluders);
     const cos_cut = Math.cos(source.cutoff);
     const cos_soft = Math.cos(source.cutoff * 0.8);
     const texel = new THREE.Vector3();
@@ -75,7 +113,7 @@ export function trace_desk(source: LampSource, desk: DeskRect, occluders: readon
                 const cone = along >= cos_soft ? 1 : (along - cos_cut) / (cos_soft - cos_cut);
                 const surface = -way.y;
                 if (surface <= 0) continue;
-                if (is_blocked(point, texel, occluders)) continue;
+                if (shading.length > 0 && any_hit(shading, point.x, point.y, point.z, way.x, way.y, way.z, distance)) continue;
                 sum += (cone * cone * (3 - 2 * cone) * surface) / Math.max(distance * distance, 0.01);
             }
             out[row * nx + column] = Math.min(1, (sum / points.length) * STRENGTH * REFLECTOR_GAIN * 9);

@@ -40,7 +40,7 @@ import type { WorkshopSettings } from '@shared-types/generated';
 type BoolKey = 'autoglue' | 'quick_add' | 'skip_unboxing' | 'reduced_motion' | 'sound' | 'confirm_delete' | 'high_contrast';
 const OPTIONS: ReadonlyArray<{ key: BoolKey; label: string; help: string }> = [
     { key: 'high_contrast', label: 'High-contrast outlines', help: 'Thick yellow edges around the item under the pointer and the selected one.' },
-    { key: 'sound', label: 'Sound', help: 'Sound effects for handling, switches, running machines, the shop and warnings.' },
+    { key: 'sound', label: 'Sound', help: 'Sound effects for handling, switches, running machines, the shop and warnings. Volumes are below.' },
     { key: 'reduced_motion', label: 'Reduced motion', help: 'The camera jumps instead of gliding; animations are skipped.' },
     { key: 'skip_unboxing', label: 'Open parcels with one click', help: 'Skips the tape-cutting step.' },
     { key: 'quick_add', label: 'Quick add', help: 'Orders arrive on the bench already unpacked.' },

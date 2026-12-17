@@ -4,6 +4,7 @@ import { cue_for_commands } from '../sound/command_cues';
 import { CUES, SOUND_GROUPS } from '../sound/cues';
 import { machine_events, machine_loops } from '../sound/machine_sounds';
 import { SoundPlayer } from '../sound/player';
+import { MICROSTEPS, STEPPER_PARTIALS, STEPS_PER_CYCLE } from '../sound/stepper_voice';
 import { recording_audio } from './sound_recorder';
 
 describe('SoundPlayer', () => {
@@ -20,10 +21,21 @@ describe('SoundPlayer', () => {
         expect(starts).toEqual([]);
         expect(new SoundPlayer(() => null).play('drop')).toBe(false);
     });
+    it('lets a burst end by itself while the same reading is repeated', () => {
+        const { audio, targets } = recording_audio();
+        const player = new SoundPlayer(() => audio);
+        const motor = { id: 'm', group: 'motors' as const, hz: 2, wave: 'sine' as const, gain: 0.01, hiss_hz: null, hiss_gain: 0, onset: { hz: 30, gain: 0.02, seconds: 0.1 } };
+        player.set_loops([motor]);
+        expect(targets).toEqual([[0.02, 1], [0, 1.1]]);
+        player.set_loops([motor]);
+        expect(targets).toHaveLength(2);
+        player.set_loops([{ ...motor }]);
+        expect(targets.at(-1)).toEqual([0.01, 1]);
+    });
     it('starts a loop once, keeps it while wanted and stops it afterwards', () => {
         const { audio, starts, stops } = recording_audio();
         const player = new SoundPlayer(() => audio);
-        const spindle = { id: 'spindle', hz: 300, wave: 'sawtooth' as const, gain: 0.02, hiss_hz: 2000, hiss_gain: 0.02 };
+        const spindle = { id: 'spindle', group: 'motors' as const, hz: 300, wave: 'sawtooth' as const, gain: 0.02, hiss_hz: 2000, hiss_gain: 0.02 };
         player.set_loops([spindle]);
         player.set_loops([spindle]);
         expect(starts).toHaveLength(2);
@@ -66,10 +78,51 @@ describe('machine sounds', () => {
         axes: [{ axis_id: 'x', position: x, firmware_position: x, homed: false, min: 0, max: 100 }], tool: { active_tool: null },
         endstops: [{ id: 'x_min', triggered }], probes: [], peripherals,
     }) as unknown as MachineStateView;
-    it('hums for working peripherals and for motion', () => {
+    it('buzzes at the frame even when position is frozen, then releases', () => {
+        const stalled = machine(100, []);
+        stalled.frame_impact_us = 10;
+        expect(machine_loops(null, { machine: stalled, sim_time_us: 50 }).map(l => l.id)).toEqual(['frame-knock', 'frame-ring', 'frame-rattle', 'frame-buzz']);
+        const sample = { machine: stalled, sim_time_us: 50 };
+        const pitch = machine_loops(null, sample)[0]!.hz;
+        stalled.peripherals = [peripheral('spindle', false, 0)];
+        expect(machine_loops(null, sample)[0]!.hz).toBeLessThan(pitch);
+        stalled.impact_servo = true;
+        expect(machine_loops(null, sample).map(l => l.id)).toEqual(['frame-knock', 'frame-ring']);
+        expect(machine_loops(null, { machine: stalled, sim_time_us: 500_000 })).toEqual([]);
+    });
+    const motors = (...totals: [forward: number, backward: number][]): MachineStateView => ({
+        ...machine(0, []),
+        actuators: totals.map(([forward_total, backward_total], actuator) => ({ board_id: 'b', actuator, steps: forward_total - backward_total, position: 0, forward_total, backward_total })),
+    });
+    it('gives each moving motor its own voice, pitched by its full-step rate', () => {
+        const before = { machine: motors([1000, 0], [50, 0], [0, 0]), sim_time_us: 0 };
+        // 80 steps per mm at 100 mm/s, and a motor that went out and back.
+        const after = { machine: motors([1000 + 2000, 0], [50, 0], [500, 500]), sim_time_us: 250_000 };
+        const loops = machine_loops(before, after);
+        expect(loops.map(loop => loop.id)).toEqual(['motor-b:0', 'motor-b:2']);
+        expect(loops.map(loop => loop.hz * STEPS_PER_CYCLE)).toEqual([8000 / MICROSTEPS, 4000 / MICROSTEPS]);
+    });
+    it('plays a short step from rest as a burst at jog speed that lasts as long as its steps need', () => {
+        const before = { machine: motors([0, 0]), sim_time_us: 0 };
+        const [step] = machine_loops(before, { machine: motors([400, 0]), sim_time_us: 250_000 });
+        expect(step!.onset!.hz * STEPS_PER_CYCLE).toBe(250);
+        expect(step!.onset!.seconds).toBeCloseTo(400 / MICROSTEPS / 250, 9);
+        expect(machine_loops(before, { machine: motors([4000, 0]), sim_time_us: 250_000 })[0]!.onset).toBeUndefined();
+    });
+    it('is silent for motors at rest, after a counter reset and without a previous sample', () => {
+        const at = (forward: number, sim_time_us: number): { machine: MachineStateView; sim_time_us: number } => ({ machine: motors([forward, 0]), sim_time_us });
+        expect(machine_loops(at(10, 0), at(10, 250_000))).toEqual([]);
+        expect(machine_loops(at(9000, 0), at(0, 250_000))).toEqual([]);
+        expect(machine_loops(null, at(9000, 0))).toEqual([]);
+        expect(machine_loops(at(0, 5), at(9000, 5))).toEqual([]);
+    });
+    it('keeps the stepper waveform at unit loudness on whole harmonics', () => {
+        expect(STEPPER_PARTIALS.reduce((sum, { amplitude }) => sum + amplitude ** 2 / 2, 0)).toBeCloseTo(1, 9);
+        expect(STEPPER_PARTIALS.every(({ order }) => Number.isInteger(order) && order > 0)).toBe(true);
+    });
+    it('hums for working peripherals', () => {
         const still = { machine: machine(0, [peripheral('spindle', true, 12000), peripheral('fan', false, 0)]), sim_time_us: 0 };
         expect(machine_loops(null, still).map(loop => loop.id)).toEqual(['spindle']);
-        expect(machine_loops(still, { machine: machine(5, []), sim_time_us: 100_000 }).map(loop => loop.id)).toEqual(['motion']);
     });
     it('reports an endstop and a relay once, when they change', () => {
         const first = { machine: machine(0, [peripheral('relay', false, 0)]), sim_time_us: 0 };

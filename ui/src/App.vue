@@ -68,6 +68,7 @@ import { use_processes_store } from './stores/processes';
 import { use_session_store } from './stores/session';
 import { use_system_store } from './stores/system';
 import { ui_preferences_key, use_ui_preferences_store } from './stores/ui_preferences';
+import { carries_files } from './workshop/program_import';
 import './styles/pixel_os.css';
 
 const router = useRouter();
@@ -84,13 +85,26 @@ const is_embedded = computed(() => route.query.embed === '1' || (embedded_at_loa
 function forward_escape(event: KeyboardEvent): void {
     if (is_embedded.value && event.key === 'Escape') window.parent.postMessage({ type: 'workshop-escape' }, window.location.origin);
 }
-onMounted(() => window.addEventListener('keydown', forward_escape));
+/** A file dragged over an embedded page belongs to the laptop around it, which then covers the page. */
+function forward_file_drag(event: DragEvent): void {
+    if (!is_embedded.value || !carries_files(event.dataTransfer)) return;
+    event.preventDefault();
+    if (event.type !== 'drop') window.parent.postMessage({ type: 'workshop-file-drag' }, window.location.origin);
+}
+const FILE_DRAG_EVENTS = ['dragenter', 'dragover', 'drop'] as const;
+onMounted(() => {
+    window.addEventListener('keydown', forward_escape);
+    for (const name of FILE_DRAG_EVENTS) window.addEventListener(name, forward_file_drag);
+});
 /** An embedded page is an app on the workshop computer: it takes the computer's pixel look (styles/pixel_os.css). */
 watch(is_embedded, embedded => {
     document.documentElement.classList.toggle('pixel-os', embedded);
     document.body.classList.toggle('pixel-os__content', embedded);
 }, { immediate: true });
-onBeforeUnmount(() => window.removeEventListener('keydown', forward_escape));
+onBeforeUnmount(() => {
+    window.removeEventListener('keydown', forward_escape);
+    for (const name of FILE_DRAG_EVENTS) window.removeEventListener(name, forward_file_drag);
+});
 const boards = use_boards_store();
 const jobs = use_jobs_store();
 const processes = use_processes_store();
@@ -161,6 +175,8 @@ body { margin: 0; background: #111316; color: #dde2e8; font-family: system-ui, s
 .app-shell > main { flex: 1; min-height: 0; overflow: auto; }
 .app-shell > header, .app-shell > footer { flex-shrink: 0; }
 .app-shell--room > header, .app-shell--room > footer { position: absolute; left: 0; right: 0; z-index: 10; opacity: 0; transition: opacity 0.18s; }
+/* Parts waiting outside the room must not let focus scroll it away. A view lower than the room may still scroll. */
+@media (min-height: 28rem) { .app-shell--room > main { overflow: clip; } }
 .app-shell--room > header { top: 0; transform: translateY(calc(6px - 100%)); }
 .app-shell--room > footer { bottom: 0; transform: translateY(calc(100% - 6px)); }
 .app-shell--room > header:hover, .app-shell--room > footer:hover, .app-shell--room > header:focus-within, .app-shell--room > footer:focus-within { opacity: 1; transform: none; }

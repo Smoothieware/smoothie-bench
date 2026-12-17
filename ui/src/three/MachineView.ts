@@ -8,6 +8,7 @@ import type { MachineDefinition } from '@shared-types/generated';
 
 /** The parts of a machine definition the view draws. */
 export type ViewDefinition = Pick<MachineDefinition, 'machine_id' | 'tree'> & Partial<Pick<MachineDefinition, 'workholding' | 'kinematics' | 'probes' | 'peripherals' | 'design'>>;
+import { FrameImpact } from './FrameImpact';
 import { DeltaArms } from './DeltaArms';
 import { KinematicTransforms, transform_matrix } from './kinematics';
 import { linear_rgba, shape_geometry } from './shapes';
@@ -33,6 +34,7 @@ const FEEDER_SIZE_MM = 16;
 export class MachineView {
     /** Root of the machine objects; the scene converts Z up to Three.js Y up above it. */
     public readonly root: Group = new Group();
+    public readonly impact: FrameImpact;
     /** Number of visuals drawn as placeholders (mesh files). */
     public readonly placeholder_count: number;
     /** Number of tool tip markers (one per tool mount). */
@@ -55,6 +57,7 @@ export class MachineView {
     /** Builds the meshes of every link; `has_markers` adds the tool, probe, fixture and station markers. */
     public constructor(definition: ViewDefinition, has_markers = true) {
         this.definition = definition;
+        this.impact = new FrameImpact(this.root, definition.tree);
         this.transforms = new KinematicTransforms(definition.tree);
         this.root.name = `machine:${definition.machine_id}`;
         this.root.matrixAutoUpdate = false;
@@ -248,8 +251,18 @@ export class MachineView {
 
     /** Shows (or, with null, removes) the stock about to be created as a translucent box in the part frame. */
     public set_ghost_stock(box: { origin_mm: [number, number, number]; size_mm: [number, number, number] } | null): void {
-        this.stock_ghost?.removeFromParent();
-        this.stock_ghost?.geometry.dispose();
+        const previous = this.stock_ghost;
+        if (previous !== null) {
+            previous.removeFromParent();
+            // Free the replaced ghost's GPU objects and drop them from the lists so repeated edits do not accumulate.
+            const material = previous.material as Material;
+            previous.geometry.dispose();
+            material.dispose();
+            const geometry_index = this.geometries.indexOf(previous.geometry);
+            if (geometry_index >= 0) this.geometries.splice(geometry_index, 1);
+            const material_index = this.materials.indexOf(material);
+            if (material_index >= 0) this.materials.splice(material_index, 1);
+        }
         this.stock_ghost = null;
         if (box === null) return;
         const [x, y, z] = box.size_mm;
@@ -277,6 +290,7 @@ export class MachineView {
 
     /** Frees every geometry and material and detaches the root. */
     public dispose(): void {
+        this.impact.dispose();
         this.arms?.dispose();
         for (const geometry of this.geometries) {
             geometry.dispose();

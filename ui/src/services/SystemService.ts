@@ -1,5 +1,5 @@
 // External
-import type { JobView, ListPage, PaceDefaults, ProcessStatus, RecorderDefaults, ResolutionDefaults, ServerSettingsView, SessionDefaults, SetupStatus, VersionInfo, WorkpieceDefaults } from '@shared-types/generated';
+import type { BoardsDefaults, JobView, ListPage, PaceDefaults, ProcessStatus, RecorderDefaults, ResolutionDefaults, ServerSettingsView, SessionDefaults, SetupStatus, VersionInfo, WorkpieceDefaults } from '@shared-types/generated';
 
 // Ours
 import type { ApiService } from './ApiService';
@@ -42,7 +42,7 @@ export class SystemService {
     }
 
     /** Save a change and read back the resulting settings. */
-    public patch_server_settings(body: { session?: Partial<SessionDefaults>; recorder?: RecorderDefaults; workpiece?: WorkpieceDefaults; resolution?: Partial<ResolutionDefaults>; pace?: Partial<PaceDefaults> }): Promise<ServiceResult<ServerSettingsView>> {
+    public patch_server_settings(body: { session?: Partial<SessionDefaults>; recorder?: RecorderDefaults; workpiece?: WorkpieceDefaults; resolution?: Partial<ResolutionDefaults>; pace?: Partial<PaceDefaults>; boards?: Partial<Pick<BoardsDefaults, 'emulation'>> }): Promise<ServiceResult<ServerSettingsView>> {
         return this.api.request({
             method: 'PATCH', path: '/settings', guard: is_server_settings, body,
             headers: { 'Content-Type': 'application/merge-patch+json' },

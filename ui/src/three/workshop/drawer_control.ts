@@ -91,8 +91,10 @@ export class DrawerControl {
 function item_key(item: Item | undefined): string { return `${item?.item_id ?? ''}:${JSON.stringify(item?.location)}`; }
 
 /** The first bench part the ray meets that can be clicked or dropped on: the top, the pegboard or a drawer (a cabinet panel does not hide the parts behind it). */
-export function first_bench_part(ray: THREE.Raycaster, room: THREE.Group): THREE.Intersection | undefined {
-    return ray.intersectObjects(room.children, true).find(hit => ['top', 'wall'].includes(hit.object.name) || hit.object.name.startsWith('drawer:'));
+export function first_bench_part(ray: THREE.Raycaster, room: THREE.Group, include_frame = false): THREE.Intersection | undefined {
+    // Hover needs only furniture. Avoid a second raycast through all machine geometry.
+    const roots = include_frame ? room.children.filter(child => child.name.startsWith('bench:')) : room.children;
+    return ray.intersectObjects(roots, true).find(hit => (include_frame && hit.object.name === 'stand-frame') || ['top', 'wall'].includes(hit.object.name) || hit.object.name.startsWith('drawer:'));
 }
 
 /** What a click or drag on a bench part means: which bench, which focus level it leads to, and (on a drawer) which drawer and whether it is the sliding front. */

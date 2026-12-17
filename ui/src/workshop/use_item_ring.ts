@@ -5,8 +5,9 @@ import { ref } from 'vue';
 const LINGER_MS = 700;
 
 /** Which item shows its hover controls, and where on screen. */
-export function use_item_ring(locate: (item_id: string) => { x: number; y: number } | null) {
-    const ring = ref<{ item_id: string; x: number; y: number } | null>(null);
+export function use_item_ring(locate: (item_id: string) => { x: number; y: number; bottom: number } | null) {
+    /** `y` is the top of the item on screen and `bottom` its foot: the name tag sits clear of both. */
+    const ring = ref<{ item_id: string; x: number; y: number; bottom: number } | null>(null);
     let timer: ReturnType<typeof setTimeout> | null = null;
 
     /** Cancels a pending disappearance. */

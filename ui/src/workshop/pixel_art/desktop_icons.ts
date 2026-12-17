@@ -259,11 +259,31 @@ export const BENCH_LOGO = icon([
     '................',
     '................',
 ]);
+/** Three machines on one screen: a lamp and a bar each. */
+const monitor = icon([
+    '................',
+    '.kkkkkkkkkkkkkk.',
+    '.kwwwwwwwwwwwwk.',
+    '.kwrrkgggggggwk.',
+    '.kwrrkgggkkkkwk.',
+    '.kwwwwwwwwwwwwk.',
+    '.kwyykggggggkwk.',
+    '.kwyykggggkkkwk.',
+    '.kwwwwwwwwwwwwk.',
+    '.kwbbkgggggggwk.',
+    '.kwbbkgkkkkkkwk.',
+    '.kwwwwwwwwwwwwk.',
+    '.kkkkkkkkkkkkkk.',
+    '......kddk......',
+    '....kkkkkkkk....',
+    '................',
+]);
 
 /** The icon of each app id; apps without their own art use the notes page. */
 export const APP_ICONS: Readonly<Record<string, PixelSprite>> = {
     browser: shop,
     control,
+    monitor,
     inventory,
     camera,
     simulation,

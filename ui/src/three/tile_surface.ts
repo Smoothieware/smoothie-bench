@@ -10,6 +10,7 @@ export interface MaterialPalette {
     colors: ReadonlyMap<number, Color>;
     /** Colour of unknown bytes. */
     fallback: Color;
+    wood_top?: number;
 }
 
 /** A palette from sRGB triples (the server's material table). */
@@ -22,13 +23,21 @@ export function make_palette(entries: readonly { material_index: number; color_s
     return { colors, fallback: new Color().setHex(fallback_hex) };
 }
 
+/** Fresh fibres below the original face are paler than the finished stock. */
+export function surface_color(palette: MaterialPalette, index: number, height?: number): Color {
+    const base = palette.colors.get(index) ?? palette.fallback;
+    return height !== undefined && palette.wood_top !== undefined && height < palette.wood_top - .01
+        ? base.clone().lerp(fresh_wood, .63) : base;
+}
+const fresh_wood = new Color(0xffe6af);
+
 /** Writes the colour of the column's sample (`i`, `j`), clamped into the tile, at vertex `vertex` of `target`. */
 export function write_color(
-    target: Float32Array, vertex: number, palette: MaterialPalette, column: TileColumn, i: number, j: number,
+    target: Float32Array, vertex: number, palette: MaterialPalette, column: TileColumn, i: number, j: number, height?: number,
 ): void {
     const x = Math.min(Math.max(i, 0), column.width - 1);
     const y = Math.min(Math.max(j, 0), column.height - 1);
-    const color = palette.colors.get(column.material?.[y * column.width + x] ?? 0) ?? palette.fallback;
+    const color = surface_color(palette, column.material?.[y * column.width + x] ?? 0, height);
     target[vertex * 3] = color.r;
     target[vertex * 3 + 1] = color.g;
     target[vertex * 3 + 2] = color.b;

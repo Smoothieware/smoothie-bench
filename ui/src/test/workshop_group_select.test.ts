@@ -16,3 +16,28 @@ describe('group selection', () => {
         expect(follow_moves({ a: at(0, 0) }, 'a', 'trash', new Set(['a', 'b']))).toEqual([]);
     });
 });
+
+it('turns the formation around its lead using clockwise workshop yaw', () => {
+    const moves = follow_moves({ a: at(100, 100), b: at(180, 100), c: at(100, 160) }, 'a',
+        { surface: { slot: 's2', x_mm: 300, y_mm: 200, yaw_deg: 270, stacked_on: null } }, new Set(['c', 'a', 'b']));
+    expect(moves).toMatchObject([
+        { move_item: { item_id: 'b', to: { surface: { x_mm: 300, y_mm: 280, yaw_deg: 270 } } } },
+        { move_item: { item_id: 'c', to: { surface: { x_mm: 240, y_mm: 200, yaw_deg: 270 } } } },
+    ]);
+});
+
+it('restores all independent roots after a quarter turn and its inverse', () => {
+    const group = new Set(['a', 'b', 'c']);
+    const items: Record<string, Item> = { a: at(100, 100), b: at(180, 100), c: at(100, 160) };
+    const rotated = { surface: { slot: 's2', x_mm: 300, y_mm: 200, yaw_deg: 270, stacked_on: null } };
+    const original = JSON.stringify(items);
+    for (const target of [rotated, at(100, 100).location]) {
+        const moves = follow_moves(items, 'a', target, group);
+        expect(moves).toHaveLength(2);
+        items.a!.location = target;
+        for (const move of moves) {
+            if ('move_item' in move) items[move.move_item.item_id]!.location = move.move_item.to;
+        }
+    }
+    expect(items).toEqual(JSON.parse(original));
+});

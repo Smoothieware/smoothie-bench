@@ -2,39 +2,57 @@
 import * as THREE from 'three';
 
 // Ours
-import { Builder, box, cyl, extrude, lathe, mat, rbox, tube } from './kit';
+import { Builder, box, cyl, extrude, helix, lathe, mat, rbox, tube } from './kit';
+import { legend } from './legend';
 import type { Dims, ModelRule, ModelSource } from './types';
 
 const PI = Math.PI;
 const has = (...subs: string[]) => (s: ModelSource): boolean => subs.some(p => s.id.startsWith(p));
 
-const FILAMENT: Record<string, string> = { white: '#f2f2ee', black: '#1c1c1e', red: '#c8201a', blue: '#1f56c8' };
-
-/** A filament spool: two flanges, a hub, wound filament, a loose end. The spool turns when clicked. */
+/** Stand the reel on its rim, with the through bore parallel to room depth. */
 function spool(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const b = new Builder();
-    const n = source.name.toLowerCase();
-    const R = Math.min(w, d) / 2;
-    const width = h;
-    let colour = '#e8a02a';
-    for (const k of Object.keys(FILAMENT)) if (n.includes(k)) colour = FILAMENT[k];
-    if (n.includes('petg')) colour = '#3aa6b8';
-    if (n.includes('abs') && !Object.keys(FILAMENT).some(k => n.includes(k))) colour = '#d8d8d4';
-    const s = b.pivot('spool', 0, 0, 0, { kind: 'spin', axis: 'z', per_click_rad: 0.6 });
-    for (const sg of [-1, 1]) {
-        const flange = lathe([[R * 0.2, 0], [R, 0], [R, 0.003], [R * 0.2, 0.003]], 56);
-        const m = b.add(flange, mat('#2c2e33', 0.6), 0, 0, sg * (width / 2 - 0.0015), 'flange', s);
-        m.rotation.x = PI / 2;
-        for (let i = 0; i < 5; i++) { const a = (i / 5) * PI * 2 + 0.3; b.add(cyl(R * 0.11, R * 0.11, 0.0034, 20), mat('#101214'), Math.cos(a) * R * 0.55, Math.sin(a) * R * 0.55, sg * (width / 2 - 0.0015), 'cutout', s).rotation.x = PI / 2; }
+    const radius = Math.min(w, h) / 2;
+    const bore = 0.026;
+    const core = Math.max(0.038, radius * 0.44);
+    const strand = source.name.includes('2.85') ? 0.00285 : 0.00175;
+    const fill = radius * (source.name.includes('250 g') ? 0.78 : 0.89);
+    const flange = 0.003;
+    const half = d / 2 - flange;
+    const resin = mat('#282b31', 0.42);
+    const filament = mat(source.visual.color, source.name.includes('PETG') ? 0.24 : 0.42);
+    const reel = b.pivot('spool', 0, 0, 0, { kind: 'spin', axis: 'z', per_click_rad: PI / 20 });
+
+    /** Closed profiles leave the axle open at both ends. */
+    function ring(inner: number, outer: number, depth: number, z: number, material: THREE.Material, name: string): void {
+        const profile = lathe([[inner, 0], [outer, 0], [outer, depth], [inner, depth], [inner, 0]], 64);
+        b.add(profile, material, 0, 0, z - depth / 2, name, reel).rotation.x = PI / 2;
     }
-    b.add(cyl(R * 0.4, R * 0.4, width, 40), mat('#2c2e33', 0.6), 0, 0, 0, 'hub', s).rotation.x = PI / 2;
-    b.add(cyl(R * 0.16, R * 0.16, width * 1.01, 24), mat('#101214'), 0, 0, 0, 'bore', s).rotation.x = PI / 2;
-    const wound = b.add(lathe([[R * 0.4, 0], [R * 0.9, 0], [R * 0.9, width * 0.84], [R * 0.4, width * 0.84]], 56), mat(colour, 0.55), 0, 0, -width * 0.42, 'wound_filament', s);
-    wound.rotation.x = PI / 2;
-    for (let i = 0; i < 8; i++) b.add(new THREE.TorusGeometry(R * 0.9 + 0.0003, 0.0006, 4, 56), mat(colour, 0.5), 0, 0, -width * 0.4 + i * width * 0.1, 'wind', s);
-    // loose end clipped through a hole
-    b.add(tube([[R * 0.9, 0, width * 0.3], [R * 0.95, R * 0.1, width * 0.5], [R * 0.9, R * 0.15, width * 0.54]], 0.0009, 16), mat(colour, 0.5), 0, 0, 0, 'filament_end', s);
-    if (n.includes('250')) b.group.scale.setScalar(1);
+    ring(bore, core, half * 2, 0, mat('cardboard'), 'core');
+    ring(core, fill - strand * 0.38, half * 2, 0, filament, 'pack');
+    const wind = new THREE.TorusGeometry(fill - strand / 2, strand / 2, 5, 64);
+    const turns = Math.floor(half * 2 / strand);
+    for (let i = 0; i < turns; ++i) {
+        b.add(wind, filament, 0, 0, (i - (turns - 1) / 2) * strand, 'strand', reel);
+    }
+    for (const sign of [-1, 1]) {
+        const z = sign * (half + flange / 2);
+        ring(bore, core, flange, z, resin, 'collar');
+        ring(radius * 0.91, radius, flange, z, resin, 'rim');
+        // Radial webs leave real openings onto the flat sides of the winding.
+        for (let i = 0; i < 8; ++i) {
+            const angle = i * PI / 4;
+            const length = radius * 0.94 - core;
+            const arm = b.pivot('web', 0, 0, z, undefined, reel);
+            arm.rotation.z = angle;
+            b.add(rbox(length + 0.002, radius * 0.18, flange * 0.88, 0.001), resin, core + length / 2, 0, 0, 'spoke', arm);
+            b.add(box(length * 0.72, radius * 0.1, 0.0003), i === 2 ? filament : mat('#40434a'), core + length / 2, 0, sign * 0.00134, 'inlay', arm);
+        }
+        // Sparse concentric grooves on the end turns catch the light through the webs.
+        for (let r = core + strand; r < fill - strand; r += strand * 2) {
+            b.add(new THREE.TorusGeometry(r, strand * 0.21, 4, 48), filament, 0, 0, sign * (half - strand * 0.13), 'end_turn', reel);
+        }
+    }
     return b.group;
 }
 
@@ -45,21 +63,58 @@ function spool_gear(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const dark = mat('#2c2e33', 0.6);
     if (n.includes('holder') || n.includes('multi')) {
         const count = n.includes('multi') ? 3 : 1;
-        b.add(rbox(w * 0.9, 0.01, d * 0.8, 0.003), dark, 0, y0 + 0.005, 0, 'base');
-        for (let i = 0; i < count; i++) {
-            const x = count === 1 ? 0 : (i - 1) * w * 0.3;
-            b.add(box(0.008, h * 0.55, 0.03), dark, x, y0 + h * 0.3, -d * 0.2, 'upright');
-            const roller = b.pivot(`roller_${i}`, x, y0 + h * 0.58, 0, { kind: 'spin', axis: 'x', per_click_rad: 0.6 });
-            b.add(cyl(0.01, 0.01, d * 0.5, 20), mat('rubber'), 0, 0, 0, 'roller', roller).rotation.x = PI / 2;
+        b.add(rbox(w,0.011,d,0.004),dark,0,0.0055,0,'base');
+        for (let i=0;i<count;i++) {
+            const x = (i-(count-1)/2)*w/count;
+            b.add(extrude([[-0.06,0],[0.06,0],[0.018,0.14],[0,0.15],[-0.018,0.14]],0.012,0.002),
+                mat('steel'),x,0.009,-0.05,'support');
+            const roller=b.pivot('roller_'+i,x,0.136,0,{kind:'spin',axis:'z',per_click_rad:0.31});
+            b.add(cyl(0.018,0.018,0.096,32),mat('rubber'),0,0,0,'sleeve',roller).rotation.x=PI/2;
+            b.add(cyl(0.023,0.023,0.007,32),dark,0,0,0.05,'stop',roller).rotation.x=PI/2;
+            b.add(cyl(0.008,0.008,0.008,6),mat('chrome'),0,0,0.054,'end_nut',roller).rotation.x=PI/2;
+            for (const sign of [-1,1]) {
+                b.add(box(0.009,0.003,0.082),mat('abs_grey'),0,sign*0.017,0,'rib',roller);
+                b.add(cyl(0.006,0.006,0.003,6),mat('steel'),x+sign*0.085,0.012,0.036,'bolt');
+            }
         }
         return b.group;
     }
     if (n.includes('dryer') || n.includes('dry box')) {
-        b.add(rbox(w * 0.9, h * 0.8, d * 0.9, 0.006), mat('#e8e9ea', 0.5), 0, y0 + h * 0.4, 0, 'body');
-        const lid = b.pivot('lid', 0, y0 + h * 0.8, -d * 0.45, { kind: 'hinge', axis: 'x', open_rad: -1.1, closed_rad: 0 });
-        b.add(rbox(w * 0.9, h * 0.1, d * 0.9, 0.006), mat('#cfe3ef', 0.15), 0, h * 0.05, d * 0.45, 'lid_panel', lid);
-        b.add(cyl(0.01, 0.01, 0.002, 14), mat('led_green'), w * 0.3, y0 + h * 0.5, d * 0.451, 'status_led').rotation.x = PI / 2;
-        b.add(cyl(R_min(w, d) * 0.3, R_min(w, d) * 0.3, h * 0.35, 28), mat('#2c2e33'), 0, y0 + h * 0.3, 0, 'spool_inside');
+        const dryer=n.includes('dryer');
+        const base=dryer ? 0.045 : 0.024;
+        const shell=dryer ? dark : mat('#d7e1df');
+        const wall=mat('glass');
+        b.add(rbox(w,base,d,0.009),shell,0,base/2,0,'base');
+        for (const sign of [-1,1]) {
+            b.add(box(w,h-base-0.012,0.004),wall,0,(h+base-0.012)/2,sign*(d/2-0.002),'window');
+            b.add(box(0.005,h-base-0.012,d-0.008),wall,sign*(w/2-0.0025),(h+base-0.012)/2,0,'end');
+            const roll=b.pivot(sign<0 ? 'left_roller':'right_roller',sign*0.061,base+0.014,0,
+                {kind:'spin',axis:'z',per_click_rad:0.32});
+            b.add(cyl(0.013,0.013,d-0.028,32),dark,0,0,0,'roller',roll).rotation.x=PI/2;
+            b.add(cyl(0.005,0.005,d-0.008,6),mat('steel'),0,0,0,'bearing',roll).rotation.x=PI/2;
+            for (const end of [-1,1]) b.add(rbox(0.02,0.024,0.008,0.003),shell,sign*0.061,base+0.012,end*(d/2-0.01),'carrier');
+        }
+        const lid=b.pivot('lid',0,h-0.012,-d/2,{kind:'hinge',axis:'x',open_rad:-1.85,closed_rad:0});
+        b.add(rbox(w,0.012,d,0.004),shell,0,0.006,d/2,'cover',lid);
+        b.add(cyl(0.009,0.01,0.005,24),mat('brass'),w*0.27,0.013,d/2,'outlet',lid);
+        b.add(cyl(0.003,0.003,0.002,16),dark,w*0.27,0.015,d/2,'bore',lid);
+        if (dryer) {
+            b.add(rbox(0.072,0.028,0.004,0.002),mat('screen'),0,base/2,d/2,'display');
+            const readout=b.add(legend('OFF'),mat('#ade1dd'),0,base/2,d/2+0.0021,'standby');
+            readout.rotation.x=PI/2;
+            readout.scale.setScalar(0.003);
+            for (const side of [-1,1]) {
+                const push=b.pivot(side<0 ? 'minus':'plus',side*0.053,base/2,d/2,{kind:'press',axis:'z',depth:0.002});
+                b.add(cyl(0.009,0.009,0.006,20),mat('#288eac'),0,0,0,'key',push).rotation.x=PI/2;
+                const mark=b.add(legend(side<0 ? '-':'+'),mat('paper'),0,0,0.0031,'symbol',push);
+                mark.scale.setScalar(0.002);
+                mark.rotation.x=PI/2;
+            }
+            for (let i=0;i<7;i++) b.add(box(0.12,0.001,0.004),mat('black_oxide'),0,0.012,i*0.012+0.04,'vent',lid);
+        } else {
+            for (const sign of [-1,1]) b.add(rbox(0.034,0.025,0.007,0.003),mat('#197777'),sign*0.078,0,d,'clip',lid);
+            b.add(rbox(0.071,0.012,0.087,0.003),mat('paper'),0,base+0.006,0,'desiccant');
+        }
         return b.group;
     }
     if (n.includes('desiccant')) { for (let i = 0; i < 4; i++) b.add(rbox(0.035, 0.004, 0.05, 0.001), mat('#f2f2ee', 0.95), (i - 1.5) * 0.04, y0 + 0.002 + i * 0.0005, (i % 2) * 0.03 - 0.015, 'pack'); return b.group; }
@@ -68,27 +123,39 @@ function spool_gear(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     for (let i = 0; i < 6; i++) b.add(box(0.012, 0.0006, 0.05), mat(['#c8201a', '#e8a02a', '#2c9a52', '#1f56c8', '#6a2aa8', '#1c1c1e'][i], 0.6), -0.04 + i * 0.016, y0 + 0.0022, 0, 'swatch');
     return b.group;
 }
-const R_min = (a: number, b: number): number => Math.min(a, b) / 2;
+
 
 function nozzle(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const b = new Builder();
     const n = source.name.toLowerCase();
     const y0 = -h / 2;
-    if (n.includes('set')) {
-        b.add(rbox(w * 0.95, h * 0.4, d * 0.8, 0.002), mat('#2c2e33', 0.6), 0, y0 + h * 0.2, 0, 'case');
-        for (let i = 0; i < 5; i++) b.add(lathe([[0, 0], [0.004, 0], [0.004, 0.003], [0.002, 0.008], [0, 0.008]], 6), mat('brass', 0.3, 0.9), -0.012 + i * 0.006, y0 + h * 0.4, 0, 'nozzle_in_foam');
-        return b.group;
+    const set = n.includes('set');
+    const metal = n.includes('hardened') ? mat('black_oxide') : n.includes('high') ? mat('copper') : mat('brass');
+    const sizes = set ? [0.2, 0.4, 0.6, 0.8, 1.2] : [Number(n.match(/([0-9.]+) mm/)?.[1] ?? 0.4)];
+    if (set) b.add(rbox(w, 0.007, d, 0.001), mat('foam'), 0, y0 + 0.0035, 0, 'case');
+    for (const [i, size] of sizes.entries()) {
+        const x = set ? (i % 3 - 1 + (i >= 3 ? 0.5 : 0)) * 0.0082 : 0;
+        const z = set ? (i < 3 ? -1 : 1) * 0.005 : 0;
+        const head = b.pivot('nozzle_' + i, x, y0, z, { kind: 'spin', axis: 'y', per_click_rad: PI / 3 });
+        // Profiles in millimetres. Keep the inlet, taper and metering orifice continuous.
+        head.scale.setScalar(0.001);
+        const bore = size / 2;
+        const neck = n.includes('high') ? 14 : 7;
+        b.add(lathe([[1,0],[2.5,0],[2.65,0.3],[2.65,neck],[1,neck],[1,0]]), metal, 0,0,0,'inlet',head);
+        b.add(helix(2.69,0.31,neck-1.6,neck-1.6), metal, 0,0.6,0,'thread',head);
+        const flats = lathe([[1,0],[3.6,0],[4,0.3],[4,2.7],[3.6,3],[1,3],[1,0]],6);
+        b.add(flats,metal,0,neck,0,'hex',head);
+        const mark = b.add(legend(size.toFixed(1)), n.includes('hardened') ? mat('aluminium') : mat('#222125'),-1.74,neck+1.5,3.015,'diameter',head);
+        mark.rotation.order = 'YXZ';
+        mark.rotation.set(PI/2,-PI/6,0);
+        mark.scale.setScalar(0.27);
+        b.add(lathe([[1,0],[2.7,0],[bore+0.32,2.4],[bore,2.4],[bore,1.8],[1,0]]),
+            n.includes('ruby') ? mat('#ad1236',0.15) : metal, 0,neck+3,0,'tip',head);
     }
-    const finish = n.includes('hardened') ? mat('steel', 0.35, 0.8) : n.includes('ruby') ? mat('#b4202a', 0.2, 0.2) : n.includes('high') ? mat('copper', 0.3, 0.9) : mat('brass', 0.3, 0.9);
-    const noz = b.pivot('nozzle', 0, y0, 0, { kind: 'spin', axis: 'y', per_click_rad: PI / 3 });
-    b.add(lathe([[0.0001, 0], [0.003, 0], [0.0035, 0.0045], [0.0035, 0.013], [0.003, 0.013], [0.003, 0.004]], 6), finish, 0, 0, 0, 'cone', noz);
-    b.add(lathe([[0.0035, 0.0130], [0.0035, 0.0165], [0.0025, 0.0165]], 6), finish, 0, 0, 0, 'hex_body', noz);
-    b.add(lathe([[0.0025, 0.0165], [0.0025, 0.021], [0.0018, 0.021]], 28), finish, 0, 0, 0, 'thread', noz);
-    for (let i = 0; i < 5; i++) b.add(new THREE.TorusGeometry(0.0026, 0.00025, 4, 24), finish, 0, 0.017 + i * 0.0008, 0, 'thread_ridge', noz).rotation.x = PI / 2;
     return b.group;
 }
 
-function hotend_part(source: ModelSource, { w, h, d }: Dims): THREE.Group {
+function hotend_part(source: ModelSource, { w }: Dims): THREE.Group {
     const b = new Builder();
     const n = source.name.toLowerCase();
     const alu = mat('aluminium', 0.4, 0.85);
@@ -168,7 +235,7 @@ function print_accessory(source: ModelSource, { w, h, d }: Dims): THREE.Group {
 }
 
 export const PRINTING_RULES: ModelRule[] = [
-    { name: 'spool', match: has('spool_filament'), build: spool, pose: { az: -30, el: 20, zoom: 1.1 } },
+    { name: 'spool', match: has('spool_filament', 'spool_special'), build: spool, pose: { az: -44, el: 18, zoom: 1.0 } },
     { name: 'spool_gear', match: has('spool_gear'), build: spool_gear, pose: { az: -30, el: 28, zoom: 1.2 } },
     { name: 'nozzle', match: has('nozzle_'), build: nozzle, pose: { az: -30, el: 20, zoom: 2.2 } },
     { name: 'hotend_part', match: has('hotend_part'), build: hotend_part, pose: { az: -30, el: 28, zoom: 1.7 } },

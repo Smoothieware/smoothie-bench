@@ -39,9 +39,21 @@ export function riders(items: Items, item_id: string): string[] {
     return Object.keys(items).filter(id => is_above(items, id, item_id));
 }
 
+/** Keep exact edge contacts on quarter turns, as in bench_workshop::rules::yaw_axes. */
+export function yaw_axes(degrees: number): { sin: number; cos: number } {
+    const angle = degrees % 360;
+    switch (angle < 0 ? angle + 360 : angle) {
+        case 0: return { sin: 0, cos: 1 };
+        case 90: return { sin: 1, cos: 0 };
+        case 180: return { sin: 0, cos: -1 };
+        case 270: return { sin: -1, cos: 0 };
+        default: return { sin: Math.sin(angle * Math.PI / 180), cos: Math.cos(angle * Math.PI / 180) };
+    }
+}
+
 /** Width and depth of a footprint turned by `yaw_deg`. */
 export function rotated_extent(size_mm: readonly [number, number, number], yaw_deg: number): [number, number] {
-    const turn = (yaw_deg * Math.PI) / 180;
-    const [sin, cos] = [Math.abs(Math.sin(turn)), Math.abs(Math.cos(turn))];
+    const axes = yaw_axes(yaw_deg);
+    const sin = Math.abs(axes.sin), cos = Math.abs(axes.cos);
     return [size_mm[0] * cos + size_mm[1] * sin, size_mm[0] * sin + size_mm[1] * cos];
 }

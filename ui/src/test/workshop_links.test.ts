@@ -26,10 +26,10 @@ describe('device links', () => {
         const near = shop([machine('m1', 'a'), machine('m2', 'c'), item('p', 'pendant', 'c')]);
         expect(resolve_link(near, near.items['p'] as Item)?.item_id).toBe('m2');
     });
-    it('prefers a machine that is switched on over a nearer one that is off', () => {
+    it('links to the nearest machine even when a farther one is switched on', () => {
         const workshop = shop([machine('m1', 'a'), machine('m2', 'c'), item('p', 'pendant', 'a')]);
         (workshop.items['m2'] as Item).state.powered = true;
-        expect(resolve_link(workshop, workshop.items['p'] as Item)?.item_id).toBe('m2');
+        expect(resolve_link(workshop, workshop.items['p'] as Item)?.item_id).toBe('m1');
     });
     it('honours a pin, and falls back when the pinned machine is gone', () => {
         const link = { device: 'p', target: 'm2', mode: 'pinned' } as Workshop['links'][number];

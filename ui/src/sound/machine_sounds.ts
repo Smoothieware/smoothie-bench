@@ -1,7 +1,8 @@
 // Ours
 import type { MachineStateView, PeripheralView } from '@shared-types/generated';
-import type { Cue } from './cues';
+import type { Cue, SoundGroup } from './cues';
 import type { LoopSpec } from './player';
+import { motor_loop, stepper_loops } from './stepper_voice';
 
 /** One observation of a running machine. */
 export interface MachineSample {
@@ -9,35 +10,66 @@ export interface MachineSample {
     sim_time_us: number;
 }
 
-const loop = (id: string, hz: number, wave: OscillatorType | null, gain: number, hiss_hz: number | null = null, hiss_gain = 0): LoopSpec => ({ id, hz, wave, gain, hiss_hz, hiss_gain });
+/** How long a machine whose clock stands still keeps its sound: the simulator pauses for a moment whenever it waits for its turn. */
+export const HOLD_MS = 700;
+
+const loop = (id: string, hz: number, wave: OscillatorType | null, gain: number, hiss_hz: number | null = null, hiss_gain = 0, group: SoundGroup = 'impacts'): LoopSpec => ({ id, group, hz, wave, gain, hiss_hz, hiss_gain });
 
 /** The continuous sound a peripheral makes while it works, or null. */
-function peripheral_loop(peripheral: PeripheralView): LoopSpec | null {
-    if (!peripheral.is_on) return null;
-    const id = peripheral.peripheral_id;
-    const value = peripheral.value;
-    if (peripheral.kind === 'spindle' && value > 0) return loop(id, Math.min(900, 70 + value / 40), 'sawtooth', 0.025, Math.min(6000, 600 + value / 5), 0.02);
-    if (peripheral.kind === 'laser') return loop(id, 1900, 'square', 0.006, 5200, 0.02);
-    if (peripheral.kind === 'fan') return loop(id, 90, null, 0, 700 + 900 * Math.min(1, value), 0.012 + 0.014 * Math.min(1, value));
-    if (peripheral.kind === 'extruder') return loop(id, 130, 'triangle', 0.025);
-    if (peripheral.kind === 'gripper') return loop(id, 110, 'sawtooth', 0.012, 2400, 0.012);
+function peripheral_loop({ is_on, peripheral_id: id, kind, value }: Pick<PeripheralView, 'is_on' | 'peripheral_id' | 'kind' | 'value'>): LoopSpec | null {
+    if (!is_on) return null;
+    if (kind === 'spindle' && value > 0) return loop(id, Math.min(900, 70 + value / 40), 'sawtooth', 0.025, Math.min(6000, 600 + value / 5), 0.02, 'tools');
+    if (kind === 'laser') return loop(id, 1900, 'square', 0.006, 5200, 0.02, 'tools');
+    if (kind === 'fan') return loop(id, 90, null, 0, 700 + 900 * Math.min(1, value), 0.012 + 0.014 * Math.min(1, value), 'fans');
+    if (kind === 'extruder') return loop(id, 130, 'triangle', 0.025, null, 0, 'tools');
+    if (kind === 'gripper') return loop(id, 110, 'sawtooth', 0.012, 2400, 0.012, 'tools');
     return null;
 }
 
-/** How fast the axes moved between two samples, in machine units per second of simulated time. */
-function speed(previous: MachineSample, next: MachineSample): number {
-    const seconds = (next.sim_time_us - previous.sim_time_us) / 1e6;
-    if (seconds <= 0 || seconds > 2) return 0;
-    const before = new Map(previous.machine.axes.map(axis => [axis.axis_id, axis.position]));
-    return Math.hypot(...next.machine.axes.map(axis => axis.position - (before.get(axis.axis_id) ?? axis.position))) / seconds;
-}
+const working = (kind: PeripheralView['kind'], value: number): LoopSpec[] => [peripheral_loop({ is_on: true, peripheral_id: `sample-${kind}`, kind, value })].filter(found => found !== null);
+
+/** What each kind of continuous sound is like, for trying its volume without a running machine. */
+export const LOOP_SAMPLES: Partial<Record<SoundGroup, readonly LoopSpec[]>> = {
+    motors: [motor_loop('sample-motor', 400)],
+    tools: working('spindle', 12_000),
+    fans: working('fan', 1),
+    impacts: [loop('sample-rattle', 130, 'sawtooth', 0.07, 1950, 0.05)],
+};
 
 /** The loops that should be audible after this pair of samples. */
 export function machine_loops(previous: MachineSample | null, next: MachineSample): LoopSpec[] {
     const loops = next.machine.peripherals.map(peripheral_loop).filter((value): value is LoopSpec => value !== null);
-    const moving = previous === null ? 0 : speed(previous, next);
-    // Stepper whine: faster travel, higher note.
-    if (moving > 0.05) loops.push(loop('motion', Math.min(1100, 110 + moving * 6), 'triangle', 0.035));
+    const impact = next.machine.frame_impact_us;
+    if (impact != null && next.sim_time_us >= impact && next.sim_time_us - impact < 320_000) {
+        const { peripherals, axes, impact_servo } = next.machine;
+        const has = (kind: string): boolean => peripherals.some(p => p.kind === kind);
+        // Synthetic resonance: a heavy screw table knocks lower than a light belt carriage.
+        const resonance = has('spindle') ? 65 : has('extruder') ? 137 : has('laser') ? 162 : has('gripper') ? 184 : 119;
+        const span = Math.max(100, ...axes.map(a => a.max - a.min));
+        const fundamental = resonance * Math.pow(300 / span, 0.18);
+        const age = (next.sim_time_us - impact) / 1e6;
+        const onset = previous?.machine.frame_impact_us;
+        const strike = onset == null || impact - onset > 320_000 || previous?.machine.impact_joint !== next.machine.impact_joint;
+        if (strike || impact_servo) {
+            const decay = Math.exp(-age * 20);
+            loops.push(loop('frame-knock', fundamental * 1.6, 'triangle', 0.15 * decay, fundamental * 14, 0.09 * decay));
+            loops.push(loop('frame-ring', fundamental * 6.3, 'sine', 0.04 * decay));
+        }
+        // Only open-loop motors continue chattering. Blocked commands still increment pulse counters.
+        if (!impact_servo) {
+            const dt = previous ? (next.sim_time_us - previous.sim_time_us) / 1e6 : 0;
+            const pulses = next.machine.actuators?.reduce((sum, a, i) => {
+                const before = previous?.machine.actuators?.[i];
+                return sum + (before ? Math.abs(a.steps - before.steps) : 0);
+            }, 0) ?? 0;
+            const rate = dt > 0 ? Math.min(1, pulses / dt / 12000) : 0;
+            const hz = fundamental * (1 + rate * 0.45);
+            const gain = Math.exp(-age * 11);
+            loops.push(loop('frame-rattle', hz, 'sawtooth', 0.07 * gain, hz * 15, (0.03 + rate * 0.04) * gain));
+            loops.push(loop('frame-buzz', hz * 1.16, 'sawtooth', 0.055 * gain));
+        }
+    }
+    if (previous !== null) loops.push(...stepper_loops(previous, next));
     return loops;
 }
 

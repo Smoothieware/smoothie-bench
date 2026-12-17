@@ -1,15 +1,15 @@
+// External
 import * as THREE from 'three';
 
-import type { BenchFrame } from './workshop_layout';
-import { wall_top_y } from './workshop_layout';
-import { WORKSHOP_TUNING } from '../../workshop/tuning';
-import { DEFAULT_LOOK, panel_of, pen_of, stencil_of } from '../../workshop/plate_style';
+// Ours
+import type { Item, ShopEntry } from '@shared-types/generated';
+import { DEFAULT_LOOK, look_of_item, panel_of, pen_of, stencil_of } from '../../workshop/plate_style';
 import type { PlateLook } from '../../workshop/plate_style';
 
-/** Draws a plate's face onto a canvas; the 3D plate and the workbench overlay share it. */
 /** Where the written text ended up on the canvas, in pixels (the workbench draws its caret from it). */
 export interface TextBox { centre_x: number; centre_y: number; half_width: number; size: number }
 
+/** Draws a plate's face onto a canvas; the plate on the wall and the one on the desk share it. */
 export function paint_plate(canvas: HTMLCanvasElement, text: string, look: PlateLook): TextBox | null {
     const draw = canvas.getContext('2d');
     if (draw === null) return null;
@@ -32,26 +32,23 @@ export function paint_plate(canvas: HTMLCanvasElement, text: string, look: Plate
     return { centre_x: width / 2, centre_y: height * 0.53, half_width: draw.measureText(shown).width / 2, size };
 }
 
-/** The name plate over a bench's pegboard; it carries its bench's slot id so a double click can find it. */
-function plate(text: string, look: PlateLook, slot_id: string): THREE.Mesh {
+const MM = 0.001;
+
+/** The plate as it hangs on the pegboard: a thin slab whose front face carries the name, in the look stored on the item. */
+export function build_plate_visual(item: Item, entry: ShopEntry): THREE.Group {
+    const [w, d, h] = entry.size_mm.map(v => v * MM) as [number, number, number];
+    const look: PlateLook = look_of_item(item) ?? DEFAULT_LOOK;
     const canvas = document.createElement('canvas');
-    canvas.width = 512; canvas.height = 80;
-    paint_plate(canvas, text, look);
+    canvas.width = 512; canvas.height = Math.round(512 * (h / w));
+    paint_plate(canvas, item.name, look);
     const texture = new THREE.CanvasTexture(canvas);
     texture.colorSpace = THREE.SRGBColorSpace; // else the colours come out washed out
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.078), new THREE.MeshBasicMaterial({ map: texture }));
-    mesh.name = 'bench-plate';
-    mesh.userData['plate_slot'] = slot_id;
-    return mesh;
-}
-
-/** The name plate of one bench. Desk lamps are items from the shop (task_lamp.ts), not part of the bench. */
-export function bench_dressing(frame: BenchFrame, label: string, look: PlateLook = DEFAULT_LOOK): THREE.Group {
+    const edge = new THREE.MeshStandardMaterial({ color: panel_of(look).edge, roughness: 0.7 });
+    const face = new THREE.MeshBasicMaterial({ map: texture });
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [edge, edge, edge, edge, face, edge]);
+    slab.name = 'body';
     const group = new THREE.Group();
-    group.name = 'dressing';
-    const back_z = -frame.depth / 2;
-    const name = plate(label, look, frame.slot_id);
-    name.position.set(frame.left_x + (frame.wall_columns * WORKSHOP_TUNING.wall_pitch_m) / 2, wall_top_y(frame) - 0.235, back_z + 0.02);
-    group.add(name);
+    group.name = 'visual:name_plate';
+    group.add(slab);
     return group;
 }

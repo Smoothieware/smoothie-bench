@@ -10,6 +10,15 @@ export function slot_index(workshop: Workshop, item: Item): number | null {
     return index < 0 ? null : index;
 }
 
+/** Predictable keyboard order, including items hung on the wall or put away. */
+export function walkable_ids(shop: Workshop | null, items: readonly Item[]): string[] {
+    if (!shop) return [];
+    return items.flatMap(item => {
+        const index = slot_index(shop, item);
+        return index === null ? [] : [{ index, item }];
+    }).sort((a, b) => a.index - b.index || a.item.name.localeCompare(b.item.name)).map(entry => entry.item.item_id);
+}
+
 function is_machine(item: Item): boolean {
     return typeof item.kind !== 'string' && 'machine' in item.kind;
 }
@@ -29,7 +38,7 @@ export function machines(workshop: Workshop): Item[] {
 
 /**
  * The machine a computer or pendant controls: the pinned one when the link names one that still exists, otherwise the nearest
- * along the row (ties go to the left) among the machines that are switched on, or among all when none is. Null when there is no machine.
+ * along the row (ties go to the left), whether or not it is switched on. Null when there is no machine.
  */
 export function resolve_link(workshop: Workshop, device: Item): Item | null {
     const all = machines(workshop);
@@ -39,17 +48,40 @@ export function resolve_link(workshop: Workshop, device: Item): Item | null {
         const pinned = all.find(machine => machine.item_id === link.target);
         if (pinned !== undefined) return pinned;
     }
-    const powered = all.filter(machine => machine.state.powered);
-    const candidates = powered.length > 0 ? powered : all;
     const here = slot_index(workshop, device);
-    if (here === null) return candidates[0] ?? null;
+    if (here === null) return all[0] ?? null;
     let best: Item | null = null;
     let best_distance = Infinity;
-    for (const machine of candidates) {
+    for (const machine of all) {
         const distance = Math.abs((slot_index(workshop, machine) ?? 99) - here);
         if (distance < best_distance) { best = machine; best_distance = distance; }
     }
     return best;
+}
+
+/**
+ * The pendant within reach of a given machine. Prefer a device on its bench,
+ * then one on a neighbouring bench, with a stowed pendant as a fallback.
+ */
+export function pendant_for(shop: Workshop, host: string): Item | undefined {
+    const machine = shop.items[host];
+    if (!machine || machine.location === 'trash') return undefined;
+    const here = slot_index(shop, machine);
+    const rank = (item: Item): number => {
+        const index = slot_index(shop, item);
+        const drawer = typeof item.location !== 'string' && 'drawer' in item.location;
+        return (drawer ? shop.slots.length : 0) + (here === null || index === null ? shop.slots.length : Math.abs(here - index));
+    };
+    return Object.values(shop.items)
+        .filter((item): item is Item => !!item && item.kind === 'pendant' && item.location !== 'trash' && resolve_link(shop, item)?.item_id === host)
+        .sort((a, b) => rank(a) - rank(b) || a.item_id.localeCompare(b.item_id))[0];
+}
+
+/** Identify the actual powered destination, including a replacement board on the same machine. */
+export function powered_target(item: Item | null): { machine_id: string; board_id: string } | null {
+    if (item === null || !item.state.powered || typeof item.kind === 'string' || !('machine' in item.kind)) return null;
+    const board_id = item.kind.machine.board_ids[0];
+    return board_id === undefined ? null : { machine_id: item.item_id, board_id };
 }
 
 /** One drawn cable: a wired pendant and the machine it is linked to. */

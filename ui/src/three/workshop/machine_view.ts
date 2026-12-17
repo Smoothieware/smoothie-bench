@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 
 // Ours
-import type { Item, ShopEntry } from '@shared-types/generated';
+import { pendant_for } from '../../workshop/links';
+import type { Item, ShopEntry, Workshop } from '@shared-types/generated';
 import { fit_distance } from './camera_levels';
 import type { CameraPose } from './camera_levels';
 import { bed_half_mm } from './work_area';
@@ -16,50 +17,120 @@ const TRAY_LIMIT = 8;
 /** How much of the window the machine may fill along its limiting side: the rest is a thin margin. */
 const MACHINE_FILL = 0.94;
 
-/** At most this many of a machine's vertices are used to fit the camera. */
-const FIT_POINTS = 6000;
-
-/** The world positions of the vertices of everything drawn under `root`, thinned to a few thousand: the shape the camera must keep in view. */
+/**
+ * Local boxes rotate with each component. Unlike taking every Nth vertex, this
+ * retains small protrusions on a detailed machine and ignores triangle density.
+ * Measure once at the final room layout, before the tray starts travelling.
+ */
 export function vertices_of(root: THREE.Object3D): THREE.Vector3[] {
     root.updateWorldMatrix(true, true);
-    const all: THREE.Vector3[] = [];
+    const points: THREE.Vector3[] = [];
     root.traverseVisible(node => {
-        if (!(node instanceof THREE.Mesh)) return;
-        const position = (node.geometry as THREE.BufferGeometry).getAttribute('position');
-        for (let i = 0; i < position.count; i++) all.push(new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(node.matrixWorld));
+        if (!(node instanceof THREE.Mesh) || node.name === 'real_workpiece' || node.userData.room_tile || node.userData.probe_mark) return;
+        for (let part: THREE.Object3D | null = node; part; part = part.parent) {
+            if (part.userData.measurement || part.userData.ignore_fit || part.name === 'label') return;
+            if (part === root) break;
+        }
+        const material: THREE.Material | THREE.Material[] = node.material;
+        if (!(Array.isArray(material) ? material : [material]).some(m => m.visible && m.opacity > 0)) return;
+        const geometry: THREE.BufferGeometry = node.geometry;
+        if (!geometry.getAttribute('position')?.count) return;
+        if (!geometry.boundingBox) geometry.computeBoundingBox();
+        const box = geometry.boundingBox;
+        if (!box || box.isEmpty()) return;
+        for (const x of [box.min.x, box.max.x]) {
+            for (const y of [box.min.y, box.max.y]) {
+                for (const z of [box.min.z, box.max.z]) {
+                    const point = new THREE.Vector3(x, y, z).applyMatrix4(node.matrixWorld);
+                    if (Number.isFinite(point.x + point.y + point.z)) points.push(point);
+                }
+            }
+        }
     });
-    const step = Math.max(1, Math.ceil(all.length / FIT_POINTS));
-    return all.filter((_, index) => index % step === 0);
+    return points;
 }
 
 /**
- * The camera close in on one machine, from the front and above: as near as it can be with the whole box of the machine
- * in the window, and centred, so the machine fills the window's height or width, whichever limits it.
- * The perspective is solved exactly on the machine's own vertices: none is cut off, and the projected outline is centred.
+ * For an axis with half-angle tangent h, a vertex fits when
+ * |x - centre| <= h * (distance - z). Intersect these intervals to
+ * solve the minimum distance directly, even for an asymmetric machine.
  */
-export function machine_pose(points: readonly THREE.Vector3[], fov_deg: number, aspect: number, yaw_rad = 0, pitch_rad = MACHINE_PITCH_RAD): CameraPose {
-    const half_v = Math.tan((fov_deg * Math.PI) / 360) * MACHINE_FILL;
-    const half_h = half_v * aspect;
-    const [sin_yaw, cos_yaw, sin_pitch, cos_pitch] = [Math.sin(yaw_rad), Math.cos(yaw_rad), Math.sin(pitch_rad), Math.cos(pitch_rad)];
-    const toward_eye = new THREE.Vector3(sin_yaw * cos_pitch, sin_pitch, cos_yaw * cos_pitch);
-    const right = new THREE.Vector3(cos_yaw, 0, -sin_yaw);
-    const up = new THREE.Vector3(-sin_yaw * sin_pitch, cos_pitch, -cos_yaw * sin_pitch);
-    const corners = points;
-    const box = new THREE.Box3().setFromPoints([...points]);
-    const distance_for = (aim: THREE.Vector3): number => Math.max(...corners.map(corner => {
-        const offset = corner.clone().sub(aim);
-        const near = offset.dot(toward_eye);
-        return Math.max(near + Math.abs(offset.dot(right)) / half_h, near + Math.abs(offset.dot(up)) / half_v);
-    }));
-    let target = box.getCenter(new THREE.Vector3());
-    // The outline of a box seen in perspective is not centred on the box centre; a few corrections of the aim settle it.
-    for (let pass = 0; pass < 4; pass++) {
-        const distance = distance_for(target);
-        const seen = corners.map(corner => { const offset = corner.clone().sub(target); const depth = distance - offset.dot(toward_eye); return [offset.dot(right) / depth, offset.dot(up) / depth] as const; });
-        const [xs, ys] = [seen.map(point => point[0]), seen.map(point => point[1])];
-        target = target.clone().addScaledVector(right, ((Math.min(...xs) + Math.max(...xs)) / 2) * distance).addScaledVector(up, ((Math.min(...ys) + Math.max(...ys)) / 2) * distance);
+function distance_for(values: Float64Array, depths: Float64Array, h: number): number {
+    let high = -Infinity, low = -Infinity;
+    for (let i = 0; i < values.length; i++) {
+        const extent = values[i]! / h, z = depths[i]!;
+        high = Math.max(high, z + extent);
+        low = Math.max(low, z - extent);
     }
-    const distance = distance_for(target);
+    return (high + low) / 2;
+}
+
+/**
+ * Centre the projected silhouette, including on the axis with room to spare.
+ * The sum of the two screen extremes decreases monotonically as we slide the
+ * camera. Solve the current pair exactly, bracketing the answer if they change.
+ */
+function centre_for(values: Float64Array, depths: Float64Array): number {
+    let low = -Infinity, high = Infinity, centre = 0;
+    for (let pass = 0; pass < 24; pass++) {
+        let left = Infinity, right = -Infinity, a = 0, b = 0;
+        for (let i = 0; i < values.length; i++) {
+            const screen = (values[i]! - centre) / depths[i]!;
+            if (screen < left) { left = screen; a = i; }
+            if (screen > right) { right = screen; b = i; }
+        }
+        if (Math.abs(left + right) < 1e-8) break;
+        if (left + right > 0) low = centre;
+        else high = centre;
+        const next = (values[a]! * depths[b]! + values[b]! * depths[a]!) / (depths[a]! + depths[b]!);
+        centre = next > low && next < high ? next : (low + high) / 2;
+    }
+    return centre;
+}
+
+/** Front, orbit and dock resize all use the same perspective fit. */
+export function machine_pose(points: readonly THREE.Vector3[], fov_deg: number, aspect: number, yaw_rad = 0, pitch_rad = MACHINE_PITCH_RAD, handwheel: readonly THREE.Vector3[] = [], fill = MACHINE_FILL): CameraPose {
+    const half_v = Math.tan((fov_deg * Math.PI) / 360) * fill;
+    const half_h = half_v * (Number.isFinite(aspect) && aspect > 0 ? aspect : 1);
+    const [sy, cy, sp, cp] = [Math.sin(yaw_rad), Math.cos(yaw_rad), Math.sin(pitch_rad), Math.cos(pitch_rad)];
+    const toward_eye = new THREE.Vector3(sy * cp, sp, cy * cp);
+    const right = new THREE.Vector3(cy, 0, -sy);
+    const up = new THREE.Vector3(-sy * sp, cp, -cy * sp);
+    const bounds = new THREE.Box3();
+    for (const point of points) bounds.expandByPoint(point);
+    const target = bounds.getCenter(new THREE.Vector3());
+    const offset = new THREE.Vector3();
+    const x = new Float64Array(points.length), y = new Float64Array(points.length), z = new Float64Array(points.length);
+    let distance = points.length ? (fill === MACHINE_FILL ? 0.05 : 0.00001) : 1;
+    for (let i = 0; i < points.length; i++) {
+        offset.copy(points[i]!).sub(target);
+        x[i] = offset.dot(right);
+        y[i] = offset.dot(up);
+        z[i] = offset.dot(toward_eye);
+        // Keep even the nearest tip beyond RoomCamera's near plane.
+        distance = Math.max(distance, z[i]! / 0.94 + (fill === MACHINE_FILL ? 0.002 : 0.00001));
+    }
+    if (points.length) {
+        distance = Math.max(distance, distance_for(x, z, half_h), distance_for(y, z, half_v));
+        const origin = target.clone();
+        const depths = new Float64Array(z.length);
+        const limit = distance * 1.35;
+        // A linked handwheel may need a little extra distance. Only the machine
+        // defines the centre. Cap the pullback for unusually wide trays.
+        for (let pass = 0; pass < 4; pass++) {
+            for (let i = 0; i < z.length; i++) depths[i] = distance - z[i]!;
+            target.copy(origin).addScaledVector(right, centre_for(x, depths)).addScaledVector(up, centre_for(y, depths));
+            if (!handwheel.length || distance >= limit || pass === 3) break;
+            let needed = distance;
+            for (const point of handwheel) {
+                offset.copy(point).sub(target);
+                const extent = Math.max(Math.abs(offset.dot(right)) / half_h, Math.abs(offset.dot(up)) / half_v);
+                needed = Math.max(needed, offset.dot(toward_eye) + extent);
+            }
+            if (needed <= distance + 1e-5) break;
+            distance = Math.min(limit, needed);
+        }
+    }
     const eye = target.clone().addScaledVector(toward_eye, distance);
     return { eye: { x: eye.x, y: eye.y, z: eye.z }, target: { x: target.x, y: target.y, z: target.z } };
 }
@@ -83,6 +154,30 @@ export function tray_items(items: readonly Item[], catalogue: ReadonlyMap<string
         const size = item.size_mm ?? entry.size_mm;
         return size[0] <= half.x_mm * 2 && size[1] <= half.y_mm * 2;
     }).sort((a, b) => a.name.localeCompare(b.name)).slice(0, TRAY_LIMIT);
+}
+
+/** Use the same tray contents and order for pointer hits and keyboard navigation. */
+export function machine_tray(shop: Workshop, host: string, catalogue: ReadonlyMap<string, ShopEntry>): Item[] {
+    const machine = catalogue.get(shop.items[host]?.catalogue_id ?? '');
+    if (!machine) return [];
+    const items = Object.values(shop.items).filter((item): item is Item => !!item);
+    const loose = tray_items(items, catalogue, machine.size_mm);
+    if (machine.tags.some(tag => tag === 'mill' || tag === 'router')) {
+        const collet = machine.compat.find(key => key.startsWith('collet:'));
+        const cutters = items.filter(item => {
+            if (item.kind !== 'tool' || typeof item.location === 'string') return false;
+            if (!('surface' in item.location || 'wall' in item.location || 'drawer' in item.location)) return false;
+            const tool = catalogue.get(item.catalogue_id);
+            if (!tool?.sim_tool || tool.category !== 'cutting_tools') return false;
+            const required = tool.compat.find(key => key.startsWith('collet:'));
+            return !required || !collet || collet === required;
+        });
+        loose.push(...cutters.slice(0, TRAY_LIMIT - loose.length));
+    }
+    const pendant = pendant_for(shop, host);
+    // Keep the handwheel near the centre, even on a crowded tray.
+    if (pendant) loose.splice(Math.floor(loose.length / 2), 0, pendant);
+    return loose;
 }
 
 /** Where each tray thing lies, left to right and centred, as offsets from the tray's centre in metres. */

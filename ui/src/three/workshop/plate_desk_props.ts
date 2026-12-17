@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 // Ours
-import { paint_plate } from './bench_dressing';
+import { paint_plate } from './plate_face';
 import { panel_of } from '../../workshop/plate_style';
 import type { PlateLook, Stencil } from '../../workshop/plate_style';
 

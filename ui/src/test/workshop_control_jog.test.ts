@@ -29,6 +29,30 @@ describe('control jog', () => {
         expect(sent.slice(1)).toEqual(['$J -c Y-1 F600', STOP_JOG]);
         wrapper.unmount();
     });
+    it('Script B: cancelling at 349 ms sends no step; losing focus after the timer sends one stop; a late pointerup does nothing', () => {
+        const { sent, jog, wrapper } = jog_with(() => 'idle');
+        jog.press('X', 1);
+        vi.advanceTimersByTime(349);
+        window.dispatchEvent(new Event('blur'));
+        expect(sent).toEqual([]);
+        jog.press('X', 1);
+        vi.advanceTimersByTime(350);
+        expect(sent.length).toBe(1);
+        window.dispatchEvent(new Event('blur'));
+        window.dispatchEvent(new Event('pointerup'));
+        expect(sent.filter(line => line === STOP_JOG).length).toBe(1);
+        expect(sent.length).toBe(2);
+        wrapper.unmount();
+    });
+    it('Script B: unmounting during a hold (the linked machine removed) stops that job once and later events send nothing', () => {
+        const { sent, jog, wrapper } = jog_with(() => 'idle');
+        jog.press('Y', 1);
+        vi.advanceTimersByTime(400);
+        wrapper.unmount();
+        window.dispatchEvent(new Event('pointerup'));
+        expect(sent.filter(line => line === STOP_JOG).length).toBe(1);
+        expect(sent.length).toBe(2);
+    });
     it('never sends the stop character to a halted machine, which would unlock it', () => {
         let state: MachineState = 'idle';
         const { sent, jog, wrapper } = jog_with(() => state);
@@ -48,7 +72,12 @@ describe('control jog', () => {
         const history = new ConsoleHistory();
         history.add('G0 X1');
         history.add('G0 X2');
-        expect([history.walk(-1), history.walk(-1), history.walk(1), history.walk(1)]).toEqual(['G0 X2', 'G0 X1', 'G0 X2', '']);
+        const typed = { text: 'G1 F', caret: 2 };
+        const walk = (step: 1 | -1) => history.walk(step, typed)?.text;
+        expect([walk(-1), walk(-1), walk(-1), walk(1)]).toEqual(['G0 X2', 'G0 X1', undefined, 'G0 X2']);
+        expect(history.walk(1, { text: 'G0 X2', caret: 5 })).toEqual(typed);
+        walk(-1);
+        expect([history.leave(), history.leave()]).toEqual([typed, null]);
         expect(without_acknowledgements(['ok', '> G0', 'ok P:1', 'okay then'])).toEqual(['> G0', 'okay then']);
     });
 });

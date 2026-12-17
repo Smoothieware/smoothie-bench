@@ -12,6 +12,9 @@ import { use_machine_store } from './machine';
 import { use_warnings_store } from './warnings';
 import { use_workpiece_store } from './workpiece';
 
+/** Shared empty list so a missing field does not yield a fresh array (and a re-render) on every snapshot. */
+const NO_ITEMS: never[] = [];
+
 /** Loading phases of the simulation page. */
 export type LoadPhase = 'idle' | 'loading' | 'ready' | 'no_session' | 'failed';
 
@@ -68,8 +71,8 @@ export const use_session_store = defineStore('session', () => {
     const is_unpaced = computed(() => summary.value?.is_unpaced ?? false);
     const can_step = computed(() => summary.value?.can_step ?? false);
     const is_answer_required = computed(() => summary.value?.is_answer_required ?? false);
-    const hold_causes = computed(() => summary.value?.hold_causes ?? []);
-    const warnings = computed(() => machine_store.snapshot?.warnings ?? []);
+    const hold_causes = computed(() => summary.value?.hold_causes ?? NO_ITEMS);
+    const warnings = computed(() => machine_store.snapshot?.warnings ?? NO_ITEMS);
     const can_command = computed(() => session.value !== null && pending_command.value === null);
 
     /** Connects and loads the first session; safe to call again after `stop()`. */

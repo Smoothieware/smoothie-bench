@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 
 // Ours
-import { Builder, box, cached, cyl, helix, keycap, lathe, mat, rbox, rrect, extrude, screen_panel, tube, works } from './kit';
+import { legend } from './legend';
+import { Builder, box, cached, cyl, helix, keycap, lathe, mat, rbox, rrect, extrude, tube, works } from './kit';
 import type { Dims, ModelRule, ModelSource } from './types';
 
 const PI = Math.PI;
@@ -139,12 +140,19 @@ function build_keyboard(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const top = y0 + base_h;
     const cap_h = Math.min(h - base_h, 0.011);
     const cap_cache = (kw: number, kd: number): THREE.BufferGeometry => cached(`kb${kw.toFixed(4)}x${kd.toFixed(4)}x${cap_h.toFixed(4)}`, () => keycap(kw, cap_h, kd));
-    const accents = new Set(['esc', 'enter']);
-    void accents;
+    const legends = numpad ? ['M1 M2 M3 M4', 'NUM / * -', '7 8 9 +', '4 5 6', '1 2 3 ENT', '0 .'] : [
+        'ESC F1 F2 F3 F4 F5 F6 F7 F8 F9 F10 F11 F12 PRT SCR PAU',
+        '` 1 2 3 4 5 6 7 8 9 0 - = DEL INS HM PG NUM / * -',
+        'TAB Q W E R T Y U I O P [ ] \\ DEL END PG 7 8 9 +',
+        "CAP A S D F G H J K L ; ' ENTER 4 5 6",
+        'SHIFT Z X C V B N M , . / SHIFT U 1 2 3 ENT',
+        'CTL WIN ALT _ ALT WIN FN CTL L D R 0 .',
+    ];
     const start_x = -(units * u) / 2;
-    const top_z = -d / 2 + (d - rows * u) / 2 + 0.006;
+    const top_z = -(rows * u + 0.004) / 2;
     layout.forEach((row, r) => {
         let x = start_x;
+        const labels = legends[r]!.split(' ');
         row.forEach((k, i) => {
             if (typeof k === 'number' && k < 0) { x += -k * u; return; }
             const tall = k === 't';
@@ -155,6 +163,11 @@ function build_keyboard(source: ModelSource, { w, h, d }: Dims): THREE.Group {
             const colour = (r === 0 && i === 0) ? '#a33a32' : (!numpad && r === 3 && kw > 2) || (!numpad && r === 1 && kw === 2) ? '#3b4048' : '#2d3138';
             const key = b.add(cap_cache(kw * u * 0.9, kd * u * 0.9 - 0.0005), mat(colour, 0.55), cx, top, cz - (tall ? 0 : 0), `key_${r}_${i}`);
             works(key, { kind: 'press', axis: 'y', depth: 0.0025 });
+            const label = labels.shift();
+            if (label && label !== '_') {
+                const pitch = Math.min(u * 0.056, kw * u * 0.6 / (4 * label.length));
+                b.add(legend(label), mat('paper'), 0, cap_h + 0.00005, 0, 'legend', key).scale.setScalar(pitch);
+            }
             x += kw * u;
         });
     });
@@ -168,53 +181,59 @@ function build_keyboard(source: ModelSource, { w, h, d }: Dims): THREE.Group {
 function build_mouse(_s: ModelSource, { w, h, d }: Dims): THREE.Group {
     const b = new Builder();
     const y0 = -h / 2;
-    const smooth = new THREE.SplineCurve([[1, 0], [1, 0.12], [0.97, 0.36], [0.88, 0.62], [0.7, 0.84], [0.42, 0.96], [0, 1]].map(([x, y]) => new THREE.Vector2(x, y))).getPoints(64).map(v => [Math.max(v.x, 0), v.y] as [number, number]);
-    const dome = lathe(smooth, 160);
-    dome.scale(w / 2, h, d / 2);
-    // shift the hump towards the rear: higher at the back, lower at the front
-    const p = dome.getAttribute('position');
-    for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) * (1 + 0.25 * (p.getZ(i) / (d / 2))) * 0.85);
-    dome.computeVertexNormals();
-    b.add(dome, mat('#2a2d33', 0.4, 0.2), 0, y0, 0, 'body');
-    // height of the dome surface above the base at (x, z), from the same profile and the same rear-hump skew
-    const profile: Array<[number, number]> = [[1, 0], [1, 0.12], [0.97, 0.36], [0.88, 0.62], [0.7, 0.84], [0.42, 0.96], [0, 1]];
-    const surface = (x: number, z: number): number => {
-        const rn = Math.min(1, Math.hypot(x / (w / 2), z / (d / 2)));
-        for (let k = 0; k < profile.length - 1; k++) {
-            const [r0, u0] = profile[k]!, [r1, u1] = profile[k + 1]!;
-            if (rn <= r0 && rn >= r1) return (u0 + ((r0 - rn) / (r0 - r1)) * (u1 - u0)) * h * (1 + 0.25 * (z / (d / 2))) * 0.85;
-        }
-        return h * 0.85;
+    // Split the front of a single continuous profile into two independent
+    // switches. Keeping the parameter seams exact avoids a saw-tooth edge.
+    const shell = mat('#323943', 0.32, 0.18);
+    const seam = -0.015;
+    const crown = (x: number, z: number): number => {
+        const t = z / (d / 2);
+        return h * (0.13 + 0.83 * Math.sqrt(Math.max(0, 1 - t*t)) * (1 + t * 0.24) * Math.cos(x * PI / 2));
     };
-    const black = mat('#0c0d0f');
-    // the two buttons: the front part of the dome itself, cut into two lighter shells that sit a hair above the body
-    const shell = dome.toNonIndexed();
-    const sp = shell.getAttribute('position');
-    for (const sx of [-1, 1]) {
-        const keep: number[] = [];
-        for (let t = 0; t < sp.count; t += 3) {
-            const cx = (sp.getX(t) + sp.getX(t + 1) + sp.getX(t + 2)) / 3, cy = (sp.getY(t) + sp.getY(t + 1) + sp.getY(t + 2)) / 3, cz = (sp.getZ(t) + sp.getZ(t + 1) + sp.getZ(t + 2)) / 3;
-            if (cz > d * 0.04 && cz < d * 0.4 && cy > h * 0.35 && sx * cx > w * 0.012 && Math.abs(cx) < w * 0.4) for (let v = 0; v < 3; v++) keep.push(sp.getX(t + v) * 1.006, sp.getY(t + v) * 1.006, sp.getZ(t + v) * 1.006);
+    for (const side of [-1, 0, 1]) {
+        const front = side !== 0;
+        const positions: number[] = [], indices: number[] = [];
+        const rows = 36, cols = 32;
+        for (let row = 0; row <= rows; row++) {
+            const z = front ? -d/2 + (seam + d/2) * row/rows : seam + 0.0007 + (d/2 - seam - 0.0007) * row/rows;
+            const radius = w/2 * Math.sqrt(Math.max(0, 1 - (2*z/d)**4)) * (0.94 + 0.06 * Math.sin(z/d * 8));
+            for (let col = 0; col <= cols; col++) {
+                const u = front ? (side < 0 ? -1 + col/cols : col/cols) : 2*col/cols - 1;
+                const x = radius * Math.sin(u * PI/2);
+                const slot = Math.abs(z + d * 0.234) < 0.0105 ? 0.0041 : 0.00045;
+                positions.push(front ? x * (1 - slot / Math.max(radius, slot)) + side * slot : x, crown(u,z), z);
+                if (row && col) {
+                    const p = row*(cols+1)+col;
+                    indices.push(p-cols-2,p-1,p, p-cols-2,p,p-cols-1);
+                }
+            }
         }
         const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(keep, 3));
+        g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        g.setIndex(indices);
         g.computeVertexNormals();
-        b.add(g, mat('#454a54', 0.3, 0.25), 0, y0, 0, `button_${sx < 0 ? 'left' : 'right'}`);
+        const piece = b.add(g, front ? mat('#4e5764', 0.34) : shell, 0, y0, 0, front ? (side < 0 ? 'button_left' : 'button_right') : 'body');
+        if (front) works(piece, { kind: 'press', axis: 'y', depth: 0.0012 });
     }
-    const wy = surface(0, -d * 0.02) + h * 0.03;
-    const wheel = b.pivot('scroll_wheel', 0, y0 + wy, -d * 0.02, { kind: 'spin', axis: 'x', per_click_rad: PI / 12 });
-    b.add(cyl(h * 0.08, h * 0.08, w * 0.08, 20), mat('rubber'), 0, 0, 0, 'wheel_rim', wheel).rotation.z = PI / 2;
-    for (let k = 0; k < 10; k++) { const a = (k / 10) * PI * 2; b.add(box(w * 0.082, h * 0.012, h * 0.012), mat('#15161a'), 0, Math.sin(a) * h * 0.08, Math.cos(a) * h * 0.08, `wheel_rib_${k}`, wheel); }
-    const left = b.add(rbox(w * 0.04, h * 0.05, d * 0.14, 0.001), mat('#34383f'), -w * 0.5, y0 + h * 0.4, -d * 0.04, 'side_button_a');
-    works(left, { kind: 'press', axis: 'x', depth: 0.0012 });
-    b.add(rbox(w * 0.04, h * 0.05, d * 0.14, 0.001), mat('#34383f'), -w * 0.5, y0 + h * 0.4, d * 0.15, 'side_button_b');
+    const foot = lathe([[0,0],[0.92,0],[1,0.07],[1,0.16],[0,0.16]],64);
+    foot.scale(w*0.461,h,d/2);
+    b.add(foot, mat('rubber'), 0, y0, 0, 'base');
+    const wheel = b.pivot('scroll_wheel', 0, y0 + crown(0, -d*0.234) - 0.003, -d*0.234, { kind: 'spin', axis: 'x', per_click_rad: PI/12 });
+    b.add(cyl(0.009,0.009,0.007,32), mat('rubber'), 0,0,0,'tread',wheel).rotation.z = PI/2;
+    for (let k = 0; k < 24; ++k) {
+        const a = k * PI / 12;
+        b.add(box(0.007,0.0007,0.0009), mat('#758291'), 0, 0.009*Math.cos(a), 0.009*Math.sin(a), 'rib', wheel).rotation.x = a;
+    }
+    for (const sign of [-1, 1]) {
+        const key = b.add(rbox(0.004,0.004,0.015,0.0015), mat('#738095'), -w*0.447, y0+h*0.36, sign*0.0085, sign < 0 ? 'side_button_a' : 'side_button_b');
+        works(key, { kind: 'press', axis: 'x', depth: -0.001 });
+    }
     b.add(box(w * 0.5, 0.0008, d * 0.5), mat('#17181a'), 0, y0 + 0.0004, 0, 'sole');
     b.add(cyl(w * 0.06, w * 0.06, 0.0008, 12), mat('led_red'), 0, y0 + 0.0003, 0, 'sensor');
     b.add(tube([[0, y0 + h * 0.55, -d / 2 + 0.002], [0.01, y0 + h * 0.3, -d / 2 - 0.0], [0, y0 + 0.002, -d / 2]], 0.0016, 6), mat('rubber'), 0, 0, 0, 'cable_stub');
     return b.group;
 }
 
-function build_monitor_arm(_s: ModelSource, { w, h, d }: Dims): THREE.Group {
+function build_monitor_arm(_s: ModelSource, { w, h }: Dims): THREE.Group {
     const b = new Builder();
     const y0 = -h / 2;
     b.add(rbox(0.09, 0.012, 0.09, 0.003), mat('black_oxide', 0.4, 0.6), -w * 0.35, y0 + 0.006, 0, 'clamp');
@@ -353,8 +372,8 @@ export const COMPUTER_RULES: ModelRule[] = [
     { name: 'wall_touchscreen', match: id_is('touchscreen_wall'), build: build_wall_touchscreen, pose: { az: -28, el: 14 } },
     { name: 'tablet_arm', match: id_is('tablet_arm'), build: build_tablet_arm, pose: { az: -30, el: 34 } },
     { name: 'sbc_screen', match: id_is('sbc_screen'), build: build_sbc_screen },
-    { name: 'keyboard', match: s => s.id === 'desk_input_keyboard' || s.id === 'desk_input_numpad_macro_keys', build: build_keyboard, pose: { az: -20, el: 50, zoom: 2.3 } },
-    { name: 'mouse', match: id_is('desk_input_mouse'), build: build_mouse, pose: { az: -35, el: 28, zoom: 1.6 } },
+    { name: 'keyboard', match: s => s.id === 'desk_input_keyboard' || s.id === 'desk_input_numpad_macro_keys', build: build_keyboard, pose: { az: -20, el: 50, zoom: 1.1 } },
+    { name: 'mouse', match: id_is('desk_input_mouse'), build: build_mouse, pose: { az: -135, el: 32, zoom: 1.05 } },
     { name: 'monitor_arm', match: id_is('desk_input_monitor_arm'), build: build_monitor_arm, pose: { az: -30, el: 38 } },
     { name: 'webcam', match: id_is('webcam_stand'), build: build_webcam },
     { name: 'estop_box', match: id_is('estop_box'), build: build_estop_box, pose: { az: -30, el: 30, zoom: 1.2 } },

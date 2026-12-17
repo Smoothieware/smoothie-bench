@@ -9,7 +9,7 @@ import SettingsPage from '../pages/SettingsPage.vue';
 import { create_services, services_key } from '../services';
 
 describe('settings page', () => {
-    it('saves a resolution default and the board restart policy with the changed key only', async () => {
+    it('saves a resolution default, the board restart policy and the board emulation with the changed key only', async () => {
         const settings = {
             api: { allow_shutdown_endpoint: false },
             shutdown: { board_ms: 3000, simulator_ms: 5000 },
@@ -18,6 +18,7 @@ describe('settings page', () => {
             pace: { window_us: 100000, probe_window_us: 50, is_auto_resume: true, lag_engage_us: 250000, lag_release_us: 100000 },
             resolution: { default_mode: 'optimized', target_pixels_per_cell: 1.5, memory_budget_mb: 1024, probe_pitch_mm: 0.005 },
             recorder: { auto_start: false },
+            boards: { port_base: 9014, firmware: '', allow_unpinned_firmware: false, autostart: true, emulation: 'exact', fastboard: '' },
             sources: {},
         };
         const patches: unknown[] = [];
@@ -32,6 +33,7 @@ describe('settings page', () => {
                     Object.assign(settings.resolution, patch.resolution);
                     Object.assign(settings.session, patch.session);
                     Object.assign(settings.pace, (patch as { pace?: object }).pace);
+                    Object.assign(settings.boards, (patch as { boards?: object }).boards);
                 }
                 return Promise.resolve(Response.json(settings));
             },
@@ -45,11 +47,15 @@ describe('settings page', () => {
         await flushPromises();
         await wrapper.get('[data-testid="pace-window_us"]').setValue('2000');
         await flushPromises();
+        await wrapper.get('[data-testid="board-emulation"]').setValue('fast');
+        await flushPromises();
         expect(patches).toEqual([
             { resolution: { default_mode: 'full' } },
             { session: { on_board_restart: 'ask' } },
             { pace: { window_us: 2000 } },
+            { boards: { emulation: 'fast' } },
         ]);
+        expect((wrapper.get('[data-testid="board-emulation"]').element as HTMLSelectElement).value).toBe('fast');
         expect((wrapper.get('[data-testid="resolution-mode"]').element as HTMLSelectElement).value).toBe('full');
         wrapper.unmount();
     });

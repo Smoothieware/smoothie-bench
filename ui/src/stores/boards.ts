@@ -65,10 +65,14 @@ export const use_boards_store = defineStore('boards', () => {
         if (busy.value[board_id]) return;
         busy.value[board_id] = true;
         delete problems.value[board_id];
-        const result = await services.boards.act(board_id, action);
-        if (result.is_ok) put(result.value);
-        else problems.value[board_id] = board_problem(result.error);
-        busy.value[board_id] = false;
+        try {
+            const result = await services.boards.act(board_id, action);
+            if (result.is_ok) put(result.value);
+            else problems.value[board_id] = board_problem(result.error);
+        } finally {
+            // A request that throws (the connection dropped mid-call) must not leave the board's buttons busy for ever.
+            busy.value[board_id] = false;
+        }
     }
 
     /** Creates a board; the answer is its id, or the reason it was refused. */

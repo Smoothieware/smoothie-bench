@@ -12,19 +12,22 @@
 // External
 import { IconCopy, IconNetwork } from '@tabler/icons-vue';
 import Button from 'primevue/button';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 
 /** An address to point control software at, with copy and open. */
 const props = withDefaults(defineProps<{ url: string; is_lan?: boolean }>(), { is_lan: false });
 const text = ref<HTMLElement | null>(null);
 const note = ref('');
+watch(() => props.url, () => { note.value = ''; });
 
 /** Copies the address; without clipboard access the text is selected for a manual copy. */
 async function copy(): Promise<void> {
+    const url = props.url;
     try {
-        await navigator.clipboard.writeText(props.url);
-        note.value = 'Copied';
+        await navigator.clipboard.writeText(url);
+        if (props.url === url) note.value = 'Copied';
     } catch {
+        if (props.url !== url) return;
         if (text.value) window.getSelection()?.selectAllChildren(text.value);
         note.value = 'Press Ctrl+C';
     }

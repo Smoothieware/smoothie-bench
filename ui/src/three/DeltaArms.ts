@@ -8,6 +8,8 @@ import { delta_rods, rod_count, TOWER_ANGLES_DEG } from './delta_arms';
 const ROD_RADIUS_MM = 2.5;
 const JOINT_RADIUS_MM = 4.5;
 const SCARA_RADIUS_MM = 11;
+/** The cylinders are built along +Y; shared so the per-frame update allocates nothing for it. */
+const ROD_AXIS = new Vector3(0, 1, 0);
 
 /** Rods and ball joints of a delta machine or the links of a SCARA, moved by the joint values driven by the solver's x, y and z. */
 export class DeltaArms {
@@ -23,6 +25,8 @@ export class DeltaArms {
     private readonly lift: Vector3;
     private readonly hinge_offsets: Vector3[][];
     private readonly upper_arms_in_tree: boolean;
+    /** Scratch for the rod direction, reused by every update. */
+    private readonly along = new Vector3();
 
     /** Builds the meshes (none for a machine without parallel arms). */
     public constructor(definition: Pick<MachineDefinition, 'kinematics' | 'tree'> & { design?: MachineDefinition['design'] }) {
@@ -90,11 +94,11 @@ export class DeltaArms {
             }
             rod.from.add(this.lift);
             rod.to.add(this.lift);
-            const along = rod.to.clone().sub(rod.from);
+            const along = this.along.copy(rod.to).sub(rod.from);
             const length = along.length();
             member.rod.position.copy(rod.from).addScaledVector(along, 0.5);
             // The cylinder is built along +Y with unit length.
-            member.rod.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), along.normalize());
+            member.rod.quaternion.setFromUnitVectors(ROD_AXIS, along.normalize());
             member.rod.scale.set(1, length, 1);
             member.from.position.copy(rod.from);
             member.to.position.copy(rod.to);

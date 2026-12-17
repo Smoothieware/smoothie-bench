@@ -8,8 +8,25 @@ import { wall_top_y } from './workshop_layout';
 import type { DrawerPose } from './bench_cabinet';
 import type { BenchFrame } from './workshop_layout';
 
-/** A text sprite floating over an item. */
+/** Name-tag textures by text, shared between rebuilds (marked shared so disposing a tag keeps them). */
+const LABELS = new Map<string, THREE.CanvasTexture>();
+/** Past this many distinct names new tags get their own texture again (disposed with the tag). */
+const LABEL_CACHE_SIZE = 512;
+
+/** A text sprite floating over an item; its texture is drawn once per distinct text. */
 export function label_sprite(text: string): THREE.Sprite {
+    let map = LABELS.get(text);
+    if (map === undefined) {
+        map = label_texture(text);
+        if (LABELS.size < LABEL_CACHE_SIZE) { map.userData.shared = true; LABELS.set(text, map); }
+    }
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false }));
+    sprite.scale.set(0.24, 0.06, 1);
+    return sprite;
+}
+
+/** Draws one name tag. */
+function label_texture(text: string): THREE.CanvasTexture {
     const canvas = document.createElement('canvas');
     canvas.width = 256; canvas.height = 64;
     const context = canvas.getContext('2d');
@@ -18,9 +35,7 @@ export function label_sprite(text: string): THREE.Sprite {
         context.fillStyle = '#e9ecf1'; context.font = '24px sans-serif'; context.textAlign = 'center'; context.textBaseline = 'middle';
         context.fillText(text.slice(0, 22), 128, 32);
     }
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(canvas), depthTest: false }));
-    sprite.scale.set(0.24, 0.06, 1);
-    return sprite;
+    return new THREE.CanvasTexture(canvas);
 }
 
 /** One hole of the pegboard, repeated over the wall. */
@@ -54,11 +69,13 @@ export function build_bench(frame: BenchFrame, pegboard: THREE.Texture, pose: Dr
         for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
             const leg = new THREE.Mesh(new THREE.BoxGeometry(frame.leg_m, leg_height, frame.leg_m), metal);
             leg.position.set(frame.left_x + frame.width / 2 + sx * (frame.width / 2 - inset), leg_height / 2, sz * (frame.depth / 2 - inset));
+            leg.name = 'stand-frame';
             group.add(leg);
         }
         for (const sz of [-1, 1]) {
             const rail = new THREE.Mesh(new THREE.BoxGeometry(frame.width - 2 * inset, frame.leg_m, frame.leg_m), metal);
             rail.position.set(frame.left_x + frame.width / 2, leg_height - frame.leg_m / 2, sz * (frame.depth / 2 - inset));
+            rail.name = 'stand-frame';
             group.add(rail);
         }
     }
@@ -72,5 +89,6 @@ export function build_bench(frame: BenchFrame, pegboard: THREE.Texture, pose: Dr
     group.add(wall);
     // A bench is a closed cabinet; a machine table keeps its open legs.
     if (frame.leg_m === 0) build_cabinet(frame, pose, group);
+    for (const child of group.children) child.userData.obstruction = child === wall ? 'face' : 'furniture';
     return group;
 }

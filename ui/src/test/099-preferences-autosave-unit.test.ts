@@ -30,7 +30,7 @@ describe('UI preferences', () => {
             'id', 'theme_variant', 'density', 'length_unit', 'feed_unit', 'temperature_unit', 'viewport_quality',
             'is_trail_enabled', 'trail_length_seconds', 'shown_overlays', 'tile_gpu_budget_mb', 'geomorph_ms',
             'is_resolution_map_shown', 'camera_refresh_fps', 'warnings_toast_min_severity', 'confirm_destructive',
-            'developer_mode', 'selected_session_id', 'updated_at_ms',
+            'developer_mode', 'selected_session_id', 'panel_widths', 'workshop_screen', 'updated_at_ms',
         ]);
         await storage.save(edited);
         expect(await new DexieUiPreferences(name).load()).toEqual(edited);

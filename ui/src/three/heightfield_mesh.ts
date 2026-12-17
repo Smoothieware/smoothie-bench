@@ -7,7 +7,7 @@ import type { TileColumn } from '../format/tile_columns';
 import { NO_MORPH_T0 } from './tile_geomorph';
 import { stitch_borders } from './tile_seams';
 import type { SurfaceSampler } from './tile_seams';
-import { CAP_DEPTH_MM, cut_cells, write_color } from './tile_surface';
+import { CAP_DEPTH_MM, cut_cells, surface_color, write_color } from './tile_surface';
 import type { MaterialPalette } from './tile_surface';
 import { tile_plane } from './tile_planes';
 import type { TilePlane, TilePlaneBatch } from './tile_planes';
@@ -185,7 +185,7 @@ export class TileMesh {
                 old_z[vertex] = z;
                 morph_t0[vertex] = NO_MORPH_T0;
                 if (colors !== null && palette !== null) {
-                    write_color(colors, vertex, palette, column, i * this.step, j * this.step);
+                    write_color(colors, vertex, palette, column, i * this.step, j * this.step, z);
                 }
             }
             const base = n * 4;
@@ -240,7 +240,7 @@ export class TileMesh {
             normals.set([0, 0, 1], vertex * 3);
             old_z[vertex] = plane.z_mm;
             morph_t0[vertex] = NO_MORPH_T0;
-            if (palette !== null && colors !== null) write_color(colors, vertex, palette, column, 0, 0);
+            if (palette !== null && colors !== null) write_color(colors, vertex, palette, column, 0, 0, plane.z_mm);
         }
         indices.set([0, 1, 3, 0, 3, 2]);
         geometry.setDrawRange(0, 6);
@@ -294,7 +294,7 @@ export class TileMesh {
                 old_z[n] = Number.isNaN(old) ? center : old;
                 morph_t0[n] = options.morph_t0;
                 if (colors !== null && palette !== null) {
-                    write_color(colors, n, palette, column, i * step, j * step);
+                    write_color(colors, n, palette, column, i * step, j * step, center);
                 }
             }
         }
@@ -384,8 +384,11 @@ export class TileMesh {
         const colors = palette === null ? null : ensure_attribute(this.wall_geometry, 'color', count * 4 * 3, 3);
         const indices = ensure_index(this.wall_geometry, count * 6);
         for (let n = 0; n < count; n += 1) {
-            const [from_i = 0, from_j = 0, to_i = 0, to_j = 0, nx = 0, ny = 0] = walls.slice(n * 6, n * 6 + 6);
-            const ends: [number, number][] = [[from_i, from_j], [to_i, to_j]];
+            // Indexed reads: no per-wall slice array.
+            const w = n * 6;
+            const nx = walls[w + 4] ?? 0;
+            const ny = walls[w + 5] ?? 0;
+            const ends: [number, number][] = [[walls[w] ?? 0, walls[w + 1] ?? 0], [walls[w + 2] ?? 0, walls[w + 3] ?? 0]];
             for (const [e, [ci, cj]] of ends.entries()) {
                 const z = heights[cj * grid_w + ci] ?? 0;
                 const x = column.origin_x_mm + ci * spacing;
@@ -422,7 +425,7 @@ export class TileMesh {
         }
         const palette = material.vertexColors ? this.drawn?.palette : null;
         const color = this.plane !== null && palette != null
-            ? palette.colors.get(this.plane.material_index) ?? palette.fallback : undefined;
+            ? surface_color(palette, this.plane.material_index, this.plane.z_mm) : undefined;
         this.planes?.set(this.top_mesh, this.plane, color);
     }
 

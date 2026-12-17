@@ -21,6 +21,10 @@ import { SystemService } from './SystemService';
 import { RecordingService } from './RecordingService';
 import { DexieTextDrafts } from '../persistence/text_drafts';
 import type { TextDrafts } from '../persistence/text_drafts';
+import { DexieProgramDrafts } from '../persistence/program_drafts';
+import type { ProgramDrafts } from '../persistence/program_drafts';
+import { DexieWorkshopDesktops } from '../persistence/workshop_desktop';
+import type { WorkshopDesktops } from '../persistence/workshop_desktop';
 import { LibraryService } from './LibraryService';
 import { TransferService } from './TransferService';
 import { BoardControlService } from './BoardControlService';
@@ -59,6 +63,10 @@ export interface Services {
     boards: BoardService;
     /** Unsaved board file edits kept in the browser. */
     text_drafts: TextDrafts;
+    /** Program documents of the workshop laptops, kept until they reach a card. */
+    program_drafts: ProgramDrafts;
+    /** Laptop desktops and recent lists kept in the browser. */
+    workshop_desktops: WorkshopDesktops;
     /** The files on the boards' cards. */
     sd_cards: SdCardService;
     /** The bench's processes and first-run status. */
@@ -110,6 +118,8 @@ export function create_services(options: CreateServicesOptions): Services {
         system: new SystemService(api),
         recordings: new RecordingService(api),
         text_drafts: new DexieTextDrafts(),
+        program_drafts: new DexieProgramDrafts(),
+        workshop_desktops: new DexieWorkshopDesktops(),
         transfer: new TransferService(api),
         workshop: new WorkshopService(api),
         board_control: new BoardControlService(),

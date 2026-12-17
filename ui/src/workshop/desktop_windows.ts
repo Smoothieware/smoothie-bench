@@ -131,3 +131,33 @@ export function resize_window(state: DesktopState, id: string, from: DesktopRect
     const height = snap(Math.min(Math.max(from.height + delta.y, MIN_WINDOW.height), Math.max(MIN_WINDOW.height, area.height - from.y)));
     return { ...state, windows: update(state, id, entry => ({ ...entry, rect: { ...from, width, height }, is_maximised: false })) };
 }
+
+/** Keep the restore rectangle reachable after rotating a tablet or resizing the browser. */
+export function fit_desktop(state: DesktopState, area: DesktopArea): DesktopState {
+    if (area.width <= 0 || area.height <= 0) return state;
+    const windows = state.windows.map(entry => {
+        const width = Math.min(entry.rect.width, area.width);
+        const height = Math.min(entry.rect.height, area.height);
+        const x = Math.max(0, Math.min(entry.rect.x, area.width - width));
+        const y = Math.max(0, Math.min(entry.rect.y, area.height - height));
+        return { ...entry, rect: { x, y, width, height } };
+    });
+    return { ...state, windows };
+}
+
+/** Put the two most recently used programs side by side, or stack them on a tall screen. */
+export function pair_windows(state: DesktopState, area: DesktopArea): DesktopState {
+    const pair = [...state.windows].sort((a, b) => b.z - a.z).slice(0, 2);
+    if (pair.length < 2) return state;
+    const across = area.width >= 2 * MIN_WINDOW.width;
+    if (!across && area.height < 2 * MIN_WINDOW.height) return state;
+    const width = across ? Math.floor(area.width / 2) : area.width;
+    const height = across ? area.height : Math.floor(area.height / 2);
+    const windows = state.windows.map(entry => {
+        const index = pair.indexOf(entry);
+        if (index < 0) return { ...entry, is_minimised: true };
+        const rect = { x: across ? index * width : 0, y: across ? 0 : index * height, width, height };
+        return { ...entry, rect, is_maximised: false, is_minimised: false };
+    });
+    return { ...state, windows, focused: pair[0]?.id ?? null };
+}

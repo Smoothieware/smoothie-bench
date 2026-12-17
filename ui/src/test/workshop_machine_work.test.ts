@@ -30,6 +30,7 @@ describe('machine work', () => {
     it('mounts tools in the spindle, stock in the middle of the work area, and nothing else', () => {
         expect(mount_for('tool', [400, 300, 450])).toBe('tool_mount');
         expect(mount_for('stock', [400, 300, 450])).toEqual({ work_area: { x_mm: 200, y_mm: 150, yaw_deg: 0 } });
+        expect(mount_for('stock', [501, 305, 450])).toEqual({ work_area: { x_mm: 250.5, y_mm: 152.5, yaw_deg: 0 } });
         expect(mount_for('furniture', [1, 1, 1])).toBeNull();
         expect(mount_for('consumable', [1, 1, 1], ['spool:1.75'])).toBe('spool');
         expect(mount_for('consumable', [1, 1, 1], ['material:pla'])).toBeNull();

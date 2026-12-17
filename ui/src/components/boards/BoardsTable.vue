@@ -14,6 +14,7 @@
       <Column header="State">
         <template #body="{ data }: { data: BoardView }">
           <Tag :severity="STATE_TAGS[data.status.state].severity" :value="STATE_TAGS[data.status.state].label" :data-testid="`state-${data.definition.board_id}`" />
+          <small v-if="data.status.emulation" :data-testid="`emulation-${data.definition.board_id}`"><br>{{ data.status.emulation === 'fast' ? 'fast board' : 'exact firmware' }}</small>
           <small v-if="data.status.pid !== null"><br>pid {{ data.status.pid }}</small>
           <small v-if="data.status.restarts > 0"><br>restarts: {{ data.status.restarts }}</small>
           <small v-if="data.status.last_exit"><br>last exit: {{ data.status.last_exit }}</small>

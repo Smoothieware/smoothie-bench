@@ -11,6 +11,8 @@ export function use_board_stream(board: () => BoardView | null): ShallowRef<Boar
     const services = use_services();
     const view = shallowRef<BoardSessionView | null>(null);
     let timer: ReturnType<typeof setInterval> | undefined;
+    // A slow answer must not stack a second request behind it.
+    let is_reading = false;
 
     /** Reads the session's latest state. */
     async function read(): Promise<void> {
@@ -19,8 +21,14 @@ export function use_board_stream(board: () => BoardView | null): ShallowRef<Boar
             view.value = null;
             return;
         }
-        const result = await services.api.get_state(current.session_id);
-        if (result.is_ok) view.value = result.value.session.boards.find(item => item.board_id === current.definition.board_id) ?? null;
+        if (is_reading) return;
+        is_reading = true;
+        try {
+            const result = await services.api.get_state(current.session_id);
+            if (result.is_ok) view.value = result.value.session.boards.find(item => item.board_id === current.definition.board_id) ?? null;
+        } finally {
+            is_reading = false;
+        }
     }
 
     onMounted(() => {

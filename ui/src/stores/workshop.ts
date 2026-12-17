@@ -3,6 +3,9 @@ import { defineStore } from 'pinia';
 import { computed, ref, shallowRef } from 'vue';
 
 // Ours
+import { placement_command } from '../workshop/group_move';
+import type { PlacementProposal } from '../workshop/group_move';
+import { OperationTickets } from '../workshop/action_feedback';
 import { hands_off_message, reached_machines } from '../workshop/hands_off';
 import { use_design_delivery } from '../workshop/design_delivery';
 import type { BoardView, ShopEntry, WorkshopCommand, WorkshopSettings, Item, Location, Workshop } from '@shared-types/generated';
@@ -10,7 +13,7 @@ import { use_services } from '../services';
 import type { ServiceError } from '../services/result';
 import { mounted_feeders, sync_feeders } from '../workshop/feeders';
 import { power_failure } from '../workshop/warning_codes';
-import { board_of, DEFAULT_WORKSHOP_ID, use_machine_contents } from '../workshop/machine_contents';
+import { board_of, session_of_machine, DEFAULT_WORKSHOP_ID, use_machine_contents } from '../workshop/machine_contents';
 import { use_machine_instruments } from '../workshop/machine_instruments';
 import { provision_design, provision_machine } from '../workshop/machine_provisioning';
 import { session_ready } from '../workshop/session_ready';
@@ -32,6 +35,7 @@ export const use_workshop_store = defineStore('workshop', () => {
     /** The latest message for the HUD notice; a new object each time so an identical message still shows. */
     const announcement = ref<{ text: string } | null>(null);
     let counter = 0;
+    const client = crypto.getRandomValues(new Uint32Array(2)).join("-");
 
     const items = computed<Item[]>(() => Object.values(workshop.value?.items ?? {}).filter((item): item is Item => item !== undefined));
     const visible_items = computed(() => items.value.filter(item => item.location !== 'trash'));
@@ -39,14 +43,35 @@ export const use_workshop_store = defineStore('workshop', () => {
     /** Control software appears on the laptop after the first machine order and stays (plan 20 section 20.3). */
     const has_ordered_machine = computed(() => (workshop.value?.orders ?? []).some(order => order.lines.some(line => catalogue.value.find(e => e.id === line.catalogue_id)?.is_machine === true)));
 
+    /** Identity of the latest workshop read, so an older, slower answer never replaces a newer one. */
+    const reads = new OperationTickets();
+    /** One ticket per item whose power is being switched: a newer switch makes an older one's board reply stale. */
+    const powers = new OperationTickets();
+
     function next_command_id(): string {
         counter += 1;
-        return `ui-${Date.now().toString(36)}-${counter}`;
+        return `ui-${client}-${Date.now().toString(36)}-${counter}`;
     }
 
     /** Loads the workshop and the shop catalogue. */
-    async function load(): Promise<void> {
+    function load(): Promise<void> {
+        performance.mark('store:load:' + (new Error().stack ?? '').split('\n')[2]?.trim().slice(0, 60)); // TMP-DIAG
+        const run = load_once();
+        latest_load = run;
+        return run;
+    }
+
+    /** The newest read in flight: an older read that is superseded waits for it, so a caller never continues on a revision older than the one it asked for. */
+    let latest_load: Promise<void> = Promise.resolve();
+
+    async function load_once(): Promise<void> {
+        const ticket = reads.begin('workshop');
         const [state, shop] = await Promise.all([services.workshop.get(DEFAULT_WORKSHOP_ID), services.workshop.catalogue()]);
+        // A newer load started while this one was in flight: its answer is the one to keep.
+        const is_current = reads.is_current(ticket);
+        reads.end(ticket);
+        if (!is_current) { await latest_load; return; }
+        performance.mark('store:set'); // TMP-DIAG
         if (state.is_ok) workshop.value = state.value; else problem.value = state.error;
         if (shop.is_ok) catalogue.value = shop.value.items;
     }
@@ -56,27 +81,62 @@ export const use_workshop_store = defineStore('workshop', () => {
         return send_with(() => commands);
     }
 
+    /** A queued placement may only consume the rows shown during the drag. */
+    const pending = new Map<string, { kind: 'pending'; proposal: number }>();
+    const is_pending = (id: string): boolean => pending.has(id);
+    async function place(proposal: PlacementProposal): Promise<{ is_ok: boolean; changed: string[] }> {
+        const ids = proposal.sources.map(([id]) => id);
+        if (proposal.reason || ids.some(id => pending.has(id))) return { is_ok: false, changed: [] };
+        for (const id of ids) pending.set(id, { kind: 'pending', proposal: proposal.serial });
+        try {
+            const accepted = await send_with(() => {
+                const shop = workshop.value;
+                if (!shop || shop.revision !== proposal.revision || proposal.sources.some(([id, source]) => JSON.stringify(shop.items[id]?.location) !== source)) {
+                    problem.value = { code: 'workshop.revision_conflict', message: 'Placement changed', details: null, is_retryable: false };
+                    return null;
+                }
+                return [placement_command(proposal)];
+            });
+            if (accepted.is_ok && proposal.roots.some(([id, , target]) =>
+                JSON.stringify(workshop.value?.items[id]?.location) !== JSON.stringify(target))) {
+                announcement.value = { text: 'Placement adjusted to the saved position.' };
+            }
+            return accepted;
+        } finally {
+            for (const id of ids) pending.delete(id);
+        }
+    }
+
     /** Resolves once every command sent so far has been answered and the workshop reloaded. */
     async function settled(): Promise<void> {
         await queue;
     }
 
     /** Commands wait for the one before them, so a batch built from the current state is never stale (two quick clicks on "add" make two units). */
+    const waiting = ref(0);
+    const busy = computed(() => waiting.value > 0);
     let queue: Promise<unknown> = Promise.resolve();
     function send_with(build: () => WorkshopCommand[] | null): Promise<{ is_ok: boolean; changed: string[] }> {
-        const run = queue.then(() => send_now(build));
+        return in_order(() => send_now(build));
+    }
+    /** Runs a job after every earlier command, undo and redo has finished, so none of them overlaps another. */
+    function in_order<T>(job: () => Promise<T>): Promise<T> {
+        waiting.value++;
+        const run = queue.then(job).finally(() => { waiting.value--; });
         queue = run.catch(() => undefined);
         return run;
     }
 
     async function send_now(build: () => WorkshopCommand[] | null): Promise<{ is_ok: boolean; changed: string[] }> {
+        const expected = workshop.value?.revision ?? null;
         const commands = build();
         if (commands === null) return { is_ok: false, changed: [] };
         if (await refuse_hands(reached_machines(commands, workshop.value?.items ?? {}))) return { is_ok: false, changed: [] };
-        const result = await services.workshop.apply(DEFAULT_WORKSHOP_ID, next_command_id(), commands, workshop.value?.revision ?? null);
+        const result = await services.workshop.apply(DEFAULT_WORKSHOP_ID, next_command_id(), commands, expected);
         if (!result.is_ok) {
             problem.value = result.error;
-            if (result.error.code === 'workshop.revision_conflict') await load();
+            // The server may have committed even if the response was lost. Read, never replay.
+            await load();
             return { is_ok: false, changed: [] };
         }
         problem.value = null;
@@ -86,11 +146,37 @@ export const use_workshop_store = defineStore('workshop', () => {
         return { is_ok: true, changed: result.value.changed };
     }
 
+    // A committed history operation cannot be replayed. Keep hands away until
+    // the affected simulator has recreated its stock from the saved workshop.
+    const unsynced = new Set<string>();
+    function sync_refusal(machine: Item): string | null {
+        return machine.state.powered && unsynced.has(machine.item_id)
+            ? `Stock on ${machine.name} is out of sync. Switch the machine off and on to reload it.` : null;
+    }
+    async function reconcile_history(before: Workshop | null): Promise<void> {
+        for (const stock of items.value) {
+            if (typeof stock.location === 'string' || !('on_machine' in stock.location)) continue;
+            const old = before?.items[stock.item_id]?.state.table_placement;
+            if (JSON.stringify(old) === JSON.stringify(stock.state.table_placement)) continue;
+            const machine = workshop.value?.items[stock.location.on_machine.machine];
+            if (!machine?.state.powered) continue;
+            unsynced.add(machine.item_id);
+            const session = await session_of_machine(services, machine);
+            if (session) await services.api.get_state(session);
+        }
+    }
+
     /** Refuses when the spindle of any of these running machines turns; every command and undo passes here. */
     async function refuse_hands(machine_ids: string[]): Promise<boolean> {
         for (const id of machine_ids) {
             const machine = workshop.value?.items[id];
-            if (machine === undefined || !await spindle_turning(machine)) continue;
+            if (!machine) continue;
+            const message = sync_refusal(machine);
+            if (message) {
+                problem.value = { code: 'workshop.committed_sync_failed', message, is_retryable: false };
+                return true;
+            }
+            if (!await spindle_turning(machine)) continue;
             problem.value = { code: 'WKS_SPINDLE_RUNNING', message: hands_off_message(machine.name), details: null, is_retryable: false };
             return true;
         }
@@ -205,7 +291,12 @@ export const use_workshop_store = defineStore('workshop', () => {
         let board: BoardView | null = null;
         let is_failed = false;
         if (board_id !== undefined) {
+            const power_ticket = powers.begin(item_id);
             const acted = await services.boards.act(board_id, on ? 'start' : 'stop');
+            const is_latest = powers.is_current(power_ticket);
+            powers.end(power_ticket);
+            // A newer switch of this item started while the board answered: it decides what happens next, not this reply.
+            if (!is_latest) return null;
             if (acted.is_ok) board = acted.value; else { problem.value = describe(power_failure(acted.error, item?.name ?? board_id)); is_failed = true; }
         }
         if (!on || is_failed) {
@@ -216,7 +307,11 @@ export const use_workshop_store = defineStore('workshop', () => {
         if (on && !is_failed && board !== null) {
             const machine = workshop.value?.items[item_id];
             if (board.session_id !== undefined && board.session_id !== null) await session_ready(services, board.session_id);
-            if (machine !== undefined) contents_notes.value = await sync_machine_contents(machine);
+            if (machine !== undefined) {
+                contents_notes.value = await sync_machine_contents(machine);
+                if (!problem.value && board.session_id && (await services.api.get_state(board.session_id)).is_ok)
+                    unsynced.delete(machine.item_id);
+            }
         }
         return is_failed ? null : board;
     }
@@ -251,25 +346,28 @@ export const use_workshop_store = defineStore('workshop', () => {
     async function resync_spindles(): Promise<void> {
         for (const item of items.value) if (item.state.powered && typeof item.kind !== 'string' && 'machine' in item.kind) await sync_spindle(item);
     }
-    async function undo(): Promise<void> {
-        if (await refuse_hands(items.value.filter(item => item.state.powered).map(item => item.item_id))) return;
-        const result = await services.workshop.undo(DEFAULT_WORKSHOP_ID);
-        if (!result.is_ok) { problem.value = result.error; return; }
-        problem.value = null;
-        bench_sound.play('undo');
-        await load();
-        await resync_spindles();
+    /** Capture the displayed revision before waiting behind another tab or an in-flight command. */
+    function history(direction: 'undo' | 'redo'): Promise<void> {
+        const displayed = workshop.value?.revision;
+        return in_order(async () => {
+            const revision = displayed ?? workshop.value?.revision;
+            if (revision === undefined || await refuse_hands(items.value.filter(item => item.state.powered).map(item => item.item_id))) return;
+            const before = workshop.value;
+            const result = await services.workshop[direction](DEFAULT_WORKSHOP_ID, revision);
+            await load();
+            if (!result.is_ok) {
+                problem.value = result.error;
+                if (result.error.code === 'workshop.committed_sync_failed') await reconcile_history(before);
+                return;
+            }
+            problem.value = null;
+            bench_sound.play(direction);
+            await resync_spindles();
+        });
     }
-    async function redo(): Promise<void> {
-        if (await refuse_hands(items.value.filter(item => item.state.powered).map(item => item.item_id))) return;
-        const result = await services.workshop.redo(DEFAULT_WORKSHOP_ID);
-        if (!result.is_ok) { problem.value = result.error; return; }
-        problem.value = null;
-        bench_sound.play('redo');
-        await load();
-        await resync_spindles();
-    }
+    function undo(): Promise<void> { return history('undo'); }
+    function redo(): Promise<void> { return history('redo'); }
     async function add_bench(side: 'left' | 'right'): Promise<void> { await send([{ add_slot: { side, spec: null } }]); }
 
-    return { announcement, is_plotter, designs, load_designs, order_design, save_drawing, fit_to_definition, keep_spool, settled, workshop, catalogue, problem, items, visible_items, first_slot_id, has_ordered_machine, basket, wishlist, settings, basket_count, add_to_basket, set_basket_quantity, checkout, toggle_wish, change_setting, load, follow, unfollow, send, move_item, send_with, order, unpack, unpack_all, set_power, create_workpiece, load_spool, remove_workpiece, keep_part, remove_print, is_printer, check_height, measure_stock, read_temperature, save_shape, spindle_turning, sync_spindle, contents_notes, find_board, read_position, delete_item, undo, redo, add_bench };
+    return { busy, place, is_pending, sync_refusal, announcement, is_plotter, designs, load_designs, order_design, save_drawing, fit_to_definition, keep_spool, settled, workshop, catalogue, problem, items, visible_items, first_slot_id, has_ordered_machine, basket, wishlist, settings, basket_count, add_to_basket, set_basket_quantity, checkout, toggle_wish, change_setting, load, follow, unfollow, send, move_item, send_with, order, unpack, unpack_all, set_power, create_workpiece, load_spool, remove_workpiece, keep_part, remove_print, is_printer, check_height, measure_stock, read_temperature, save_shape, spindle_turning, sync_spindle, contents_notes, find_board, read_position, delete_item, undo, redo, add_bench };
 });

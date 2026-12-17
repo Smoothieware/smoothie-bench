@@ -7,12 +7,10 @@ import { build_stack_light } from '../three/workshop/stack_light';
 import { build_operator_panel } from '../three/workshop/operator_panel';
 import { mount_controls, PANEL, TOWER } from '../three/workshop/control_mount';
 
-const catalogue = readFileSync(resolve(process.cwd(), '../crates/bench_workshop/catalogue/machines.toml'), 'utf8');
-const machines = catalogue.split(/^\[\[/m).flatMap(block => {
-    const id = /^id = "([^"]+)"/m.exec(block)?.[1];
-    const size = /^size_mm = \[(\d+), (\d+), (\d+)\]/m.exec(block);
-    return id !== undefined && size !== null && /^kind = "machine"/m.test(block) ? [{ id, size: size.slice(1).map(Number) as [number, number, number] }] : [];
-});
+// scripts/check-machine-sizes.py verifies the full set against the shop before dispatch.
+const machines: Array<{ id: string; size: [number, number, number] }> = JSON.parse(
+    readFileSync(resolve(process.cwd(), '../tools/mock_server/fixtures/machine_sizes.json'), 'utf8'),
+);
 
 function dressed(entry: { id: string; size: [number, number, number] }): THREE.Group | null {
     const visual = build_model({ id: entry.id, name: entry.id, size_mm: entry.size, visual: { shape: 'machine', color: '#888888', accent: '#444444' } });

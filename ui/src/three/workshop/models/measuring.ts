@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 // Ours
+import { legend } from './legend';
 import { Builder, box, cyl, extrude, lathe, mat, rbox, tube } from './kit';
 import type { Dims, ModelRule, ModelSource } from './types';
 
@@ -13,23 +14,75 @@ function ticks(b: Builder, x0: number, len: number, y: number, z: number, count:
     for (let i = 0; i <= count; i++) b.add(box(0.0003, 0.0003, i % 5 === 0 ? tall : tall * 0.5), mat('#15171a'), x0 + (i / count) * len, y, z, 'tick', parent);
 }
 
+/** The beam graduation, slider, wheel and reading share one metric travel.
+ * A loose caliper indicates its opening, never a simulated stock reading. */
 function calipers(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const b = new Builder();
     const n = source.name.toLowerCase();
-    const y0 = -h / 2;
-    const steel = mat('steel', 0.25, 0.95);
-    b.add(box(w * 0.95, 0.0035, d * 0.45), steel, 0, y0 + 0.003, -d * 0.2, 'beam');
-    ticks(b, -w * 0.45, w * 0.8, y0 + 0.0052, -d * 0.35, 80, 0.006);
-    b.add(box(0.004, h * 0.9, d * 0.3), steel, -w * 0.47, y0 + h * 0.45 + 0.003, -d * 0.02, 'fixed_jaw');
-    const slide = b.pivot('slider', -w * 0.3, y0 + 0.003, -d * 0.2, { kind: 'slide', axis: 'x', travel: w * 0.4 });
-    b.add(rbox(w * 0.2, 0.012, d * 0.55, 0.002), mat('#2c2e33', 0.4, 0.6), w * 0.1, 0.003, 0, 'slider_body', slide);
-    b.add(box(0.004, h * 0.9, d * 0.3), steel, 0.0, h * 0.45 - 0.003, d * 0.18, 'moving_jaw', slide);
-    if (n.includes('digital')) { b.add(box(w * 0.12, 0.002, d * 0.3), mat('#9fb0a0', 0.2), w * 0.1, 0.0105, 0, 'lcd', slide); b.add(box(w * 0.07, 0.0004, d * 0.18), mat('#2a3a2a'), w * 0.1, 0.0116, 0, 'digits', slide); }
-    else if (n.includes('dial')) { b.add(cyl(d * 0.2, d * 0.2, 0.01, 30), mat('chrome'), w * 0.1, 0.012, 0, 'dial_bezel', slide); const needle = b.pivot('needle', w * 0.1, 0.018, 0, { kind: 'spin', axis: 'y', per_click_rad: 0.5 }); b.add(box(d * 0.17, 0.0003, 0.0008), mat('#c8201a'), d * 0.08, 0, 0, 'hand', needle); }
-    else b.add(box(w * 0.14, 0.0004, d * 0.12), mat('chrome'), w * 0.1, 0.0102, 0, 'vernier');
-    const thumb = b.pivot('thumb_wheel', -w * 0.04, y0 + 0.0115, -d * 0.2, { kind: 'spin', axis: 'z', per_click_rad: 0.6, drives: [{ node: 'slider', axis: 'x', per_rad: 0.003, min: 0, max: w * 0.4 }] });
-    b.add(cyl(0.0075, 0.0075, 0.007, 24), mat('chrome', 0.3), 0, 0, 0, 'knurl', thumb).rotation.x = Math.PI / 2;
-    for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; b.add(box(0.0012, 0.0012, 0.0074), mat('#2c2e33'), Math.cos(a) * 0.0075, Math.sin(a) * 0.0075, 0, `knurl_rib_${k}`, thumb); }
+    const range = n.includes('200 mm') ? 0.2 : 0.15;
+    const steel = mat('steel');
+    const ink = mat('#171e24');
+    const start = -w / 2 + 0.017;
+    const level = -h / 2;
+    const beam_z = -0.006;
+    b.add(rbox(w - 0.016, 0.0035, 0.016, 0.0004), steel, 0.008, level + 0.003, beam_z, 'beam');
+    for (let i = 0; i <= Math.round(range * 1000); i++) {
+        const x = start + i / 1000;
+        const height = i % 10 === 0 ? 0.005 : i % 5 === 0 ? 0.0035 : 0.002;
+        b.add(box(0.00016, 0.0001, height), ink, x, level + 0.0048, beam_z - 0.008 + height / 2, 'graduation');
+        if (i % 10 === 0) b.add(legend(String(i)), ink, x, level + 0.0049, beam_z, 'scale').scale.setScalar(0.00055);
+    }
+    const slider = b.pivot('slider', start, level, beam_z, { kind: 'slide', axis: 'x', travel: range });
+    const fixed = b.pivot('fixed', start, level, beam_z);
+    for (const sign of [-1, 1]) {
+        const jaw = sign > 0 ? slider : fixed;
+        const reach = d / 2 - beam_z;
+        const edge: P2[] = [[0,0],[0.014,0],[0.014,0.011],[0.005,reach-0.007],[0.002,reach],[0,reach]];
+        const face = extrude(edge.map(([x,z]) => [sign*x,z]), 0.005);
+        b.add(face, steel, 0, 0.003, 0, sign > 0 ? 'moving_jaw' : 'fixed_jaw', jaw).rotation.x = PI/2;
+        const inside = extrude([[0,0],[sign*0.009,0],[0,-d/2-beam_z]], 0.004);
+        b.add(inside, steel, 0, 0.003, 0, 'inside_jaw', jaw).rotation.x = PI/2;
+    }
+    const body = n.includes('vernier') ? steel : mat('#273443');
+    b.add(rbox(0.045,0.008,0.022,0.0015), body, 0.0225,0.008,0,'slider_body',slider);
+    b.add(cyl(0.003,0.003,0.005,16), steel,0.033,0.007,-0.013,'lock',slider).rotation.x = PI/2;
+    if (n.includes('dial')) {
+        b.add(cyl(0.014,0.014,0.003,48), mat('chrome'),0.021,0.013,0,'bezel',slider);
+        b.add(cyl(0.013,0.013,0.0006,48), mat('paper'),0.021,0.0146,0,'dial',slider);
+        for (let i = 0; i < 100; ++i) {
+            const a = i * PI / 50;
+            b.add(box(0.00016,0.0002,i%10 ? 0.001 : 0.002),ink,0.021+Math.sin(a)*0.0115,0.015,-Math.cos(a)*0.0115,'tick',slider).rotation.y = -a;
+        }
+        const needle = b.pivot('needle',0.021,0.0153,0,undefined,slider);
+        b.add(box(0.0006,0.0003,0.012),mat('#cf3224'),0,0,-0.005,'pointer',needle);
+        slider.userData.indicate = (travel: number): void => { needle.rotation.y = -travel * 2000 * PI; };
+    } else if (n.includes('vernier')) {
+        ticks(b,0,0.019,0.0122,-0.007,20,0.007,slider);
+    } else {
+        b.add(rbox(0.035,0.0008,0.012,0.0003),mat('#b4c6a9'),0.022,0.0123,-0.002,'lcd',slider);
+        const digits = Array.from({ length: 6 }, (_, i) =>
+            b.add(legend('0'),ink,0.009+i*0.0045,0.0128,-0.002,'digit',slider));
+        for (const [i, colour] of ['#bf3123','#e6b337','#28779f'].entries()) {
+            b.add(rbox(0.007,0.001,0.003,0.0004),mat(colour),0.012+i*0.01,0.0124,0.007,'button',slider);
+        }
+        const indicate = (travel: number): void => {
+            const text = (travel * 1000).toFixed(2).padStart(6,'0');
+            slider.userData.reading_mm = Number(text);
+            digits.forEach((digit,i) => {
+                digit.geometry = legend(text[i]!);
+                digit.scale.setScalar(0.0011);
+            });
+        };
+        slider.userData.indicate = indicate;
+        indicate(0);
+    }
+    const thumb = b.pivot('thumb_wheel', 0.038,0.007,0.014, { kind: 'spin', axis: 'z', per_click_rad: 0.2,
+        drives: [{ node: 'slider', axis: 'x', per_rad: 0.005, min: 0, max: range }] }, slider);
+    b.add(cyl(0.005,0.005,0.0065,32), mat('chrome'),0,0,0,'knurl',thumb).rotation.x = PI/2;
+    for (let k = 0; k < 24; k++) {
+        const a = k * PI / 12;
+        b.add(box(0.0004,0.0004,0.0066),ink,Math.cos(a)*0.005,Math.sin(a)*0.005,0,'rib',thumb);
+    }
     return b.group;
 }
 
@@ -120,9 +173,31 @@ function small_gauges(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const y0 = -h / 2;
     const steel = mat('steel', 0.3, 0.9);
     if (n.includes('feeler') || n.includes('thread') || n.includes('radius')) {
-        const count = n.includes('feeler') ? 8 : 7;
-        b.add(cyl(0.004, 0.004, 0.012, 10), mat('black_oxide'), -w * 0.35, y0 + h * 0.5, 0, 'rivet').rotation.x = PI / 2;
-        for (let i = 0; i < count; i++) { const leaf = b.pivot(`leaf_${i}`, -w * 0.35, y0 + h * 0.5, 0, { kind: 'hinge', axis: 'z', open_rad: (i - count / 2 + 0.3) * 0.12, closed_rad: 0 }); b.add(box(w * 0.7, 0.0006, d * 0.2), steel, w * 0.35, 0.0007 * i, 0, 'leaf', leaf); }
+        const pitch=n.includes('thread');
+        const round=n.includes('radius');
+        const gauges = pitch ? [0.5,0.7,0.8,1,1.25,1.5,2] : round ? [2,3,4,5,6,7,8] : [0.05,0.1,0.15,0.2,0.25,0.3,0.4,0.5];
+        b.group.scale.setScalar(0.001);
+        b.add(cyl(4,4,14,32),mat('chrome'),0,0,0,'rivet');
+        b.add(cyl(2,2,14.4,6),mat('black_oxide'),0,0,0,'socket');
+        for (const sign of [-1,1]) {
+            b.add(rbox(67,1.4,18,0.6),mat('#30425a'),26,sign*5.5,0,'cover');
+        }
+        for (const [i,value] of gauges.entries()) {
+            const leaf=b.pivot('leaf_'+i,0,i-3.5,0,{kind:'hinge',axis:'y',open_rad:(i+1)*0.27,closed_rad:0});
+            const shape: [number,number][]=[[-6,-6],[78,-6]];
+            if (pitch) {
+                for (let x=78;x<103;x+=value) shape.push([x+value/2,-6-value*0.86],[x+value,-6]);
+            }
+            if (round) {
+                shape.push([106,-8],[106,-value]);
+                for (let j=1;j<=20;j++) shape.push([106-value*Math.sin(j*PI/20),-value*Math.cos(j*PI/20)]);
+                if (value<8) shape.push([106,8]);
+            } else shape.push([106,-6],[109,-3],[109,3],[106,6]);
+            shape.push([78,6],[-6,6]);
+            b.add(extrude(shape,round || pitch ? 0.81 : value),steel,0,0,0,'blade',leaf).rotation.x=-PI/2;
+            const size=b.add(legend((round ? 'R' : '')+value),mat('black_oxide'),73,round || pitch ? 0.42 : value/2+0.02,0,'size',leaf);
+            size.scale.setScalar(1.05);
+        }
         return b.group;
     }
     if (n.includes('pins')) { for (let i = 0; i < 12; i++) b.add(cyl(0.0016 + i * 0.0002, 0.0016 + i * 0.0002, w * 0.4, 12), steel, 0, y0 + 0.003 + (i % 3) * 0.0036, (Math.floor(i / 3) - 1.5) * 0.008, 'gauge_pin').rotation.z = PI / 2; return b.group; }
@@ -143,6 +218,36 @@ function meter(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const n = source.name.toLowerCase();
     const y0 = -h / 2;
     const body = mat('#e8c02a', 0.5);
+    if (n.includes('thermometer')) {
+        b.group.scale.setScalar(0.001);
+        const outline: [number,number][] = [[-44,0],[-15,0],[7,96],[49,100],[54,143],[-40,152],[-56,137],[-51,100],[-30,91]];
+        b.add(extrude(outline,38,3),body,0,0,0,'housing');
+        b.add(rbox(22,87,40,6),mat('rubber'),-27,45,0,'grip').rotation.z=-0.19;
+        b.add(cyl(20,21,24,36),mat('black_oxide'),47,122,0,'sensor').rotation.z=PI/2;
+        b.add(cyl(13,13,2,32),mat('screen'),59,122,0,'lens').rotation.z=PI/2;
+        b.add(rbox(6,39,42,2),mat('abs_black'),-54,121,0,'bezel');
+        b.add(box(1,24,30),mat('#b4c6a9'),-57,124,0,'display');
+        const trigger=b.pivot('trigger',3,92,0,{kind:'hinge',axis:'z',open_rad:-0.35,closed_rad:0});
+        b.add(rbox(10,30,19,4),mat('#d34a2c'),3,-11,0,'button',trigger);
+        const mark=b.add(legend('IR'),mat('abs_black'),1,122,19.2,'mark');
+        mark.rotation.x=PI/2;
+        mark.scale.setScalar(3);
+        return b.group;
+    }
+    if (n.includes('tachometer')) {
+        b.group.scale.setScalar(0.001);
+        b.add(rbox(122,29,62,11),mat('#315675'),0,0,0,'housing');
+        b.add(rbox(57,4,42,2),mat('abs_black'),21,14,0,'bezel');
+        b.add(box(51,1,36),mat('#cad8ba'),21,16,0,'display');
+        b.add(legend('RPM'),mat('abs_black'),21,16.7,0,'unit').scale.setScalar(2.4);
+        b.add(cyl(10,10,19,32),mat('steel'),64,0,0,'shaft').rotation.z=PI/2;
+        const tip=b.pivot('contact_roller',74,0,0,{kind:'spin',axis:'x',per_click_rad:0.43});
+        b.add(cyl(13,13,10,32),mat('rubber'),5,0,0,'roller',tip).rotation.z=PI/2;
+        b.add(box(9,1,3),mat('paper'),5,13,0,'stripe',tip);
+        const key=b.pivot('read',-29,14,0,{kind:'press',axis:'y',depth:2});
+        b.add(cyl(10,10,4,28),mat('#e2a72f'),0,2,0,'key',key);
+        return b.group;
+    }
     if (n.includes('scales')) { b.add(rbox(w * 0.9, h * 0.25, d * 0.9, 0.004), mat('#2c2e33'), 0, y0 + h * 0.12, 0, 'base'); const pan = b.pivot('platter', 0, y0 + h * 0.3, 0, { kind: 'press', axis: 'y', depth: 0.0015 }); b.add(rbox(w * 0.7, h * 0.08, d * 0.7, 0.003), mat('steel', 0.3, 0.9), 0, 0, 0, 'plate', pan); b.add(box(w * 0.3, 0.0006, d * 0.15), mat('#9fb0a0', 0.2), 0, y0 + h * 0.26, d * 0.44, 'display'); return b.group; }
     b.add(rbox(w * 0.6, h * 0.8, d * 0.9, 0.008), n.includes('multimeter') ? body : mat('#3a6e5a', 0.5), 0, y0 + h * 0.4, 0, 'body');
     b.add(box(w * 0.4, 0.002, d * 0.35), mat('#9fb0a0', 0.2), 0, y0 + h * 0.8 + 0.001, -d * 0.2, 'lcd');

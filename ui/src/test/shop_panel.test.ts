@@ -12,6 +12,17 @@ function entry(id: string, name: string, category: string): ShopEntry {
     } as unknown as ShopEntry;
 }
 
+describe('ShopPanel machine class icon', () => {
+    const machine = (id: string, machine_class: string): ShopEntry => ({ ...entry(id, id, 'machines'), kind: 'machine', is_machine: true, machine: { class: machine_class } } as unknown as ShopEntry);
+    it('marks desk and standalone machines, and leaves other products bare', () => {
+        const entries = [machine('desk_a', 'desktop'), machine('big_b', 'standalone'), entry('vise_a', 'Vise A', 'holding')];
+        const wrapper = mount(ShopPanel, { props: { entries }, global: { plugins: [PrimeVue] } });
+        expect(wrapper.find('[data-testid=shop-item-desk_a] [data-testid=machine-class-desktop]').text()).toBe('Desk machine');
+        expect(wrapper.find('[data-testid=shop-item-big_b] [data-testid=machine-class-standalone]').text()).toBe('Standalone machine');
+        expect(wrapper.find('[data-testid=shop-item-vise_a] .class-badge').exists()).toBe(false);
+    });
+});
+
 describe('ShopPanel', () => {
     const entries = [entry('vise_a', 'Vise A', 'holding'), entry('mill_b', 'End mill B', 'cutters')];
     it('lists products as cards with a pre-rendered picture and no browser bar', () => {

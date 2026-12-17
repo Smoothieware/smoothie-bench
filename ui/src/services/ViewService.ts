@@ -58,6 +58,9 @@ export function camera_changed(previous: ViewHint, next: ViewHint): boolean {
         return true;
     }
     const distance = Math.max(1e-9, length(sub(a.position, a.target)));
+    if (previous.focus_point && next.focus_point) {
+        if (length(sub(previous.focus_point, next.focus_point)) > VIEW_HINT_MOVE_FRACTION * distance) return true;
+    } else if (previous.focus_point !== next.focus_point) return true;
     const moved = Math.max(length(sub(a.position, b.position)), length(sub(a.target, b.target)));
     if (moved > VIEW_HINT_MOVE_FRACTION * distance) {
         return true;
@@ -91,6 +94,7 @@ export class ViewService {
     private readonly timers: TimerApi;
     private seq = 0;
     private last_sent: ViewHint | null = null;
+    private last_session: string | null = null;
     private last_sent_at = -Infinity;
     private pending: { session_id: string; hint: ViewHint } | null = null;
     private timer: unknown = null;
@@ -118,7 +122,7 @@ export class ViewService {
         const hint: ViewHint = {
             client_id: this.client_id, camera, viewport_px: viewport, frame, focus_point: focus_point ?? null, seq: this.seq,
         };
-        if (this.last_sent !== null && !camera_changed(this.last_sent, hint)) {
+        if (session_id === this.last_session && this.last_sent !== null && !camera_changed(this.last_sent, hint)) {
             this.pending = null;
             return;
         }
@@ -143,6 +147,7 @@ export class ViewService {
         this.pending = null;
         this.seq += 1;
         const hint = { ...pending.hint, seq: this.seq };
+        this.last_session = pending.session_id;
         this.last_sent = hint;
         this.last_sent_at = this.timers.now();
         this.sink.send_view_hint(pending.session_id, hint);
@@ -150,6 +155,7 @@ export class ViewService {
 
     /** Stops the trailing timer (page teardown). */
     public dispose(): void {
+        this.last_session = null;
         if (this.timer !== null) {
             this.timers.clear_timeout(this.timer);
             this.timer = null;

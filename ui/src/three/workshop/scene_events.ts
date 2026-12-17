@@ -1,5 +1,5 @@
 // Ours
-import type { Location } from '@shared-types/generated';
+import type { PlacementProposal } from '../../workshop/group_move';
 import type { FocusLevel } from '../../workshop/tuning';
 import type { ItemPart } from './part_role';
 import type { Offset } from './work_area';
@@ -7,16 +7,24 @@ import type { PropName } from './room_props';
 
 /** What the scene reports to the page; the scene never calls the server. */
 export interface WorkshopSceneEvents {
+    is_pending?: (id: string) => boolean;
+    rail_state?: (problem: string | null, following: boolean, detail: string | null) => void;
+    views?: import('./machine_navigation').ViewStorage;
+    navigation_note?: (text: string) => void;
     /** An item was clicked without dragging: on its frame, or on the part you work with. */
     on_item_click: (item_id: string, is_added: boolean, part: ItemPart) => void;
     /** A box dragged over a bench top selected these items. */
     on_box_select: (item_ids: string[]) => void;
+    /** The turn handle was let go at a new heading in degrees (the server validates it). */
+    on_item_turn?: (item_id: string, heading_deg: number) => void;
     /** An item was dropped at a place (the server validates it). */
-    on_item_drop: (item_id: string, to: Location) => void;
+    on_item_drop: (item_id: string, proposal: PlacementProposal) => void;
     /** A thing could not be picked up, or put where it was held. */
     on_item_blocked?: (item_id: string, reason: string) => void;
     /** A drag ended on nothing legal: the item springs back. */
     on_cancel: () => void;
+    /** A machine table was clicked on its top, legs or rails. */
+    on_table_select?: (bench_index: number) => void;
     /** A bench part was clicked: focus that bench and level. */
     on_focus_request: (bench_index: number, level: FocusLevel) => void;
     /** A drawer was pulled out or pushed in (`drawer` is the one now wanted out, -1 for none). */
@@ -26,8 +34,6 @@ export interface WorkshopSceneEvents {
     /** The pointer entered an item, or left them all. */
     on_item_hover?: (item_id: string | null) => void;
     on_item_double?: (item_id: string) => void;
-    /** A bench's name plate was double clicked: its slot id. */
-    on_plate_double?: (slot_id: string) => void;
     on_item_pickup?: (item_id: string) => void;
     /** Whether a dragged item can be fitted to a machine, and the drop that does it. */
     can_mount?: (item_id: string) => boolean;
@@ -36,9 +42,12 @@ export interface WorkshopSceneEvents {
     /** A fitted thing was put down on the tray in front of the machine in view. */
     on_tray_drop?: (item_id: string) => void;
     /** The tape, screws or straps of the parcel in view are all done. */
-    on_unboxed?: (item_id: string) => void;
+    /** Resolves true when the parcel is still sealed afterwards (the unpack was refused), so it is shown again. */
+    on_unboxed?: (item_id: string) => Promise<boolean> | void;
     /** The player clicked away from what is in view. */
     on_leave_request?: () => void;
+    /** A refresh removed the subject, so the room has already left the close-up. */
+    on_view_lost?: () => void;
     /** A hand on one of the room's own controls. */
     on_prop?: (name: PropName) => void;
     /** The rocker switch on a machine or a computer was flipped. */
@@ -54,7 +63,13 @@ export interface WorkshopSceneEvents {
     /** An item was dragged into the bin. */
     on_bin_drop?: (item_id: string) => void;
     /** What a click under the pointer would do, at canvas pixel coordinates; null for nothing. */
-    on_hint?: (hint: { text: string; x: number; y: number } | null) => void;
+    on_hint?: (hint: { text: string; x: number; y: number; refusal?: string | null } | null) => void;
+    /** What the feed dials need from the page: the fresh board reading and the one write path. */
+    dial?: {
+        request_read: (item_id: string) => void;
+        commit: (item_id: string, percent: number, floor_sequence: number) => void;
+        announce: (text: string) => void;
+    };
     /** A tool touched a parcel. */
-    on_part_sound?: (sound: 'tape' | 'screw') => void;
+    on_part_sound?: (sound: import('./parcel_opening').PartSound) => void;
 }

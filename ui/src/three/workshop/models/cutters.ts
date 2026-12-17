@@ -2,7 +2,9 @@
 import * as THREE from 'three';
 
 // Ours
-import { Builder, MM, box, cached, cyl, lathe, mat, rbox, works } from './kit';
+import { ground_body } from './grind';
+import { collet, collet_nut, collet_set, tool_holder } from './tool_holding';
+import { Builder, MM, box, cyl, extrude, lathe, mat, rbox, works } from './kit';
 import type { Dims, ModelRule, ModelSource } from './types';
 
 const PI = Math.PI;
@@ -11,62 +13,6 @@ const PI = Math.PI;
 function mm_of(name: string, fallback: number): number {
     const m = /(\d+(?:\.\d+)?)\s*mm/i.exec(name);
     return m === null ? fallback : parseFloat(m[1]!);
-}
-
-/** `n` helical grooves wound round a cylinder of radius `r` and length `len` (centred on y = 0): flutes of a cutter or drill. */
-function flutes(b: Builder, parent: THREE.Object3D, r: number, len: number, n: number, turns: number, _wire: number, y: number, name = 'flute'): void {
-    // one ground body with `n` helical grooves cut into it: radius dips along each helix, so the flutes shade like real ones
-    const geo = cached(`fl${r.toFixed(5)}:${len.toFixed(5)}:${turns.toFixed(2)}:${n}`, () => {
-        const around = Math.max(36, n * 16), rings = Math.max(16, Math.round(turns * 16));
-        const positions: number[] = [], index: number[] = [];
-        for (let j = 0; j <= rings; j++) {
-            const t = j / rings;
-            for (let i = 0; i <= around; i++) {
-                const theta = (i / around) * PI * 2;
-                const c = Math.cos(n * (theta - t * turns * PI * 2 / Math.max(n, 1) * Math.max(n, 1) / n));
-                const k = Math.min(1, Math.max(0, (c - 0.15) / 0.85));
-                const rad = r * (1 - 0.62 * k * k * (3 - 2 * k));
-                positions.push(rad * Math.cos(theta), (t - 0.5) * len, rad * Math.sin(theta));
-            }
-        }
-        for (let j = 0; j < rings; j++) for (let i = 0; i < around; i++) {
-            const p = j * (around + 1) + i, q = p + around + 1;
-            index.push(p, p + 1, q, p + 1, q + 1, q);
-        }
-        const g = new THREE.BufferGeometry();
-        g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-        g.setIndex(index);
-        g.computeVertexNormals();
-        return g;
-    });
-    b.add(geo, mat('#c3c8ce', 0.22, 0.95), 0, y, 0, name, parent);
-}
-
-interface ToolSpec { h: number; D: number; shank: number; flute_len: number; flutes: number; helix: number }
-
-/** The ground shank every cutter shares: a polished cylinder with chamfered ends and a short neck up to the cutting diameter. */
-function shank_and_neck(b: Builder, y0: number, s: ToolSpec, neck: number): number {
-    const sl = s.h - s.flute_len - neck;
-    b.add(lathe([[0.0001, 0], [s.shank / 2 - 0.0004, 0], [s.shank / 2, 0.0005], [s.shank / 2, sl], [s.D / 2, sl + neck]]), mat('steel', 0.2), 0, y0, 0, 'shank');
-    return y0 + sl + neck;
-}
-
-/** One cutter: a rotated tool stood shank down, cutting end up. `tip` picks the end geometry. */
-function cutter(b: Builder, s: ToolSpec, tip: string, cutter_mat: THREE.Material = mat('carbide', 0.28)): void {
-    const y0 = -s.h / 2;
-    const yc = shank_and_neck(b, y0, s, Math.max(s.D * 0.6, 0.002));
-    const R = s.D / 2;
-    const body_len = tip === 'ball' ? s.flute_len - R : s.flute_len;
-    if (tip === 'vee' || tip === 'cone') return;
-    b.add(cyl(R, R, body_len, 28), cutter_mat, 0, yc + body_len / 2, 0, 'cutting_body');
-    if (tip === 'ball') {
-        b.add(new THREE.SphereGeometry(R, 24, 14, 0, PI * 2, 0, PI / 2), cutter_mat, 0, yc + body_len, 0, 'ball_tip');
-    } else if (tip === 'bull') {
-        b.add(lathe([[0.0001, 0], [R * 0.6, 0], [R * 0.9, R * 0.1], [R, R * 0.4], [R, R * 0.6]], 28), cutter_mat, 0, yc + body_len - R * 0.6 + R * 0.6, 0, 'bull_tip');
-    }
-    if (s.flutes > 0) flutes(b, b.group, R * 1.001, body_len * 0.96, s.flutes, s.helix, Math.max(R * 0.16, 0.0002), yc + body_len / 2);
-    // the end face: a lighter ring reads as the ground cutting edge
-    if (tip === 'flat' || tip === 'bull') b.add(cyl(R * 0.98, R * 0.98, 0.0003, 28), mat('chrome', 0.2), 0, yc + body_len + 0.00015, 0, 'end_face');
 }
 
 function endmill(source: ModelSource, { h }: Dims): THREE.Group {
@@ -80,7 +26,18 @@ function endmill(source: ModelSource, { h }: Dims): THREE.Group {
     const stub = n.includes('stub');
     const flute_len = Math.min(h * (stub ? 0.22 : long ? 0.5 : 0.36), Math.max(D * (stub ? 1.5 : long ? 6 : 3), 0.004));
     const tip = n.includes('ball') || n.includes('tapered') ? 'ball' : n.includes('bull') ? 'bull' : 'flat';
-    cutter(b, { h, D, shank, flute_len, flutes: flute_count, helix: n.includes('roughing') ? 3 : 2 }, tip, n.includes('compression') ? mat('#c9a24a', 0.25, 0.8) : n.includes('finishing') ? mat('#2a4d8a', 0.3, 0.8) : mat('carbide', 0.28));
+    const tapered = n.includes('tapered');
+    const radius = D / 2;
+    const neck_radius = radius + (tapered ? flute_len * 0.075 : 0);
+    const stock = Math.max(neck_radius, shank / 2);
+    const shoulder = h - flute_len;
+    b.add(lathe([[0,0],[stock * 0.9,0],[stock,0.0004],[stock,shoulder - 0.003],[neck_radius,shoulder]]),
+        mat('steel'), 0, -h/2, 0, 'shank');
+    const turns = flute_len * Math.tan(PI/6) / (PI * D) * (n.includes('downcut') ? -1 : 1);
+    const geometry = ground_body({ radius, length: flute_len, teeth: flute_count, turns, tip, tapered,
+        compression: n.includes('compression'), serrated: n.includes('roughing') });
+    const finish = n.includes('compression') ? '#c9a24a' : n.includes('finishing') ? '#375886' : '#afb8c1';
+    b.add(geometry, mat(finish, 0.22, 0.88), 0, h/2 - flute_len, 0, 'flutes');
     return b.group;
 }
 
@@ -88,16 +45,23 @@ function vbit(source: ModelSource, { h }: Dims): THREE.Group {
     const b = new Builder();
     const n = source.name.toLowerCase();
     const y0 = -h / 2;
-    const angle = (parseFloat(/(\d+) degree/.exec(n)?.[1] ?? '60') * PI) / 180;
-    const chamfer = n.includes('chamfer');
-    const R = 0.0032;
-    const cone_len = Math.min(h * 0.4, R / Math.tan(angle / 2));
     const engrave = n.includes('engraving cone');
-    const tip_r = engrave ? mm_of(source.name, 0.1) * MM / 2 : 0.0001;
-    const sl = h - cone_len - 0.004;
-    b.add(lathe([[0.0001, 0], [0.003, 0], [0.003175, 0.0005], [0.003175, sl], [R, sl + 0.004]]), mat('steel', 0.2), 0, y0, 0, 'shank');
-    b.add(lathe([[R, 0], [tip_r, cone_len * (chamfer ? 0.85 : 1)]], 32), mat('carbide', 0.28), 0, y0 + sl + 0.004, 0, 'cone');
-    if (chamfer) b.add(cyl(R * 0.3, R * 0.3, cone_len * 0.2, 12), mat('chrome'), 0, y0 + sl + 0.004 + cone_len * 0.9, 0, 'pilot');
+    const chamfer = n.includes('chamfer');
+    // Match the single-flute tools in bench_config/assets/tools.toml. The
+    // chamfer name gives the face angle, the others give the included angle.
+    const included = chamfer ? 90 : engrave ? 30 : Number(n.match(/(\d+) degree/)?.[1] ?? 60);
+    const radius = (engrave ? 1.5875 : 3)*MM;
+    const flat = engrave ? mm_of(source.name,0.1)*MM/2 : 0.1*MM;
+    const cone = Math.min(h*0.85,(radius-flat)/Math.tan(included*PI/360));
+    const neck = h-cone;
+    b.add(lathe([[0,0],[radius*0.9,0],[radius,0.3*MM],[radius,neck],[0,neck]]),mat('steel'),0,y0,0,'shank');
+    // Half-round flute ground back to the axial plane, including a real flat at the tip.
+    const cut = new THREE.LatheGeometry([new THREE.Vector2(radius,0),new THREE.Vector2(flat,cone),
+        new THREE.Vector2(0,cone)],36,PI/2,PI);
+    b.add(cut,mat(chamfer ? 'brass' : 'carbide'),0,y0+neck,0,'flute');
+    const face = new THREE.Shape([new THREE.Vector2(-radius,0),new THREE.Vector2(radius,0),
+        new THREE.Vector2(flat,cone),new THREE.Vector2(-flat,cone)]);
+    b.add(new THREE.ShapeGeometry(face),mat('steel'),0,y0+neck,0,'rake_face');
     return b.group;
 }
 
@@ -152,9 +116,8 @@ function drill(source: ModelSource, { h }: Dims): THREE.Group {
             b.add(lathe([[0.0001, 0], [0.005, 0], [0.0095, h * 0.1], [0.0095, h * 0.16], [0.0015, h * 0.3], [0.0001, h * 0.31]], 32), mat('#c9a24a', 0.25, 0.8), 0, y0 + h * 0.45, 0, 'cone');
             for (let i = 0; i < 3; i++) { const a = (i / 3) * PI * 2; b.add(box(0.0016, h * 0.2, 0.004), mat('black_oxide'), Math.cos(a) * 0.0055, y0 + h * 0.58, Math.sin(a) * 0.0055, 'port').rotation.y = -a; }
         } else {
-            b.add(cyl(0.005, 0.005, h * 0.3, 24), mat('steel', 0.25), 0, y0 + h * 0.6, 0, 'cutter');
+            b.add(ground_body({ radius: 0.005, length: h * 0.3, teeth: 3, turns: 0.16 }), mat('steel'), 0, y0 + h * 0.45, 0, 'cutter');
             b.add(cyl(0.0022, 0.0022, h * 0.25, 16), mat('chrome'), 0, y0 + h * 0.88, 0, 'pilot');
-            flutes(b, b.group, 0.0051, h * 0.28, 3, 0.5, 0.0007, y0 + h * 0.6);
         }
         return b.group;
     }
@@ -164,9 +127,11 @@ function drill(source: ModelSource, { h }: Dims): THREE.Group {
     const fl = h * (centre ? 0.25 : 0.55);
     b.add(lathe([[0.0001, 0], [shank - 0.0003, 0], [shank, 0.0005], [shank, h - fl], [R, h - fl + 0.002]]), mat('steel', 0.2), 0, y0, 0, 'shank');
     const yc = y0 + h - fl + 0.002;
-    const point = n.includes('brad') ? [[R, fl - 0.003], [R * 0.2, fl - 0.003], [0.0001, fl]] : centre ? [[R, fl - R * 0.9], [0.0001, fl]] : [[R, fl - R * 0.6 - 0.002], [0.0001, fl - 0.002]];
-    b.add(lathe([[R, 0], ...point.map(p => [p[0]!, p[1]!] as [number, number])], 28), mat(n.includes('twist') || n.includes('brad') ? '#2a4d8a' : 'steel', 0.3, 0.85), 0, yc, 0, 'drill_body');
-    if (!centre) flutes(b, b.group, R * 1.001, (fl - R * 0.8) * 0.98, 2, 3.5, Math.max(R * 0.18, 0.0002), yc + (fl - R * 0.8) / 2);
+    const point = n.includes('brad') ? 0.003 : R * (centre ? 0.9 : 0.6);
+    const length = fl - 0.002 - point;
+    const turns = centre ? 0.08 : length * Math.tan(PI/6) / (PI * D);
+    b.add(ground_body({ radius: R, length, teeth: 2, turns }), mat('#8391a9', 0.24, 0.9), 0, yc, 0, 'drill_body');
+    b.add(cyl(0.00001, n.includes('brad') ? R * 0.24 : R, point, 32), mat('steel'), 0, yc + length + point/2, 0, 'point');
     return b.group;
 }
 
@@ -187,13 +152,23 @@ function tap_ream(source: ModelSource, { h }: Dims): THREE.Group {
     const M = /M(\d+)/.exec(source.name)?.[1];
     const D = (M !== undefined ? parseFloat(M) : mm_of(source.name, 6)) * MM;
     const R = D / 2;
-    const thread = n.includes('tap') || n.includes('thread');
-    b.add(lathe([[0.0001, 0], [R * 0.9, 0], [R * 0.9, h * 0.35], [R, h * 0.36]]), mat('steel', 0.2), 0, y0, 0, 'shank');
-    b.add(box(R * 1.2, h * 0.07, R * 1.2), mat('chrome', 0.25), 0, y0 + h * 0.07, 0, 'drive_square').rotation.y = PI / 4;
-    const fl = h * 0.55;
-    b.add(cyl(R, R, fl, 28), mat(thread ? 'steel' : 'steel', 0.25, 0.9), 0, y0 + h * 0.36 + fl / 2, 0, 'cutting_body');
-    if (thread) for (let i = 0; i < Math.round(fl / (R * 0.5)); i++) b.add(new THREE.TorusGeometry(R * 1.0, R * 0.07, 6, 20), mat('steel', 0.25, 0.9), 0, y0 + h * 0.36 + i * R * 0.5 + 0.002, 0, 'thread').rotation.x = PI / 2;
-    flutes(b, b.group, R * 1.001, fl * 0.95, n.includes('reamer') ? 6 : 3, n.includes('reamer') ? 0.4 : 0.08, R * 0.1, y0 + h * 0.36 + fl / 2);
+    const tap = n.startsWith('tap');
+    const mill = n.includes('thread mill');
+    const pitch = M === '4' ? 0.7*MM : MM;
+    const cut_length = mill ? 12*MM : tap ? 20*pitch : h*0.5;
+    const shank = mill ? 3*MM : R*0.9;
+    const neck = h-cut_length;
+    const square = tap ? 8*MM : 0;
+    const cutting = mill ? 1.95*MM : R;
+    if (tap) {
+        b.add(box(shank*1.35,square,shank*1.35),mat('steel'),0,y0+square/2,0,'drive_square');
+    }
+    const relief = mill ? 1.5*MM : shank*0.88;
+    b.add(lathe([[0,square],[shank,square],[shank,neck-9*MM],[relief,neck-6*MM],[relief,neck-0.5*MM],
+        [cutting,neck],[0,neck]]),mat('steel'),0,y0,0,'shank');
+    b.add(ground_body({ radius:cutting,length:cut_length,teeth:tap || mill ? 3 : 6,
+        turns:mill ? 0.36 : tap ? 0 : 0.12, pitch:tap || mill ? pitch : undefined,tap }),
+        mat(mill ? 'carbide' : 'steel'),0,y0+neck,0,'cutting_body');
     return b.group;
 }
 
@@ -254,18 +229,29 @@ function knife(source: ModelSource, { h }: Dims): THREE.Group {
     if (n.includes('diamond')) {
         b.add(cyl(0.0015, 0.0015, h * 0.2, 12), mat('steel', 0.2), 0, y0 + h * 0.72, 0, 'stylus');
         b.add(cyl(0.0006, 0.0015, 0.0025, 12), mat('chrome', 0.02), 0, y0 + h * 0.84, 0, 'diamond');
-    } else if (n.includes('crease')) {
-        const wheel = b.pivot('creasing_wheel', 0, y0 + h * 0.7, 0, { kind: 'spin', axis: 'x', per_click_rad: 0.6 });
-        b.add(cyl(0.006, 0.006, 0.0014, 28), mat('steel', 0.25), 0, 0, 0, 'wheel', wheel).rotation.z = PI / 2;
-        b.add(box(0.0016, 0.012, 0.004), mat('steel'), 0.003, 0, 0, 'fork', wheel.parent!);
-        b.add(box(0.0016, 0.012, 0.004), mat('steel'), -0.003, 0, 0, 'fork', wheel.parent!);
+    } else if (n.includes('creas')) {
+        const axle = y0 + h * 0.76;
+        const wheel = b.pivot('creasing_wheel', 0, axle, 0, { kind: 'spin', axis: 'x', per_click_rad: 0.6 });
+        wheel.scale.setScalar(MM);
+        b.add(lathe([[1,-1],[6,-1],[8,-0.45],[8.2,0],[8,0.45],[6,1],[1,1],[1,-1]]),
+            mat('steel'),0,0,0,'rim',wheel).rotation.z = PI / 2;
+        for (const side of [-1,1]) {
+            b.add(rbox(0.0018,0.012,0.005,0.0007),mat('steel'),side*0.0024,axle-0.004,0,'fork');
+            for (let i=0; i<5; i++) {
+                const angle = 2*PI*i/5;
+                b.add(cyl(0.85,0.85,0.1,16),mat('black_oxide'),side,4*Math.cos(angle),4*Math.sin(angle),'recess',wheel).rotation.z = PI/2;
+            }
+        }
+        b.add(cyl(0.001,0.001,0.007,20),mat('brass'),0,axle,0,'axle').rotation.z = PI/2;
     } else {
+        const degrees = Number(n.match(/(30|45|60) degree/)?.[1] ?? 45);
         const swivel = b.pivot('blade_swivel', 0, y0 + h * 0.62, 0, { kind: 'spin', axis: 'y', per_click_rad: 0.5 });
-        b.add(cyl(0.0035, 0.0035, h * 0.12, 16), mat('steel', 0.25), 0, h * 0.06, 0, 'pin', swivel);
-        const blade = new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(0.0095, -0.0006), new THREE.Vector2(0.0092, 0.0016), new THREE.Vector2(0.0, 0.0026)]);
-        const geo = new THREE.ExtrudeGeometry(blade, { depth: 0.0004, bevelEnabled: false });
-        geo.rotateX(-PI / 2);
-        b.add(geo, mat('chrome', 0.15), 0.0012, h * 0.1, -0.001, 'blade', swivel);
+        swivel.scale.setScalar(MM);
+        b.add(cyl(3.5,3.5,7,32),mat('steel'),0,3.5,0,'pin',swivel);
+        b.add(cyl(3.7,3.7,1.8,32),mat(degrees === 30 ? '#e5bc29' : degrees === 45 ? '#c33729' : '#2269b3'),0,5,0,'band',swivel);
+        const rise = 4 * Math.tan(degrees * PI / 180);
+        b.add(extrude([[-2,7],[2,7],[2,13+rise],[-2,13]],0.8,0.06),mat('steel'),0,0,0,'blade',swivel);
+        b.add(extrude([[-2,12],[2,12+rise],[2,13+rise],[-2,13]],0.84),mat('chrome'),0,0,0,'bevel',swivel);
     }
     return b.group;
 }
@@ -320,94 +306,6 @@ function bit_set(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     lid.rotation.x = -1.9;
     b.add(rbox(w, 0.01, d, 0.004), mat('#2a2d33', 0.5, 0.2), 0, 0.005, d / 2, 'lid_shell', lid);
     b.add(rbox(0.012, 0.004, 0.018, 0.001), mat('chrome'), 0, 0.002, d + 0.0, 'latch', lid);
-    return b.group;
-}
-
-function collet(source: ModelSource, { h }: Dims): THREE.Group {
-    const b = new Builder();
-    const n = source.name.toLowerCase();
-    const y0 = -h / 2;
-    const er = parseInt(/er(\d+)/i.exec(source.name)?.[1] ?? '16', 10);
-    const R = (er * 1.0 + 1) / 2 * MM * 0.95;
-    const Rs = Math.min(R, h * 0.5);
-    const bore = Math.min(mm_of(source.name, 6) * MM / 2, Rs * 0.8);
-    void n;
-    b.add(lathe([[bore, 0], [Rs * 0.8, 0], [Rs * 0.9, h * 0.1], [Rs, h * 0.35], [Rs, h * 0.7], [Rs * 0.82, h * 0.78], [Rs * 0.82, h * 0.9], [Rs * 0.9, h], [bore, h]], 48), mat('steel', 0.25, 0.9), 0, y0, 0, 'collet');
-    b.add(cyl(Rs * 1.001, Rs * 1.001, h * 0.05, 48), mat('abs_black'), 0, y0 + h * 0.84, 0, 'groove');
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; b.add(box(0.0006, h * 0.9, Rs * 0.9), mat('abs_black'), Math.cos(a) * Rs * 0.5, y0 + h * (i % 2 === 0 ? 0.55 : 0.45), Math.sin(a) * Rs * 0.5, 'slot').rotation.y = -a; }
-    return b.group;
-}
-
-function collet_nut(source: ModelSource, { w, h, d }: Dims): THREE.Group {
-    const b = new Builder();
-    const n = source.name.toLowerCase();
-    const y0 = -h / 2;
-    if (n.includes('wrench')) {
-        for (const s of [-1, 1]) {
-            const wr = b.add(cyl(0.004, 0.004, d * 0.9, 10), mat('steel', 0.3, 0.9), s * w * 0.15, y0 + 0.004, 0, 'handle');
-            wr.rotation.x = PI / 2;
-            b.add(lathe([[0.0073, 0], [0.0095, 0], [0.0095, 0.006], [0.0073, 0.006]], 6), mat('steel', 0.3, 0.9), s * w * 0.15, y0 + 0.001, d * 0.45, 'jaw');
-        }
-        return b.group;
-    }
-    if (n.includes('rack')) {
-        b.add(rbox(w, h * 0.5, d, 0.004), mat('wood'), 0, y0 + h * 0.25, 0, 'rack');
-        for (let i = 0; i < 5; i++) b.add(cyl(0.0065, 0.0065, h * 0.45, 20), mat('steel', 0.25, 0.9), -w * 0.35 + i * w * 0.175, y0 + h * 0.6, 0, 'collet');
-        return b.group;
-    }
-    const R = Math.min(w, d) * 0.48;
-    b.add(lathe([[R * 0.6, 0], [R, 0], [R, h * 0.7], [R * 0.9, h * 0.9], [R * 0.7, h], [R * 0.55, h * 0.6], [R * 0.6, h * 0.3]], 6), mat('steel', 0.3, 0.9), 0, y0, 0, 'nut');
-    b.add(lathe([[R * 0.62, 0], [R * 1.0, 0.0]], 6), mat('black_oxide'), 0, y0, 0, 'bottom');
-    for (let i = 0; i < 12; i++) b.add(cyl(R * 0.04, R * 0.04, h * 0.7, 6), mat('abs_black'), Math.cos((i / 12) * PI * 2) * R * 1.0, y0 + h * 0.35, Math.sin((i / 12) * PI * 2) * R * 1.0, 'knurl');
-    return b.group;
-}
-
-function collet_set(source: ModelSource, { w, h, d }: Dims): THREE.Group {
-    const b = new Builder();
-    const y0 = -h / 2;
-    b.add(rbox(w, h * 0.6, d, 0.004), mat('wood'), 0, y0 + h * 0.3, 0, 'block');
-    const n = 8;
-    const er = parseInt(/er(\d+)/i.exec(source.name)?.[1] ?? '16', 10);
-    for (let i = 0; i < n; i++) {
-        const x = -w * 0.4 + i * (w * 0.8 / (n - 1));
-        for (const z of [-1, 1]) {
-            if (z === 1 && i > 3) continue;
-            b.add(cyl(er * 0.00055, er * 0.00055, h * 0.55, 24), mat('steel', 0.25, 0.9), x, y0 + h * 0.62, z * d * 0.22, 'collet');
-            b.add(cyl(er * 0.0003, er * 0.0003, 0.001, 16), mat('abs_black'), x, y0 + h * 0.9, z * d * 0.22, 'bore');
-        }
-    }
-    return b.group;
-}
-
-/** BT30 / ISO30 style holders: the 7:24 taper, a flange with V-groove and drive slots, a collet nut, a pull stud. */
-function tool_holder(source: ModelSource, { w, h }: Dims): THREE.Group {
-    const b = new Builder();
-    const n = source.name.toLowerCase();
-    const y0 = -h / 2;
-    const iso = /iso(\d+)/.exec(n);
-    const size = iso !== null ? parseInt(iso[1]!, 10) : 30;
-    const taper_r = Math.min(size * 0.0003 + 0.002, w * 0.38);
-    if (n.includes('stand')) {
-        b.add(rbox(w, h * 0.1, w, 0.004), mat('black_oxide', 0.4, 0.6), 0, y0 + h * 0.05, 0, 'base');
-        b.add(cyl(0.006, 0.006, h * 0.55, 16), mat('steel'), 0, y0 + h * 0.37, 0, 'post');
-        b.add(lathe([[0.012, 0], [0.026, 0], [0.026, h * 0.08], [0.012, h * 0.22]], 24), mat('black_oxide', 0.4, 0.6), 0, y0 + h * 0.65, 0, 'cradle');
-        return b.group;
-    }
-    if (n.includes('pull stud')) {
-        b.add(lathe([[0.0001, 0], [0.005, 0], [0.005, h * 0.12], [0.0035, h * 0.16], [0.0035, h * 0.35], [0.007, h * 0.4], [0.0075, h * 0.55], [0.0055, h * 0.65], [0.0055, h * 0.7]]), mat('black_oxide', 0.35, 0.8), 0, y0 + h * 0.15, 0, 'stud');
-        return b.group;
-    }
-    const nut_h = h * 0.22;
-    const fl_y = y0 + h * 0.46;
-    const taper = lathe([[0.0001, 0], [taper_r * 0.62, 0], [taper_r, h * 0.3]], 40);
-    b.add(taper, mat('black_oxide', 0.3, 0.85), 0, fl_y, 0, 'taper');
-    b.add(cyl(0.0042, 0.0042, h * 0.12, 12), mat('steel'), 0, fl_y - h * 0.05, 0, 'pull_stud');
-    b.add(new THREE.SphereGeometry(0.006, 12, 8), mat('steel'), 0, fl_y - h * 0.11, 0, 'stud_head');
-    const fl_r = taper_r * 1.4;
-    b.add(lathe([[0.0001, 0], [fl_r, 0], [fl_r, h * 0.05], [fl_r * 0.88, h * 0.07], [fl_r, h * 0.09], [fl_r, h * 0.12]], 40), mat('black_oxide', 0.3, 0.85), 0, fl_y + h * 0.3, 0, 'flange');
-    for (const s of [-1, 1]) b.add(box(fl_r * 0.5, h * 0.06, 0.007), mat('#101214', 0.4), 0, fl_y + h * 0.35, s * fl_r * 1.02, 'drive_slot');
-    b.add(lathe([[0.0001, 0], [fl_r * 0.7, 0], [fl_r * 0.7, h * 0.18], [fl_r * 0.55, h * 0.24]], 40), mat('black_oxide', 0.3, 0.85), 0, fl_y + h * 0.42, 0, 'body');
-    b.add(lathe([[fl_r * 0.4, 0], [fl_r * 0.8, 0], [fl_r * 0.8, nut_h * 0.8], [fl_r * 0.5, nut_h]], 6), mat('steel', 0.3, 0.9), 0, y0 + h - nut_h, 0, 'nut');
     return b.group;
 }
 

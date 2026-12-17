@@ -60,6 +60,7 @@
         <img class="shop__photo" :src="thumb_url(product.id)" :alt="product.name" @error="hide_broken" />
         <div class="shop__buybox">
           <h3>{{ product.name }}</h3>
+          <MachineClassBadge v-if="product.machine !== null" :machine_class="product.machine.class" />
           <p>{{ product.blurb }}</p>
           <dl class="shop__facts">
             <dt>Size</dt><dd>{{ product.size_mm[0] }} x {{ product.size_mm[1] }} x {{ product.size_mm[2] }} mm</dd>
@@ -91,6 +92,7 @@
           </a>
           <div class="shop__card-body">
             <a href="#" class="shop__name" :data-testid="`product-${entry.id}`" @click.prevent="product_id = entry.id"><strong>{{ entry.name }}</strong></a>
+            <MachineClassBadge v-if="entry.machine !== null" :machine_class="entry.machine.class" />
             <small>{{ entry.size_mm[0] }} x {{ entry.size_mm[1] }} x {{ entry.size_mm[2] }} mm</small>
             <small v-if="entry.warning" class="shop__warning">{{ entry.warning }}</small>
           </div>
@@ -117,6 +119,7 @@ import { computed, ref, watch } from 'vue';
 
 // Ours
 import type { MachineSummary, Order, OrderLine, ShopEntry } from '@shared-types/generated';
+import MachineClassBadge from './MachineClassBadge.vue';
 import { embed_url } from '../../workshop/computer_apps';
 import { search_shop, shop_categories } from '../../workshop/shop_search';
 

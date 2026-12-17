@@ -13,6 +13,16 @@ describe('status reply', () => {
         const report = parse_report('<Run|MPos:1,2,3|WPos:1,2,3|F:600.0,900.0,50.0|S:0.8000|L:0.4000|SD:12,40>');
         expect(report).toMatchObject({ current_feed: 600, requested_feed: 900, override_percent: 50, laser_power: 0.4, job: { elapsed_s: 12, percent: 40 } });
     });
+    it('keeps a malformed feed field unavailable without touching other fields', () => {
+        for (const bad of ['600,,85', '1200', '1,2,3,4', 'x,85', ',85']) {
+            const report = parse_report(`<Idle|MPos:1,2,3|F:${bad}|S:5>`);
+            expect(report).toMatchObject({ state: 'Idle', machine_mm: [1, 2, 3], s_value: 5, current_feed: null, requested_feed: null, override_percent: null });
+        }
+        expect(parse_report('<Alarm|MPos:1,2,3>')).toMatchObject({ state: 'Alarm', override_percent: null });
+    });
+    it('rejects an axis vector with a missing entry instead of shifting columns', () => {
+        expect(parse_report('<Idle|MPos:1,,3|WPos:1,2,3>')).toMatchObject({ machine_mm: null, work_mm: [1, 2, 3] });
+    });
     it('ignores other text', () => { expect(parse_report('ok')).toBeNull(); });
 });
 

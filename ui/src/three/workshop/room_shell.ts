@@ -78,6 +78,9 @@ export class RoomShell {
         this.window_and_clock(span);
         this.lamps(span);
         this.furniture(span);
+        for (const child of this.group.children) {
+            if (child instanceof THREE.Mesh || child instanceof THREE.Group) child.userData.obstruction = child instanceof THREE.Mesh && child.geometry instanceof THREE.PlaneGeometry ? 'face' : 'furniture';
+        }
         this.tick(this.mode);
     }
 

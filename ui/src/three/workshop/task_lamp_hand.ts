@@ -3,8 +3,10 @@ import * as THREE from 'three';
 
 // Ours
 import type { BenchFrame } from './workshop_layout';
-import type { DeskRect } from './task_lamp_light';
-import { trace_desk, warm_pixels } from './task_lamp_light';
+import type { DeskRect, LampSource } from './task_lamp_light';
+import { desk_occluders, trace_desk, warm_pixels } from './task_lamp_light';
+import { lamp_picture_key, type LampLightCache, type LampPicture } from './lamp_light_cache';
+import type { IdleWork } from './idle_work';
 import type { LampRig } from './task_lamp';
 import { apply_pose, cutoff_of, lamp_source, save_pose } from './task_lamp';
 import type { JointName } from './task_lamp_pose';
@@ -177,11 +179,21 @@ function occluder_boxes(groups: ReadonlyMap<string, THREE.Group>, except: THREE.
     return boxes;
 }
 
+/** What lets lamp light be reused and refined later: the picture cache, the idle-time queue and a redraw request. */
+export interface LampLighting { cache: LampLightCache; idle: IdleWork; wake: () => void }
+
+/** One picture size and the key of its trace. */
+interface PicturePlan { nx: number; ny: number; key: string }
+
 /**
  * Lights things from a lamp: a spot light for the items, and a traced picture of the light on the desk top
  * (rays from the bulb to every texel, stopped by boxes standing on the desk, so things throw soft shadows).
+ *
+ * With `lighting`, a resting lamp first shows a picture it already traced for the same pose and surroundings; otherwise
+ * it shows a coarse trace at once and the fine one is traced in idle time (progressive refinement), so a room rebuild
+ * never waits for the full-detail trace. Without it (tests), the fine trace runs at once as before.
  */
-export function relight_lamp(item_group: THREE.Group, rig: LampRig, room: THREE.Object3D, groups: ReadonlyMap<string, THREE.Group>, frames: readonly BenchFrame[], is_resting: boolean): void {
+export function relight_lamp(item_group: THREE.Group, rig: LampRig, room: THREE.Object3D, groups: ReadonlyMap<string, THREE.Group>, frames: readonly BenchFrame[], is_resting: boolean, lighting?: LampLighting): void {
     const { bulb, axis } = lamp_source(rig);
     const cutoff = cutoff_of(rig.model);
     if (rig.light === null) {
@@ -197,11 +209,41 @@ export function relight_lamp(item_group: THREE.Group, rig: LampRig, room: THREE.
     const frame = frames.find(candidate => foot.x >= candidate.left_x - 0.01 && foot.x <= candidate.left_x + candidate.width + 0.01 && Math.abs(foot.z) <= candidate.depth / 2 + 0.01);
     if (frame === undefined || Math.abs(frame.height - foot.y) > 0.02) { if (rig.pool !== null) rig.pool.visible = false; return; }
     const desk: DeskRect = { x0: frame.left_x, x1: frame.left_x + frame.width, z0: -frame.depth / 2, z1: frame.depth / 2, y: frame.height };
-    const texels = is_resting ? TEXELS_RESTING : TEXELS_MOVING;
-    const nx = Math.max(8, Math.round(frame.width * texels));
-    const ny = Math.max(8, Math.round(frame.depth * texels));
-    const irradiance = trace_desk({ bulb, axis, cutoff, radius: rig.model.source_r }, desk, occluder_boxes(groups, item_group), nx, ny);
-    const texture = new THREE.DataTexture(warm_pixels(irradiance), nx, ny, THREE.RGBAFormat);
+    const source: LampSource = { bulb, axis, cutoff, radius: rig.model.source_r };
+    const occluders = desk_occluders(source, desk, occluder_boxes(groups, item_group));
+    const plan = (texels: number): PicturePlan => {
+        const nx = Math.max(8, Math.round(frame.width * texels));
+        const ny = Math.max(8, Math.round(frame.depth * texels));
+        return { nx, ny, key: lamp_picture_key(source, desk, occluders, nx, ny) };
+    };
+    const trace = ({ nx, ny, key }: PicturePlan): LampPicture => {
+        const picture = { nx, ny, pixels: warm_pixels(trace_desk(source, desk, occluders, nx, ny)) };
+        lighting?.cache.set(key, picture);
+        return picture;
+    };
+    const show = (picture: LampPicture): void => show_pool(rig, room, frame, picture);
+    const fine = plan(is_resting ? TEXELS_RESTING : TEXELS_MOVING);
+    if (lighting === undefined) { show(trace(fine)); return; }
+    const item_id = String((item_group.userData as { item_id?: string }).item_id ?? '');
+    const ready = lighting.cache.get(fine.key);
+    if (ready !== undefined || !is_resting) {
+        lighting.idle.cancel(`lamp:${item_id}`);
+        show(ready ?? trace(fine));
+        return;
+    }
+    const coarse = plan(TEXELS_MOVING);
+    show(lighting.cache.get(coarse.key) ?? trace(coarse));
+    lighting.idle.schedule(`lamp:${item_id}`, () => {
+        // A rebuilt room has a new lamp, which scheduled its own refinement under this key; this one is then gone.
+        if (rig.pool?.parent === null || rig.pool?.parent === undefined) return;
+        show(trace(fine));
+        lighting.wake();
+    });
+}
+
+/** Puts a traced picture on the lamp's pool of light, creating the pool the first time. */
+function show_pool(rig: LampRig, room: THREE.Object3D, frame: BenchFrame, { nx, ny, pixels }: LampPicture): void {
+    const texture = new THREE.DataTexture(pixels, nx, ny, THREE.RGBAFormat);
     texture.magFilter = THREE.LinearFilter;
     texture.minFilter = THREE.LinearFilter;
     texture.colorSpace = THREE.SRGBColorSpace;

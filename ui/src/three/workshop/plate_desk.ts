@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 // Ours
-import { paint_plate } from './bench_dressing';
+import { paint_plate } from './plate_face';
 import { PILE_SCALE, PLATE_AT, PLATE_D, PLATE_T, PLATE_W, build_cup, build_desk, build_pen, build_slab, build_stencil, pen_pose, pen_rest, seeded } from './plate_desk_props';
 import { PENS, STENCILS, panel_of, pen_of } from '../../workshop/plate_style';
 import type { PlateLook } from '../../workshop/plate_style';

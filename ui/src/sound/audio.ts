@@ -14,6 +14,7 @@ export interface NodeLike {
 export interface OscillatorLike extends NodeLike {
     type: OscillatorType;
     frequency: ParamLike;
+    setPeriodicWave(wave: unknown): void;
     start(at: number): void;
     stop(at: number): void;
 }
@@ -29,6 +30,7 @@ export interface FilterLike extends NodeLike {
     type: BiquadFilterType;
     frequency: ParamLike;
     Q: ParamLike;
+    gain: ParamLike;
 }
 
 export interface GainLike extends NodeLike {
@@ -46,6 +48,8 @@ export interface AudioLike {
     state?: string;
     resume?: () => Promise<void>;
     createOscillator(): OscillatorLike;
+    /** A repeating waveform from the cosine and sine amplitude of each harmonic. */
+    createPeriodicWave(real: Float32Array, imag: Float32Array, constraints: { disableNormalization: boolean }): unknown;
     createGain(): GainLike;
     createBiquadFilter(): FilterLike;
     createBufferSource(): NoiseLike;

@@ -21,7 +21,7 @@ describe('workshop layout', () => {
         const first = frames[0];
         const second = frames[1];
         if (first === undefined || second === undefined) throw new Error('missing frame');
-        expect(second.left_x - (first.left_x + first.width)).toBeCloseTo(0.125, 6);
+        expect(second.left_x - (first.left_x + first.width)).toBeCloseTo(0.0625, 6);
         expect(first.left_x + (second.left_x + second.width - first.left_x) / 2).toBeCloseTo(0, 6);
     });
 

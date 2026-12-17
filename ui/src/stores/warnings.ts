@@ -74,6 +74,8 @@ export const use_warnings_store = defineStore('warnings', () => {
             }
             seen_generation = generation;
         }
+        // Most snapshots carry no warnings: skip the filter and Set allocations at the snapshot rate.
+        if (warnings.length === 0 && active_ids.size === 0) return;
         add(warnings.filter(warning => by_id.has(warning.warning_id) || !active_ids.has(warning.warning_id)), true);
         active_ids = new Set(warnings.map(warning => warning.warning_id));
     }

@@ -1,16 +1,17 @@
 <template>
-  <div class="computer" role="dialog" aria-modal="true" aria-label="Computer screen" data-testid="computer" @keydown.esc="on_escape">
+  <div class="computer" role="dialog" aria-modal="true" aria-label="Computer screen" data-testid="computer" @click.self="emit('close')" @keydown.esc.stop="on_escape">
     <div class="computer__laptop">
-      <div class="computer__screen pixel-os" :style="CURSORS">
-        <div ref="desktop" class="computer__desktop" data-testid="desktop" @pointerdown="on_desktop_press">
+      <div ref="lit" class="computer__screen pixel-os" :style="CURSORS">
+        <div ref="desktop" tabindex="-1" class="computer__desktop" data-testid="desktop" @pointerdown="on_desktop_press">
           <DesktopWallpaper />
           <div ref="icon_layer" class="computer__icons">
-            <button v-for="entry in apps" :key="entry.id" type="button" class="computer__icon" :class="{ 'computer__icon--selected': selected === entry.id }" :data-testid="`icon-${entry.id}`" @click="open(entry.id)">
+            <button v-for="entry in apps" :key="entry.id" type="button" class="computer__icon" :class="{ 'computer__icon--selected': selected === entry.id }" :data-testid="`icon-${entry.id}`" @click="open(entry.id, $event)">
               <PixelSprite :sprite="app_icon(entry.id)" :scale="3" /><span class="computer__icon-label">{{ entry.title }}</span>
             </button>
           </div>
           <DesktopWindow
             v-for="entry in state.windows"
+            :ref="element => keep_window(entry.id, element)"
             v-show="!entry.is_minimised"
             :id="entry.id"
             :key="entry.id"
@@ -21,26 +22,39 @@
             :z="entry.z"
             :is_focused="state.focused === entry.id"
             :is_maximised="entry.is_maximised"
-            @focus="focus(entry.id)"
-            @minimise="state = minimise_window(state, entry.id)"
-            @maximise="state = toggle_maximise(state, entry.id)"
+            :is_hidden="is_hidden(state, entry.id)"
+            @focus="session.focus(entry.id)"
+            @minimise="minimise(entry.id)"
+            @maximise="session.maximise(entry.id)"
             @close="close(entry.id)"
-            @drag="(kind, from, delta) => drag(entry.id, kind, from, delta)"
+            @drag="(kind, from, delta) => session.drag(entry.id, { kind, from, delta })"
+            @drag_end="session.drag_end"
           >
-            <template v-if="source_of(entry.id)?.kind === 'slot'"><slot :name="entry.id" /></template>
+            <template v-if="!session.is_started(entry.id)" />
+            <template v-else-if="source_of(entry.id)?.kind === 'slot'"><slot :name="entry.id" :open_app="open" /></template>
             <iframe v-else-if="source_of(entry.id)?.kind === 'page'" class="computer__page" :title="title_of(entry.id)" :src="page_url(entry.id)" />
             <FeedsSpeedsApp v-else-if="entry.id === 'feeds'" />
             <NotesApp v-else-if="entry.id === 'notes'" />
             <CalculatorApp v-else-if="entry.id === 'calculator'" />
           </DesktopWindow>
         </div>
-        <DesktopTaskbar ref="taskbar" :apps="apps" :windows="state.windows" :focused="state.focused" :now="now" @open="open" @task="on_task" @show_desktop="state = minimise_all(state)" @close_lid="emit('close')" />
+        <DesktopTaskbar ref="taskbar" :apps="apps" :windows="state.windows" :focused="state.focused" :now="now" @open="open" @task="on_task" @show_desktop="session.show_desktop" @close_lid="emit('shut')" />
+        <div v-if="is_dropping" class="computer__drop" role="status" data-testid="computer-drop">
+          <strong>{{ drop_label === undefined ? 'Drop to open without a machine' : `Drop to edit for ${drop_label}` }}</strong>
+          <span>One G-code file, up to 4 MiB. It opens as a local draft: nothing is saved to a card and nothing starts.</span>
+        </div>
+        <div v-if="notice !== null" class="computer__notice" data-testid="computer-notice">
+          <p role="status">{{ notice }}</p>
+          <button type="button" class="computer__lid" aria-label="Dismiss this message" data-testid="computer-notice-close" @click="emit('dismiss')">OK</button>
+        </div>
         <div class="computer__glass" aria-hidden="true" />
       </div>
       <div class="computer__chin">
         <span class="computer__led" aria-hidden="true" />
         <span class="computer__brand">{{ device_name }}</span>
-        <button type="button" class="computer__lid" data-testid="computer-close" @click="emit('close')">Close lid (Esc)</button>
+        <button v-if="can_pair && state.windows.length > 1" type="button" class="computer__lid" title="Tile the two most recently used programs" data-testid="computer-pair" @click="session.pair">Tile two</button>
+        <button type="button" class="computer__lid" data-testid="computer-back" @click="emit('close')">Back to room</button>
+        <button type="button" class="computer__lid" data-testid="computer-close" @click="emit('shut')">Close lid</button>
       </div>
     </div>
   </div>
@@ -48,7 +62,8 @@
 
 <script setup lang="ts">
 // External
-import { computed, inject, onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, inject, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import type { ComponentPublicInstance } from 'vue';
 
 // Ours
 import CalculatorApp from './CalculatorApp.vue';
@@ -60,8 +75,11 @@ import FeedsSpeedsApp from './FeedsSpeedsApp.vue';
 import NotesApp from './NotesApp.vue';
 import PixelSprite from './desktop/PixelSprite.vue';
 import { ARROW_CURSOR, HAND_CURSOR, app_icon } from '../../workshop/pixel_art/desktop_icons';
-import { close_window, empty_desktop, focus_window, minimise_all, minimise_window, move_window, open_window, resize_window, toggle_maximise, window_of } from '../../workshop/desktop_windows';
-import type { DesktopArea, DesktopRect, DesktopState } from '../../workshop/desktop_windows';
+import { window_of } from '../../workshop/desktop_windows';
+import type { DesktopArea } from '../../workshop/desktop_windows';
+import { is_hidden } from '../../workshop/desktop_restore';
+import { use_desktop_session } from '../../workshop/use_desktop_session';
+import { use_services } from '../../services';
 import { embed_url, visible_apps } from '../../workshop/computer_apps';
 import type { AppSource } from '../../workshop/computer_apps';
 import { sprite_cursor } from '../../workshop/pixel_art/sprite';
@@ -72,11 +90,19 @@ import '../../styles/pixel_os.css';
 interface Props {
     /** The control-software icon appears after the first machine order and stays (plan 20 section 20.3). */
     has_control: boolean;
+    /** The laptop in the room; its windows are kept under this name. */
+    laptop_id?: string;
     /** Name printed under the screen. */
     device_name?: string;
+    /** A file from the real desktop is being dragged over the page. */
+    is_dropping?: boolean;
+    /** The machine and bench a dropped program would be for; none when no live machine is linked. */
+    drop_label?: string;
+    /** Something to tell the player on the laptop itself. */
+    notice?: string | null;
 }
-const props = withDefaults(defineProps<Props>(), { device_name: 'Laptop' });
-const emit = defineEmits<{ close: [] }>();
+const props = withDefaults(defineProps<Props>(), { device_name: 'Laptop', laptop_id: undefined, drop_label: undefined, notice: null });
+const emit = defineEmits<{ close: []; shut: []; file_drag: []; dismiss: [] }>();
 
 /** The pixel mouse pointers, handed to the theme as CSS variables. */
 const CURSORS = {
@@ -86,10 +112,14 @@ const CURSORS = {
 
 const preferences = inject(ui_preferences_key, undefined);
 const apps = computed(() => visible_apps(props.has_control, preferences?.value.developer_mode));
-const state = ref<DesktopState>(empty_desktop());
+const allowed = computed(() => new Set(apps.value.map(entry => entry.id)));
+const session = use_desktop_session({ laptop_id: props.laptop_id, allowed: () => allowed.value, measure: area, storage: use_services().workshop_desktops });
+const { state, can_pair } = session;
 /** The icon last clicked, drawn highlighted as on a real desktop. */
 const selected = ref<string | null>(null);
 const desktop = ref<HTMLElement | null>(null);
+/** The lit screen inside the laptop's frame: the only place a file can be dropped. */
+const lit = ref<HTMLElement | null>(null);
 const icon_layer = ref<HTMLElement | null>(null);
 const taskbar = ref<InstanceType<typeof DesktopTaskbar> | null>(null);
 
@@ -97,20 +127,41 @@ const now = ref(new Date());
 const timer = window.setInterval(() => { now.value = new Date(); }, 15000);
 function on_message(event: MessageEvent): void {
     const data = event.data as { type?: string } | null;
-    if (event.origin !== window.location.origin || data?.type !== 'workshop-escape') return;
-    const frame = Array.from(document.querySelectorAll<HTMLIFrameElement>('.computer__page')).find(page => page.contentWindow === event.source);
+    if (event.origin !== window.location.origin || (data?.type !== 'workshop-escape' && data?.type !== 'workshop-file-drag')) return;
+    const frame = Array.from(desktop.value?.querySelectorAll<HTMLIFrameElement>('.computer__page') ?? []).find(page => page.contentWindow === event.source);
+    if (!frame) return;
+    if (data.type === 'workshop-file-drag') { emit('file_drag'); return; }
     step_back(frame?.closest<HTMLElement>('[data-window-id]')?.dataset.windowId ?? null);
 }
 /** A click into an embedded page never reaches this document; the page taking the focus is the sign of it. */
 function on_blur(): void {
-    window.setTimeout(() => {
+    window.clearTimeout(blur_timer);
+    blur_timer = window.setTimeout(() => {
         const owner = document.activeElement instanceof HTMLIFrameElement ? document.activeElement.closest<HTMLElement>('[data-window-id]') : null;
         const id = owner?.dataset.windowId;
-        if (id !== undefined && state.value.focused !== id) state.value = focus_window(state.value, id);
+        if (owner && desktop.value?.contains(owner) && id !== undefined) session.focus(id);
     }, 0);
 }
-onMounted(() => { window.addEventListener('message', on_message); window.addEventListener('blur', on_blur); });
-onBeforeUnmount(() => { window.clearInterval(timer); window.removeEventListener('message', on_message); window.removeEventListener('blur', on_blur); });
+let blur_timer = 0;
+let observer: ResizeObserver | null = null;
+onMounted(() => {
+    window.addEventListener('message', on_message);
+    window.addEventListener('blur', on_blur);
+    desktop.value?.focus({ preventScroll: true });
+    session.resized();
+    // Keeps even minimised windows reachable after rotating the display.
+    if (desktop.value && typeof ResizeObserver !== 'undefined') {
+        observer = new ResizeObserver(session.resized);
+        observer.observe(desktop.value);
+    }
+});
+onBeforeUnmount(() => {
+    observer?.disconnect();
+    window.clearTimeout(blur_timer);
+    window.clearInterval(timer);
+    window.removeEventListener('message', on_message);
+    window.removeEventListener('blur', on_blur);
+});
 
 /** The free desktop, measured now (the screen follows the browser window's size). */
 function area(): DesktopArea {
@@ -125,21 +176,34 @@ function source_of(id: string): AppSource | undefined { return apps.value.find(e
 function page_url(id: string): string { const source = source_of(id); return source?.kind === 'page' ? embed_url(source.path) : ''; }
 function title_of(id: string): string { return apps.value.find(entry => entry.id === id)?.title ?? id; }
 
+const windows = new Map<string, InstanceType<typeof DesktopWindow>>();
+/** Keeps the window components, to put the keys back inside one. */
+function keep_window(id: string, element: Element | ComponentPublicInstance | null): void {
+    if (element === null) windows.delete(id);
+    else windows.set(id, element as InstanceType<typeof DesktopWindow>);
+}
+/** After an activation by key, the keys go on inside the window. A mouse leaves the focus where it clicked. */
+function follow_keys(id: string, event?: Event): void {
+    if (event instanceof MouseEvent && event.detail === 0) void nextTick(() => windows.get(id)?.focus_inside());
+}
+
 /** Opens an app's window, or brings it forward when it is already open. */
-function open(id: string): void {
+function open(id: string, event?: Event): void {
     selected.value = id;
     if (window_of(state.value, id) === undefined) bench_sound.play('window_open');
-    state.value = open_window(state.value, id, area());
+    session.open(id);
+    follow_keys(id, event);
 }
-function focus(id: string): void { if (state.value.focused !== id) state.value = focus_window(state.value, id); }
-function close(id: string): void { bench_sound.play('window_close'); state.value = close_window(state.value, id); }
+defineExpose({ open: (id: string): void => open(id), lit });
+/** Hides a window; the keys stay on the desktop instead of getting lost. */
+function minimise(id: string): void { session.minimise(id); desktop.value?.focus({ preventScroll: true }); }
+function close(id: string): void { bench_sound.play('window_close'); session.close(id); desktop.value?.focus({ preventScroll: true }); }
 /** A taskbar button: forward when behind or minimised, minimised when already in front, as on a real taskbar. */
-function on_task(id: string): void {
+function on_task(id: string, event?: Event): void {
     taskbar.value?.close_menu();
-    state.value = state.value.focused === id ? minimise_window(state.value, id) : focus_window(state.value, id);
-}
-function drag(id: string, kind: 'move' | 'resize', from: DesktopRect, delta: { x: number; y: number }): void {
-    state.value = kind === 'move' ? move_window(state.value, id, from, delta, area()) : resize_window(state.value, id, from, delta, area());
+    if (state.value.focused === id) { session.minimise(id); return; }
+    session.focus(id);
+    follow_keys(id, event);
 }
 /** A press on the bare desktop folds the start menu, clears the icon highlight and takes the focus from the windows. */
 function on_desktop_press(event: PointerEvent): void {
@@ -147,17 +211,17 @@ function on_desktop_press(event: PointerEvent): void {
     const target = event.target as Element;
     if (target.closest('[data-window-id]') !== null) return;
     if (target.closest('button') === null) selected.value = null;
-    state.value = { ...state.value, focused: null };
+    session.blur();
 }
 /** Escape from a key press inside the computer. */
 function on_escape(event: KeyboardEvent): void {
     const owner = event.target instanceof Element ? event.target.closest<HTMLElement>('[data-window-id]') : null;
-    if (step_back(owner?.dataset.windowId ?? null)) event.stopPropagation();
+    step_back(owner?.dataset.windowId ?? null);
 }
 /** Escape folds the start menu, else minimises the window the keys are in, else closes the computer; true when it stayed open. */
 function step_back(window_id: string | null): boolean {
     if (taskbar.value?.close_menu() === true) return true;
-    if (window_id !== null && window_of(state.value, window_id)?.is_minimised === false) { state.value = minimise_window(state.value, window_id); return true; }
+    if (window_id !== null && window_of(state.value, window_id)?.is_minimised === false) { minimise(window_id); return true; }
     emit('close');
     return false;
 }
@@ -186,13 +250,14 @@ function step_back(window_id: string | null): boolean {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  /* Clip, not hidden: focus or a search must never scroll the screen out of its frame. */
+  overflow: clip;
   background: #0d1024;
   border: 4px solid #101118;
   box-shadow: 0 0 0 2px #3c4052;
 }
 
-.computer__desktop { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.computer__desktop { outline: none; position: relative; flex: 1; min-height: 0; overflow: clip; }
 
 /* Icons stand in columns down the left edge, top to bottom then left to right. */
 .computer__icons {
@@ -205,6 +270,8 @@ function step_back(window_id: string | null): boolean {
   grid-template-rows: repeat(auto-fill, 6.75rem);
   grid-auto-columns: 7.25rem;
   width: max-content;
+  max-width: 100%;
+  overflow: auto;
   gap: 0.25rem 0.5rem;
   padding: 0.75rem;
   align-content: start;
@@ -248,6 +315,40 @@ function step_back(window_id: string | null): boolean {
   box-shadow: inset 2px 2px 0 rgba(242, 230, 201, 0.06);
 }
 
+/* Over every window and embedded page while a file is dragged, so that the drop lands here and not in one of them. */
+.computer__drop {
+  position: absolute;
+  inset: 0;
+  z-index: 19999;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1rem;
+  text-align: center;
+  background: rgba(12, 14, 26, 0.88);
+  outline: 4px dashed var(--px-teal);
+  outline-offset: -16px;
+}
+.computer__drop strong { font-size: 1.4rem; overflow-wrap: anywhere; }
+
+/* A message from the laptop, above its windows and clear of the taskbar. */
+.computer__notice {
+  position: absolute;
+  right: 0.75rem;
+  bottom: 3.5rem;
+  z-index: 19998;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: min(32rem, calc(100% - 1.5rem));
+  padding: 0.6rem 0.75rem;
+  background: var(--px-face-raised);
+  border: var(--px) solid var(--px-ink);
+  box-shadow: var(--px-bevel-out);
+}
+.computer__notice p { flex: 1; margin: 0; overflow-wrap: anywhere; }
+
 /* The bezel under the screen, with the power light and the lid button. */
 .computer__chin {
   display: flex;
@@ -260,7 +361,7 @@ function step_back(window_id: string | null): boolean {
   color: #8d91a6;
 }
 .computer__led { width: 6px; height: 6px; background: #7fd17a; box-shadow: 0 0 0 2px #1d3a22; }
-.computer__brand { margin-right: auto; letter-spacing: 0.04em; }
+.computer__brand { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-right: auto; letter-spacing: 0.04em; }
 .computer__lid {
   height: 1.75rem;
   padding: 0 0.75rem;
@@ -274,4 +375,11 @@ function step_back(window_id: string | null): boolean {
 .computer__lid:hover { background: #474b60; }
 .computer__lid:active { box-shadow: inset 2px 2px 0 #1b1c25, inset -2px -2px 0 #565b72; }
 .computer__lid:focus-visible { outline: 2px dotted #f2a541; outline-offset: 2px; }
+@media (max-width: 640px), (max-height: 480px) {
+  .computer__laptop { width: 100%; height: 100%; padding: 4px 4px 0; }
+  .computer__chin { gap: 0.3rem; padding: 0 0.25rem; }
+  .computer__brand, .computer__led { display: none; }
+  .computer__lid { padding: 0 0.35rem; white-space: nowrap; }
+  .computer__icons { grid-template-rows: repeat(auto-fill, 6.25rem); }
+}
 </style>

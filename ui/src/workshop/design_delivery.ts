@@ -14,7 +14,7 @@ export function use_design_delivery(
     items: Readonly<Ref<readonly Item[]>>,
     problem: Ref<ServiceError | null>,
     describe: (error: ServiceError) => ServiceError,
-    send: (commands: WorkshopCommand[]) => Promise<{ is_ok: boolean }>,
+    send: (commands: WorkshopCommand[]) => Promise<{ is_ok: boolean; changed: string[] }>,
 ) {
     const designs = ref<MachineSummary[]>([]);
     function refuse(message: string): false {
@@ -28,7 +28,7 @@ export function use_design_delivery(
         designs.value = waiting_designs(listed.value.items, items.value);
     }
     /** Sends a wizard design to a bench in a parcel. */
-    async function order_design(machine_id: string): Promise<boolean> {
+    async function order_design(machine_id: string): Promise<string[] | false> {
         const design = designs.value.find(candidate => candidate.id === machine_id);
         if (design === undefined) return false;
         const size = await services.definitions.footprint(machine_id);
@@ -37,7 +37,7 @@ export function use_design_delivery(
         if (family === null) return refuse(`${design.name} declares no milling, printing, laser, plotting or pick and place process, so the workshop cannot tell what it is.`);
         const sent = await send([{ order_design: { machine_id, name: design.name, family, footprint_mm: size.value.size_mm, slot_id: null } }]);
         await load_designs();
-        return sent.is_ok;
+        return sent.is_ok && sent.changed;
     }
     return { designs, load_designs, order_design };
 }

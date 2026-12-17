@@ -6,6 +6,8 @@ import type { Item, ShopEntry } from '@shared-types/generated';
 import { label_sprite } from './bench_build';
 import { build_hanger } from './hanger_visual';
 import { build_item_visual } from './item_visual';
+import { build_plate_visual } from './plate_face';
+import { build_parcel_visual, parcel_source } from './parcel';
 import { build_stack_light, stack_light_state } from './stack_light';
 import { build_hood, has_hood } from './laptop_lid';
 import { build_power_rocker, has_switch } from './power_rocker';
@@ -20,7 +22,7 @@ export function build_item_group(item: Item, entry: ShopEntry, centre: Vec3, is_
     const h = entry.size_mm[2] / 1000;
     const group = new THREE.Group();
     group.name = `item:${item.item_id}`;
-    group.add(build_item_visual(entry));
+    group.add(entry.id === 'name_plate' ? build_plate_visual(item, entry) : entry.kind === 'parcel' ? build_parcel_visual(parcel_source(item, entry)) : build_item_visual(entry));
     const tag = label_sprite(item.name + (item.state.powered ? ' (on)' : ''));
     tag.name = 'label';
     tag.position.set(0, h / 2 + 0.06, 0);
@@ -37,6 +39,7 @@ export function build_item_group(item: Item, entry: ShopEntry, centre: Vec3, is_
     mount_controls(group, `model:${entry.id}`);
     group.position.set(centre.x, centre.y, centre.z);
     if (typeof item.location !== 'string' && 'surface' in item.location) group.rotation.y = -(item.location.surface.yaw_deg * Math.PI) / 180;
-    group.userData = { item_id: item.item_id };
+    if (typeof item.location !== 'string' && 'drawer' in item.location) group.rotation.y = -(item.location.drawer.yaw_deg * Math.PI) / 180;
+    group.userData = { item_id: item.item_id, on_wall: typeof item.location !== 'string' && 'wall' in item.location };
     return group;
 }

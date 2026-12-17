@@ -38,18 +38,42 @@ export class BoardControlService {
     /** The `/command` URL for a redirect URL such as `http://127.0.0.1:9015`. */
     public static command_url(redirect_url: string): string {
         const url = new URL(redirect_url);
-        url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
+        url.protocol = url.protocol === 'https:' || url.protocol === 'wss:' ? 'wss:' : 'ws:';
         url.pathname = '/command';
         return url.toString();
     }
 
     /** Connects to a board. */
     public connect(redirect_url: string, events: BoardConnectionEvents): BoardConnection {
-        const socket = this.socket_factory(BoardControlService.command_url(redirect_url));
-        socket.addEventListener('open', events.on_open);
-        socket.addEventListener('message', message => { if (typeof message.data === 'string') events.on_text(message.data); });
-        socket.addEventListener('close', () => events.on_close('closed'));
-        socket.addEventListener('error', () => events.on_close('connection failed'));
-        return { send: line => socket.send(framed(line)), close: () => socket.close() };
+        let active = true;
+        let socket: WebSocket;
+        // A failed handshake normally emits both error and close. A deliberate close
+        // may also have messages queued. Only a live owner can receive a callback.
+        const finish = (reason?: string): void => {
+            if (!active) return;
+            active = false;
+            socket?.close();
+            if (reason !== undefined) events.on_close(reason);
+        };
+        try {
+            socket = this.socket_factory(BoardControlService.command_url(redirect_url));
+        } catch (error) {
+            // Callers install their handle before handling a failed connection.
+            queueMicrotask(() => finish(error instanceof Error ? error.message : 'connection failed'));
+            return { send: () => undefined, close: () => finish() };
+        }
+        socket.addEventListener('open', () => { if (active) events.on_open(); });
+        socket.addEventListener('message', message => { if (active && typeof message.data === 'string') events.on_text(message.data); });
+        socket.addEventListener('close', () => finish('closed'));
+        socket.addEventListener('error', () => finish('connection failed'));
+        return {
+            send: line => {
+                if (!active) return;
+                if (socket.readyState > 1) { finish('closed'); return; }
+                try { socket.send(framed(line)); }
+                catch (error) { finish(error instanceof Error ? error.message : 'send failed'); }
+            },
+            close: () => finish(),
+        };
     }
 }

@@ -20,7 +20,8 @@
     </ErrorBoundary>
     <ErrorBoundary label="Processes"><ProcessHealthCard /></ErrorBoundary>
     <p>
-      Each board is the SmoothieV2 firmware running on this computer. Control software connects to its addresses as it would to a board on the
+      Each board is the SmoothieV2 firmware running on this computer, or in Fast emulation (Settings) the bench's own imitation of it, which
+      runs whole G-code moves and is not proof of firmware behaviour. Control software connects to its addresses as it would to a board on the
       network; only the ports are redirected, no network interface is created.
     </p>
     <PortRedirectExplainer />

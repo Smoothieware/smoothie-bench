@@ -33,7 +33,7 @@ describe('room game feel', () => {
     });
 
     it('puts a switch on machines and computers only, and says what it does', () => {
-        expect([has_switch(item(machine)), has_switch(item('computer')), has_switch(item('parcel'))]).toEqual([true, true, false]);
+        expect([has_switch(item(machine)), has_switch(item('computer')), has_switch(item('parcel'))]).toEqual([true, false, false]);
         expect(item_hint(item(machine), false, true)).toBe('Switch Mill on');
         expect(item_hint(item(machine, true), false, true)).toBe('Switch Mill off');
         expect(item_hint(item(machine), true)).toBe('Mill: step up to it');

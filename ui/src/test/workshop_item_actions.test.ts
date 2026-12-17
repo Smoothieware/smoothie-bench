@@ -11,8 +11,11 @@ const on_top = item({ surface: { slot: 's', x_mm: 1, y_mm: 2, yaw_deg: 30, stack
 describe('item actions', () => {
     it('turns both ways from where the item points', () => {
         expect(yaw_of(on_top)).toBe(30);
-        expect(command_of('left', on_top)).toEqual({ rotate_item: { item_id: 'i', yaw_deg: 15 } });
-        expect(command_of('rotate', on_top)).toEqual({ rotate_item: { item_id: 'i', yaw_deg: 45 } });
+        expect(command_of('left', on_top)).toEqual({ rotate_item: { item_id: 'i', yaw_deg: 25 } });
+        expect(command_of('rotate', on_top)).toEqual({ rotate_item: { item_id: 'i', yaw_deg: 35 } });
+        expect(command_of('rotate_eighth', on_top)).toEqual({ rotate_item: { item_id: 'i', yaw_deg: 75 } });
+        expect(command_of('left_eighth', on_top)).toEqual({ rotate_item: { item_id: 'i', yaw_deg: -15 } });
+        expect(command_of('reset_turn', on_top)).toEqual({ rotate_item: { item_id: 'i', yaw_deg: 0 } });
     });
     it('offers putting away and pinning only for loose things', () => {
         expect(abilities_of(on_top, [])).toMatchObject({ can_put_away: true, can_pin: true, is_pinned: false, can_duplicate: false });

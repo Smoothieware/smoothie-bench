@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 // Ours
-import { Builder, box, cyl, extrude, lathe, mat, rbox, tube, works } from './kit';
+import { Builder, box, cyl, extrude, helix, lathe, mat, rbox, tube, works } from './kit';
 import type { Dims, ModelRule, ModelSource } from './types';
 
 const PI = Math.PI;
@@ -14,14 +14,62 @@ function hardware(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const n = source.name.toLowerCase();
     const y0 = -h / 2;
     const steel = mat('steel', 0.3, 0.9);
-    const black = mat('#2c2e33', 0.5, 0.5);
     const hexnut = (x: number, z: number, r = 0.005) => b.add(lathe([[r * 0.5, 0], [r, 0], [r, r * 0.9], [r * 0.5, r * 0.9]], 6), steel, x, y0, z, 'nut');
-    if (n.includes('screws')) { for (let i = 0; i < 14; i++) { const x = ((i % 7) - 3) * 0.012, z = (Math.floor(i / 7) - 0.5) * 0.02, L = 0.01 + (i % 4) * 0.004; b.add(cyl(0.0012, 0.0012, L, 8), steel, x, y0 + 0.0013, z, 'screw_shank').rotation.z = PI / 2; b.add(cyl(0.003, 0.003, 0.0016, 12), steel, x - L / 2, y0 + 0.0013, z, 'screw_head').rotation.z = PI / 2; } b.add(rbox(w * 0.95, 0.001, d * 0.95, 0.0005), mat('#2a6ac8', 0.5), 0, y0 + 0.0005, 0, 'tray'); return b.group; }
+    if (source.id.startsWith('spare_hardware_screws_')) {
+        b.add(rbox(w,0.004,d,0.001),mat('#2862a3'),0,y0+0.002,0,'tray');
+        for (let i=0;i<6;i++) {
+            b.add(box(0.002,0.016,d),mat('#2862a3'),w*(i/5-0.5),y0+0.009,0,'divider');
+        }
+        for (const sign of [-1,1]) b.add(box(w,0.016,0.002),mat('#2862a3'),0,y0+0.009,sign*(d/2-0.001),'edge');
+        for (const [col,mm] of [2,3,4,6,8].entries()) {
+            const r = mm*0.0005;
+            for (const row of [-1,1]) {
+                const x = (col-2)*w/5;
+                const z = row*0.022;
+                const y = y0+0.004+r*1.65;
+                const length = 0.015+mm*0.002;
+                b.add(cyl(r,r,length,16),steel,x,y,z,'shank').rotation.x = PI/2;
+                b.add(helix(r,r*0.13,length,12),mat('chrome'),x,y,z-length/2,'thread').rotation.x = PI/2;
+                b.add(cyl(r*1.65,r*1.65,r*1.6,20),steel,x,y,z+length/2+r*0.8,'cap').rotation.x = PI/2;
+                b.add(cyl(r*0.85,r*0.85,0.0003,6),mat('abs_black'),x,y,z+length/2+r*1.6,'socket').rotation.x = PI/2;
+            }
+        }
+        return b.group;
+    }
     if (n.includes('nuts and washers')) { for (let i = 0; i < 8; i++) hexnut(-0.03 + (i % 4) * 0.018, (Math.floor(i / 4) - 0.5) * 0.02, 0.004 + (i % 3) * 0.001); for (let i = 0; i < 6; i++) b.add(lathe([[0.0025, 0], [0.006, 0], [0.006, 0.001], [0.0025, 0.001]], 22), mat('chrome'), -0.02 + (i % 3) * 0.02, y0 + Math.floor(i / 3) * 0.0012, 0.025, 'washer'); return b.group; }
     if (n.includes('inserts')) { for (let i = 0; i < 10; i++) b.add(lathe([[0.002, 0], [0.003, 0], [0.003, 0.006], [0.002, 0.006]], 12), mat('brass', 0.3, 0.9), -0.03 + (i % 5) * 0.015, y0, (Math.floor(i / 5) - 0.5) * 0.02, 'insert'); return b.group; }
     if (n.includes('bearings')) { for (let i = 0; i < 3; i++) { const br = b.pivot(`bearing_${i}`, -0.028 + i * 0.028, y0 + 0.004, 0, { kind: 'spin', axis: 'y', per_click_rad: 0.9 }); b.add(lathe([[0.004, 0], [0.011, 0], [0.011, 0.007], [0.004, 0.007]], 28), mat('chrome', 0.25, 1), 0, -0.0035, 0, 'outer_race', br); b.add(lathe([[0.004, 0], [0.0075, 0], [0.0075, 0.007], [0.004, 0.007]], 22), mat('#9fa4a9', 0.3, 0.9), 0, -0.0035, 0, 'inner_race', br); for (let k = 0; k < 7; k++) { const a = (k / 7) * PI * 2; b.add(new THREE.SphereGeometry(0.0016, 8, 6), mat('chrome'), Math.cos(a) * 0.0058, 0.0, Math.sin(a) * 0.0058, 'ball', br); } } return b.group; }
     if (n.includes('linear rails')) { b.add(box(w * 0.95, 0.012, 0.015), mat('#9fa4a9', 0.3, 0.9), 0, y0 + 0.006, 0, 'rail'); for (let i = 0; i < 12; i++) b.add(cyl(0.0015, 0.0015, 0.0005, 8), mat('#15171a'), -w * 0.42 + i * w * 0.077, y0 + 0.012, 0, 'bolt_hole'); const blk = b.pivot('carriage', 0, y0 + 0.014, 0, { kind: 'slide', axis: 'x', travel: w * 0.3 }); b.add(rbox(0.04, 0.016, 0.034, 0.002), mat('#2a6ac8', 0.4, 0.6), 0, 0.004, 0, 'block', blk); return b.group; }
-    if (n.includes('rods') || n.includes('lead screws') || n.includes('ball screws')) { const screw = !n.includes('smooth'); const ball = n.includes('ball'); for (let i = 0; i < 3; i++) { const z = (i - 1) * 0.013; b.add(cyl(0.004, 0.004, w * 0.95, 14), mat('chrome', 0.2, 1), 0, y0 + 0.005, z, 'rod').rotation.z = PI / 2; if (screw) for (let k = 0; k < 30; k++) b.add(new THREE.TorusGeometry(0.0042, 0.0007, 4, 12), mat(ball ? '#6a6e74' : 'brass', 0.3, 0.9), -w * 0.4 + k * w * 0.027, y0 + 0.005, z, 'thread').rotation.y = PI / 2; } if (ball) b.add(rbox(0.02, 0.016, 0.016, 0.003), mat('#2c2e33'), 0, y0 + 0.005, 0, 'ball_nut'); return b.group; }
+    if (n.includes('rods')) {
+        for (const z of [-0.012,0,0.012]) b.add(cyl(0.005,0.005,w,32),mat('chrome'),0,0,z,'rod').rotation.z = PI/2;
+        return b.group;
+    }
+    if (n.includes('lead screws') || n.includes('ball screws')) {
+        const ball = n.includes('ball');
+        const pitch = ball ? 0.005 : 0.002;
+        const radius = ball ? 0.008 : 0.004;
+        const thread = w-0.04;
+        const travel = thread/2-0.035;
+        const drive = b.pivot('shaft',0,0,0,{kind:'spin',axis:'x',per_click_rad:PI*0.4,
+            drives:[{node:'travelling_nut',axis:'x',per_rad:pitch/(2*PI),min:-travel,max:travel}]});
+        b.add(cyl(radius*0.65,radius*0.65,w,28),mat('chrome'),0,0,0,'journal',drive).rotation.z = -PI/2;
+        b.add(cyl(radius*0.86,radius*0.86,thread,32),steel,0,0,0,'root',drive).rotation.z = -PI/2;
+        b.add(helix(radius*0.9,radius*0.12,thread,thread/pitch),mat('chrome'),-thread/2,0,0,'thread',drive).rotation.z = -PI/2;
+        const nut = b.pivot('travelling_nut',0,0,0);
+        const r = ball ? 0.014 : 0.007;
+        const finish = ball ? mat('steel') : mat('brass');
+        b.add(lathe([[radius,0],[r,0],[r,r*3],[radius,r*3],[radius,0]]),finish,-r,0,0,'sleeve',nut).rotation.z = -PI/2;
+        b.add(lathe([[radius,0],[r*1.68,0],[r*1.68,r*0.5],[radius,r*0.5],[radius,0]]),finish,-r,0,0,'flange',nut).rotation.z = -PI/2;
+        for (let i=0;i<(ball ? 6 : 4);i++) {
+            const a = i*PI/(ball ? 3 : 2);
+            b.add(cyl(r*0.16,r*0.16,r*0.54,16),mat('black_oxide'),-r*0.75,r*1.33*Math.cos(a),r*1.33*Math.sin(a),'mount',nut).rotation.z = PI/2;
+        }
+        if (ball) {
+            b.add(cyl(r*1.02,r*1.02,0.003,40),mat('#b62e28'),2*r,0,0,'wiper',nut).rotation.z = PI/2;
+            b.add(cyl(0.002,0.003,0.009,6),mat('brass'),0.007,r+0.003,0,'grease_port',nut);
+        }
+        return b.group;
+    }
     if (n.includes('couplers')) { const c = b.pivot('coupler', 0, y0 + 0.01, 0, { kind: 'spin', axis: 'x', per_click_rad: 0.8 }); b.add(cyl(0.009, 0.009, 0.03, 20), mat('aluminium', 0.4, 0.9), 0, 0, 0, 'body', c).rotation.z = PI / 2; for (let k = 0; k < 6; k++) b.add(box(0.0015, 0.0006, 0.009), mat('#15171a'), -0.008 + k * 0.0032, 0, 0, 'flex_slot', c); b.add(cyl(0.0015, 0.0015, 0.004, 8), mat('black_oxide'), -0.01, 0.009, 0, 'set_screw', c); return b.group; }
     if (n.includes('pulleys')) { const p = b.pivot('pulley', 0, y0 + 0.007, 0, { kind: 'spin', axis: 'y', per_click_rad: 0.8 }); b.add(cyl(0.009, 0.009, 0.007, 20), mat('aluminium', 0.4, 0.9), 0, 0, 0, 'hub', p); for (let k = 0; k < 20; k++) { const a = (k / 20) * PI * 2; b.add(box(0.0008, 0.007, 0.0009), mat('aluminium', 0.4, 0.9), Math.cos(a) * 0.0096, 0, Math.sin(a) * 0.0096, 'tooth', p).rotation.y = -a; } for (const s of [-1, 1]) b.add(cyl(0.0125, 0.0125, 0.0008, 22), mat('aluminium', 0.4, 0.9), 0, s * 0.0036, 0, 'flange', p); return b.group; }
     if (n.includes('belts')) { const pts = Array.from({ length: 32 }, (_, i) => { const a = (i / 32) * PI * 2; return [Math.cos(a) * w * 0.35, y0 + 0.004, Math.sin(a) * d * 0.35] as [number, number, number]; }); b.add(tube([...pts, pts[0]], 0.003, 100), mat('#15171a', 0.8), 0, 0, 0, 'belt'); for (let i = 0; i < 40; i++) { const a = (i / 40) * PI * 2; b.add(box(0.0012, 0.003, 0.0016), mat('#2a2d33', 0.85), Math.cos(a) * w * 0.342, y0 + 0.004, Math.sin(a) * d * 0.342, 'belt_tooth').rotation.y = -a; } return b.group; }
@@ -48,7 +96,7 @@ function hardware(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     return b.group;
 }
 
-function lamp(source: ModelSource, { w, h, d }: Dims): THREE.Group {
+function lamp(source: ModelSource, { h }: Dims): THREE.Group {
     const b = new Builder();
     const n = source.name.toLowerCase();
     const y0 = -h / 2;

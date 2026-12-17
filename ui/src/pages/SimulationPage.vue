@@ -1,10 +1,10 @@
 <template>
   <main class="simulation" data-testid="simulation-page">
     <ErrorBoundary v-if="session_store.session?.kind === 'live'" label="Pendant">
-      <MachinePendant :key="session_store.session.id" :machine_id="session_store.session.machine_id" />
+      <MachinePendant :key="session_store.session.id" :machine="session_item" :session_id="session_store.session.id" />
     </ErrorBoundary>
     <ErrorBoundary v-if="session_store.session?.kind === 'live'" label="Control screen">
-      <ControlScreenDock :key="session_store.session.id" :machine_id="session_store.session.machine_id" />
+      <ControlScreenDock :key="session_store.session.id" :session_board="session_store.session.board_ids[0]" :session_id="session_store.session.id" :machine_id="session_store.session.machine_id" />
     </ErrorBoundary>
     <ErrorBoundary label="Status strip">
       <StatusStrip
@@ -164,6 +164,7 @@
           :probe_results="probe_results"
           :warning_highlight="warning_highlight"
           :viewport_description="viewport_description"
+          :live_panel="session_store.session?.kind === 'live'"
           :pin_corner="pin_corner"
           @camera="on_camera"
           @pin_corner="on_pin_corner"
@@ -295,6 +296,14 @@ const services = use_services();
 const route = useRoute();
 const session_store = use_session_store();
 const workshop_store = use_workshop_store();
+// A replay may use the very same definition as a powered workshop machine.
+const session_item = computed(() => {
+    const session = session_store.session;
+    if (session?.kind !== 'live' || !session.board_ids[0]) return null;
+    return workshop_store.items.find(item => item.location !== 'trash' && typeof item.kind !== 'string'
+        && 'machine' in item.kind && item.kind.machine.machine_id === session.machine_id
+        && item.kind.machine.board_ids[0] === session.board_ids[0]) ?? null;
+});
 const control_screen = use_control_screen_store();
 const preferences = use_ui_preferences_store();
 const dialogs = use_dialog_host();
@@ -387,10 +396,8 @@ function start_pin_selection(): void {
 /** Returns the selected footprint to the bounding-box fields. */
 /** The POWER button on the machine's front panel switches the machine on or off, like the one in the shop. */
 function on_panel_button(name: string): void {
-    if (session_store.session === null) return;
-    const machine_id = session_store.session.machine_id;
-    const item = workshop_store.items.find(candidate => candidate.location !== 'trash' && typeof candidate.kind !== 'string' && 'machine' in candidate.kind && candidate.kind.machine.machine_id === machine_id);
-    if (item === undefined) return;
+    const item = session_item.value;
+    if (!item) return;
     if (name === 'power') void workshop_store.set_power(item.item_id, !item.state.powered); else control_screen.press_button(name, item.item_id);
 }
 

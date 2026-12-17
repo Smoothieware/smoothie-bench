@@ -8,7 +8,7 @@
         <div class="taskbar__menu-side px-pixel-type" aria-hidden="true"><span>BenchOS</span></div>
         <ul class="taskbar__menu-list">
           <li v-for="entry in apps" :key="entry.id">
-            <button type="button" role="menuitem" class="taskbar__menu-item" :data-testid="`start-${entry.id}`" @click="choose(entry.id)">
+            <button type="button" role="menuitem" class="taskbar__menu-item" :data-testid="`start-${entry.id}`" @click="choose(entry.id, $event)">
               <PixelSprite :sprite="app_icon(entry.id)" :scale="2" /><span>{{ entry.title }}</span>
             </button>
           </li>
@@ -23,7 +23,7 @@
     </div>
     <button type="button" class="taskbar__task taskbar__task--desktop" :aria-pressed="focused === null" title="Show the desktop" data-testid="taskbar-desktop" @click="emit('show_desktop')">Desktop</button>
     <div class="taskbar__tasks">
-      <button v-for="entry in windows" :key="entry.id" type="button" class="taskbar__task" :class="{ 'taskbar__task--on': focused === entry.id, 'taskbar__task--minimised': entry.is_minimised }" :aria-pressed="focused === entry.id" :data-testid="`task-${entry.id}`" @click="emit('task', entry.id)">
+      <button v-for="entry in windows" :key="entry.id" type="button" class="taskbar__task" :class="{ 'taskbar__task--on': focused === entry.id, 'taskbar__task--minimised': entry.is_minimised }" :aria-pressed="focused === entry.id" :data-testid="`task-${entry.id}`" @click="emit('task', entry.id, $event)">
         <PixelSprite :sprite="app_icon(entry.id)" :scale="1" /><span>{{ title_of(entry.id) }}</span>
       </button>
     </div>
@@ -54,9 +54,9 @@ interface Props {
 const props = defineProps<Props>();
 const emit = defineEmits<{
     /** Launch an app from the start menu. */
-    open: [id: string];
+    open: [id: string, event: Event];
     /** A taskbar button was pressed: bring that window forward, or minimise it when it already is. */
-    task: [id: string];
+    task: [id: string, event: Event];
     show_desktop: [];
     close_lid: [];
 }>();
@@ -67,7 +67,7 @@ const clock = computed(() => props.now.toTimeString().slice(0, 5));
 /** The title of an open window's app. */
 function title_of(id: string): string { return props.apps.find(entry => entry.id === id)?.title ?? id; }
 /** Launches an app and folds the menu away. */
-function choose(id: string): void { is_menu_open.value = false; emit('open', id); }
+function choose(id: string, event: Event): void { is_menu_open.value = false; emit('open', id, event); }
 
 /** Lets the screen fold the menu away when the desktop is clicked. */
 function close_menu(): boolean { const was_open = is_menu_open.value; is_menu_open.value = false; return was_open; }

@@ -7,7 +7,7 @@ import Aura from '@primeuix/themes/aura';
 
 // Ours
 import App from './App.vue';
-import { router } from './router';
+import { prefetch_workshop, router } from './router';
 import { create_services, services_key, ws_url_for } from './services';
 import type { WorkerLike } from './services/heightfield_protocol';
 import { DiagnosticsService, diagnostics_key, install_global_error_handlers } from './services/diagnostics_service';
@@ -44,6 +44,7 @@ function bootstrap(): void {
         diagnostics,
     }));
     app.mount('#app');
+    void router.isReady().then(prefetch_workshop);
 }
 
 bootstrap();

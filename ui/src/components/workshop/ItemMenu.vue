@@ -10,12 +10,12 @@
 import { computed } from 'vue';
 
 // Ours
-import { keep_on_screen } from '../../workshop/keep_on_screen';
+import { dock_occluders, keep_on_screen } from '../../workshop/keep_on_screen';
 import type { ItemAbilities, ItemAction } from '../../workshop/item_actions';
 
 /** The actions offered on an item (right click, Menu key or Shift+F10). */
 const props = defineProps<{ name: string; x: number; y: number; abilities: ItemAbilities }>();
-const panel = keep_on_screen<HTMLElement>();
+const panel = keep_on_screen<HTMLElement>(dock_occluders);
 defineExpose({ panel });
 const emit = defineEmits<{ act: [action: ItemAction]; close: [] }>();
 
@@ -24,7 +24,9 @@ const entries = computed(() => {
     const all: ReadonlyArray<[boolean, ItemAction, string]> = [
         [true, 'open', 'Open or use'],
         [can.can_move, 'move', 'Move with the arrows'],
-        [can.can_turn, 'rotate', 'Turn 15 degrees'],
+        [can.can_turn, 'rotate', 'Turn 5 degrees'],
+        [can.can_turn, 'rotate_eighth', 'Turn an eighth of a turn'],
+        [can.can_turn, 'reset_turn', 'Face the front again'],
         [true, 'info', 'Info'],
         [true, 'rename', 'Rename'],
         [can.can_duplicate, 'duplicate', 'Order another'],

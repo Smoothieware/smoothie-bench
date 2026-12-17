@@ -2,6 +2,29 @@
   <main class="settings" data-testid="settings-page">
     <h2>Settings</h2>
     <PreferencesSection />
+    <section class="settings__sound" aria-labelledby="sound-settings-title" data-testid="sound-settings">
+      <h3 id="sound-settings-title">Sound</h3>
+      <VolumeSettings />
+    </section>
+    <section v-if="settings !== null" aria-labelledby="emulation-settings-title" data-testid="emulation-settings">
+      <h3 id="emulation-settings-title">Board emulation</h3>
+      <label>
+        Boards run
+        <select
+          :value="settings.boards.emulation" :disabled="saving || emulation_source === 'env'"
+          data-testid="board-emulation" aria-describedby="board-emulation-description" @change="set_emulation"
+        >
+          <option value="exact">Exact: the real Smoothie firmware, step by step</option>
+          <option value="fast">Fast: the bench runs the G-code, whole moves</option>
+        </select>
+      </label>
+      <p id="board-emulation-description">
+        Exact runs the real firmware and removes material step by step. Fast answers on the same ports with
+        the same console, but plans and simulates whole moves, which is much cheaper for testing host software.
+        Running boards restart in the new mode.
+        <span v-if="emulation_source === 'env'">Set by the environment.</span>
+      </p>
+    </section>
     <section v-if="settings !== null" aria-labelledby="session-settings-title">
       <h3 id="session-settings-title">New live sessions</h3>
       <label>
@@ -119,6 +142,7 @@ import { RouterLink } from 'vue-router';
 
 // Ours
 import PreferencesSection from '../components/shell/PreferencesSection.vue';
+import VolumeSettings from '../components/workshop/VolumeSettings.vue';
 import { use_server_settings_store } from '../stores/server_settings';
 
 const store = use_server_settings_store();
@@ -126,6 +150,16 @@ const { value: settings, error, is_saving: saving } = storeToRefs(store);
 const strict_source = computed(() => settings.value?.sources['session.strict_compatibility']);
 const recorder_source = computed(() => settings.value?.sources['recorder.auto_start']);
 const load = store.load;
+
+const emulation_source = computed(() => settings.value?.sources['boards.emulation']);
+
+/** Switch between exact and fast board emulation; the server restarts running boards in the new mode. */
+function set_emulation(event: Event): void {
+    if (!(event.target instanceof HTMLSelectElement) || settings.value === null || saving.value) return;
+    const emulation = event.target.value;
+    event.target.value = settings.value.boards.emulation;
+    store.update({ boards: { emulation } });
+}
 
 const restart_source = computed(() => settings.value?.sources['session.on_board_restart']);
 
@@ -216,6 +250,7 @@ onMounted(load);
 
 <style scoped>
 .settings { display: grid; gap: 0.75rem; justify-items: start; }
+.settings__sound { width: min(30rem, 100%); }
 .settings h2, .settings h3 { margin: 0 0 0.5rem; }
 .settings label { display: flex; align-items: center; gap: 0.5rem; }
 .settings p { margin: 0.25rem 0 0.75rem; color: var(--p-text-muted-color); }

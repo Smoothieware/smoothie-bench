@@ -30,3 +30,15 @@ describe('tube stock', () => {
         expect(inner).toBeCloseTo(0.0095, 4);
     });
 });
+
+describe('machine items before their definition arrives', () => {
+    it('show only a neutral size box named visual:machine, never a stylised machine', () => {
+        const group = build_item_visual({ id: 'haas_vf2', name: 'Haas VF-2', kind: 'machine', size_mm: [300, 200, 100], visual: { shape: 'machine', color: '#336699', accent: '#cc9933' } });
+        expect(group.name).toBe('visual:machine');
+        expect(group.children.map(child => child.name).sort()).toEqual(['body', 'outline_lines']);
+        const size = new THREE.Box3().setFromObject(group).getSize(new THREE.Vector3());
+        expect(size.x).toBeCloseTo(0.3, 3);
+        expect(size.y).toBeCloseTo(0.1, 3);
+        expect(size.z).toBeCloseTo(0.2, 3);
+    });
+});

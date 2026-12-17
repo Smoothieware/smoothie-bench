@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 
 // Ours
-import { PANEL_SIZE } from './operator_panel';
-import { STACK_LIGHT_FOOT, STACK_LIGHT_HEIGHT } from './stack_light';
+import { DIAL_WIDTH, PANEL_SIZE, keep_dials_only } from './operator_panel';
+import { STACK_LIGHT_FOOT } from './stack_light';
 
 /**
  * Where a machine's signal tower and operator box go. Nothing is placed by a size box: the model's own solid meshes are
@@ -30,7 +30,7 @@ interface Solid {
 /** What the mount reports, for tests and for the scene. */
 export interface Mounting {
     tower: { point: THREE.Vector3; on: 'frame' | 'bridge' | 'fallback' };
-    panel: { point: THREE.Vector3; support: number; on: 'frame' | 'fallback'; standoff: number; face: Face | 'top'; scale: number; leg?: number };
+    panel: { point: THREE.Vector3; support: number; on: 'frame' | 'fallback'; standoff: number; face: Face | 'top'; scale: number; leg?: number; bracket?: number };
 }
 
 function is_skipped(node: THREE.Object3D, root: THREE.Object3D): boolean {
@@ -387,6 +387,23 @@ export function strip_controls(root: THREE.Object3D): void {
     }
 }
 
+/** Reserve the entire built-in switch and display row, including the spaces between buttons. */
+function beside_controls(solids: Solid[], box: THREE.Box3, scale: number): Mounting['panel'] | null {
+    const controls = solids.filter(({ mesh }) => /^(button:|screen:control:)/.test(mesh.userData.tag ?? ''));
+    if (!controls.length) return null;
+    const row = box_of(controls);
+    const left = row.min.x - box.min.x;
+    const right = box.max.x - row.max.x;
+    const size = Math.min(scale, Math.max(.65, (Math.max(left, right) - .018) / DIAL_WIDTH));
+    const gap = .018 + DIAL_WIDTH * size / 2;
+    const point = row.getCenter(new THREE.Vector3());
+    point.x = left > right ? row.min.x - gap : row.max.x + gap;
+    point.y = Math.max(point.y, box.min.y + PANEL_SIZE.h * size / 2);
+    point.z = row.min.z - .012 - PANEL_SIZE.d * size * .5;
+    const bracket = (left > right ? 1 : -1) * (gap + .026) / size;
+    return { point, scale: size, on: 'frame', face: 'front', support: 1, standoff: STANDOFF, bracket };
+}
+
 /** True when the model carries its own front panel with a smoothie-control touch screen (tag `screen:control:*`). */
 function has_front_panel(item: THREE.Object3D): boolean {
     let found = false;
@@ -401,12 +418,13 @@ function has_front_panel(item: THREE.Object3D): boolean {
 export function mount_controls(item: THREE.Group, key?: string): Mounting | null {
     release_controls(item);
     const tower = item.getObjectByName(TOWER);
-    let panel = item.getObjectByName(PANEL);
+    const panel = item.getObjectByName(PANEL);
     // A model with its own front panel (power button, function buttons and a smoothie-control touch screen) already has its
     // operator station: the generic operator box would be pressed over that screen, so it stays off and the model keeps its own e-stop.
-    if (panel !== undefined && has_front_panel(item)) { panel.visible = false; panel = undefined; }
+    const is_dials_only = panel !== undefined && has_front_panel(item);
+    if (panel !== undefined && is_dials_only) keep_dials_only(panel);
     if (tower === undefined && panel === undefined) return null;
-    if (panel !== undefined) hide_own_estop(item);
+    if (panel !== undefined && !is_dials_only) hide_own_estop(item);
     for (const part of [tower, panel]) { part?.position.set(0, 0, 0); part?.rotation.set(0, 0, 0); part?.scale.setScalar(1); }
     const cached = key === undefined ? undefined : CACHE.get(key);
     if (cached !== undefined) {
@@ -424,7 +442,7 @@ export function mount_controls(item: THREE.Group, key?: string): Mounting | null
     // Bigger machines get bigger boxes (a router's operator box is read from a metre away), small ones smaller.
     const scale = Math.min(1.5, Math.max(0.7, Math.min(size.x, size.z) / 0.6));
     const placed_tower = tower === undefined ? null : find_tower(solids, box, scale);
-    const placed_panel = panel === undefined ? null : find_panel(solids, box, scale, placed_tower?.point ?? null);
+    const placed_panel = panel === undefined ? null : (is_dials_only && beside_controls(solids, box, scale)) || find_panel(solids, box, scale, placed_tower?.point ?? null);
     if (tower !== undefined && placed_tower !== null) {
         tower.scale.setScalar(scale);
         tower.position.copy(placed_tower.point);
@@ -467,9 +485,11 @@ function apply_panel(panel: THREE.Object3D, spot: Mounting['panel']): void {
     }
     panel.getObjectByName('standoff')?.removeFromParent();
     if (spot.standoff > 0) {
-        const block = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, STANDOFF + 0.002), new THREE.MeshStandardMaterial({ color: 0x3b3f46, roughness: 0.5, metalness: 0.6 }));
+        const reach = spot.bracket ?? 0;
+        const depth = STANDOFF + (reach ? .04 : .002);
+        const block = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(reach) + .05, .05, depth), new THREE.MeshStandardMaterial({ color: 0x3b3f46, roughness: 0.5, metalness: 0.6 }));
         block.name = 'standoff';
-        block.position.set(0, 0, -STANDOFF / 2 + 0.001);
+        block.position.set(reach / 2, 0, -depth / 2 + .001);
         panel.add(block);
     }
 }

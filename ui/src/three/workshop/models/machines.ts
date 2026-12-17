@@ -147,7 +147,7 @@ function laser(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const b = new Builder();
     accent_id = source.id;
     const y0 = -h / 2;
-    const co2 = /co2|glowforge|epilog|universal|trotec/.test(source.id);
+    const co2 = /co2|signstech|glowforge|epilog|universal|trotec/.test(source.id);
     if (co2) {
         b.add(rbox(w, h * 0.55, d, 0.01), mat('#e8e9ea', 0.4, 0.3), 0, y0 + h * 0.275, 0, 'cabinet');
         b.add(box(w * 0.5, h * 0.07, d * 0.14), mat('#15171a', 0.5), -w * 0.2, y0 + h * 0.6, -d * 0.36, 'rail_bed');
@@ -375,7 +375,7 @@ export const MACHINE_RULES: ModelRule[] = [
     { name: 'machine', match: re(/^(mill_|hybrid_mill)/), build: mill, pose: { az: -32, el: 22, zoom: 1.1 } },
     { name: 'machine', match: re(/^(router_|shapeoko|onefinity|shopbot)/), build: router, pose: { az: -32, el: 26, zoom: 1.1 } },
     { name: 'machine', match: re(/^(printer_|delta_spindle|prusa_|ultimaker)/), build: printer, pose: { az: -32, el: 22, zoom: 1.1 } },
-    { name: 'machine', match: re(/^(laser_(corexy|co2)|glowforge|epilog|universal_vls|trotec)/), build: laser, pose: { az: -32, el: 26, zoom: 1.1 } },
+    { name: 'machine', match: re(/^(laser_(corexy|co2)|signstech_|glowforge|epilog|universal_vls|trotec)/), build: laser, pose: { az: -32, el: 26, zoom: 1.1 } },
     { name: 'machine', match: re(/^plotter_/), build: plotter, pose: { az: -32, el: 28, zoom: 1.1 } },
     { name: 'machine', match: re(/^pick_place_/), build: pick_place, pose: { az: -32, el: 28, zoom: 1.1 } },
     { name: 'lathe_machine', match: re(/^lathe_machine_/), build: lathe_machine, pose: { az: -28, el: 22, zoom: 1.1 } },

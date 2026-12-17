@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 // Ours
+import { component_supply } from './component_supply';
 import { Builder, box, cyl, extrude, lathe, mat, rbox, tube } from './kit';
 import type { Dims, ModelRule, ModelSource } from './types';
 
@@ -19,39 +20,6 @@ function pnp_nozzle(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const noz = b.pivot('nozzle', 0, y0, 0, { kind: 'spin', axis: 'y', per_click_rad: 0.8 });
     b.add(lathe([[0.0003, 0], [tipR, 0], [tipR + 0.0008, 0.003], [0.0025, 0.012], [0.0035, 0.013], [0.0035, 0.02], [0.0025, 0.021], [0.0025, h * 0.95]], 24), mat('steel', 0.25, 0.95), 0, 0, 0, 'body', noz);
     b.add(cyl(0.0042, 0.0042, 0.004, 20), mat('brass', 0.3, 0.9), 0, 0.017, 0, 'flange', noz);
-    return b.group;
-}
-
-function pnp_feeder(source: ModelSource, { w, h, d }: Dims): THREE.Group {
-    const b = new Builder();
-    const n = source.name.toLowerCase();
-    const y0 = -h / 2;
-    if (n.includes('tray')) { b.add(rbox(w * 0.9, h * 0.2, d * 3, 0.002), mat('#2c2e33'), 0, y0 + h * 0.1, 0, 'tray'); for (let i = 0; i < 24; i++) b.add(box(0.006, 0.003, 0.006), mat('#15171a'), -w * 0.4 + (i % 8) * 0.012, y0 + h * 0.22, (Math.floor(i / 8) - 1) * d * 0.5, 'part'); return b.group; }
-    if (n.includes('tube')) { b.add(box(w * 0.9, 0.003, d * 0.8), mat('#2c2e33'), 0, y0 + 0.0015, 0, 'rail'); b.add(extrude([[-0.007, 0], [0.007, 0], [0.007, 0.012], [-0.007, 0.012]] as P2[], w * 0.8, 0.002).rotateY(PI / 2), mat('glass', 0.1, 0), -w * 0.4, y0 + 0.004, -0.007, 'tube'); return b.group; }
-    if (n.includes('vibratory')) { b.add(cyl(w * 0.2, w * 0.25, h * 0.35, 28), mat('#2c2e33'), -w * 0.2, y0 + h * 0.2, 0, 'bowl'); const bowl = b.pivot('vibrate', -w * 0.2, y0 + h * 0.4, 0, { kind: 'spin', axis: 'y', per_click_rad: 0.4 }); b.add(new THREE.TorusGeometry(w * 0.18, 0.003, 6, 36), mat('steel'), 0, 0, 0, 'ramp', bowl).rotation.x = PI / 2; b.add(box(w * 0.4, 0.003, 0.012), mat('steel'), w * 0.2, y0 + h * 0.3, 0, 'track'); return b.group; }
-    const wid = parseInt(/(\d+)\s*mm/.exec(n)?.[1] ?? '8');
-    b.add(rbox(w * 0.95, h * 0.7, 0.03, 0.003), mat(n.includes('powered') ? '#1f56c8' : '#2c2e33', 0.5), 0, y0 + h * 0.4, 0, 'body');
-    b.add(box(w * 0.8, 0.0005, wid * 0.001), mat('#e8e0c0', 0.8), 0, y0 + h * 0.76, 0, 'carrier_tape');
-    for (let i = 0; i < 20; i++) b.add(box(0.001, 0.0008, 0.0012), mat('#15171a'), -w * 0.4 + i * 0.012, y0 + h * 0.762, 0, 'component');
-    const lever = b.pivot('advance_lever', w * 0.3, y0 + h * 0.5, 0.017, { kind: 'hinge', axis: 'z', open_rad: -0.5, closed_rad: 0 });
-    b.add(box(0.03, 0.005, 0.004), mat('#c8201a'), 0.015, 0, 0, 'lever_arm', lever);
-    const sp = b.pivot('reel_hub', -w * 0.35, y0 + h * 0.45, 0.017, { kind: 'spin', axis: 'z', per_click_rad: 0.5 });
-    b.add(cyl(0.012, 0.012, 0.004, 20), mat('steel'), 0, 0, 0, 'hub', sp).rotation.x = PI / 2;
-    return b.group;
-}
-
-function reel(source: ModelSource, { w, h, d }: Dims): THREE.Group {
-    const b = new Builder();
-    const n = source.name.toLowerCase();
-    const R = Math.min(w, d) / 2;
-    if (n.includes('tray')) { b.add(rbox(w * 0.9, 0.006, d * 0.9, 0.002), mat('#2c2e33'), 0, -h / 2 + 0.003, 0, 'tray'); for (let i = 0; i < 20; i++) b.add(box(0.008, 0.002, 0.008), mat('#15171a'), -w * 0.35 + (i % 5) * 0.03, -h / 2 + 0.007, (Math.floor(i / 5) - 1.5) * 0.03, 'qfp'); return b.group; }
-    if (n.includes('strip')) { b.add(box(w * 0.9, 0.001, 0.012), mat('#e8e0c0', 0.8), 0, -h / 2 + 0.0005, 0, 'strip'); for (let i = 0; i < 16; i++) b.add(box(0.004, 0.0015, 0.004), mat('#15171a'), -w * 0.4 + i * 0.01, -h / 2 + 0.0015, 0, 'part'); return b.group; }
-    const body = n.includes('led') ? '#f2d84a' : n.includes('capacitor') ? '#b8805a' : n.includes('diode') || n.includes('sot') || n.includes('soic') ? '#101214' : '#15171a';
-    const s = b.pivot('reel', 0, 0, 0, { kind: 'spin', axis: 'y', per_click_rad: 0.5 });
-    for (const sg of [-1, 1]) b.add(lathe([[R * 0.2, 0], [R, 0], [R, 0.0012], [R * 0.2, 0.0012]], 56), mat('#4a8fd0', 0.3, 0), 0, sg * (h / 2 - 0.0006), 0, 'flange', s);
-    b.add(cyl(R * 0.3, R * 0.3, h, 32), mat('#4a8fd0', 0.3, 0), 0, 0, 0, 'hub', s);
-    b.add(cyl(R * 0.82, R * 0.82, h * 0.7, 56), mat('#e8e0c0', 0.8), 0, 0, 0, 'wound_tape', s);
-    for (let i = 0; i < 30; i++) { const a = (i / 30) * PI * 2; b.add(box(0.004, h * 0.55, 0.003), mat(body, 0.4), Math.cos(a) * R * 0.83, 0, Math.sin(a) * R * 0.83, 'part', s).rotation.y = -a; }
     return b.group;
 }
 
@@ -115,8 +83,8 @@ function solder_gear(source: ModelSource, { w, h, d }: Dims): THREE.Group {
 
 export const ELECTRONICS_RULES: ModelRule[] = [
     { name: 'pnp_nozzle', match: re(/^pnp_nozzle/), build: pnp_nozzle, pose: { az: -30, el: 20, zoom: 2.2 } },
-    { name: 'pnp_feeder', match: re(/^pnp_feeder/), build: pnp_feeder, pose: { az: -30, el: 30, zoom: 1.1 } },
-    { name: 'reel', match: re(/^pnp_reel/), build: reel, pose: { az: -25, el: 38, zoom: 1.1 } },
+    { name: 'pnp_feeder', match: re(/^pnp_feeder/), build: component_supply, pose: { az: -30, el: 30, zoom: 1.1 } },
+    { name: 'reel', match: re(/^pnp_reel/), build: component_supply, pose: { az: -25, el: 38, zoom: 1.1 } },
     { name: 'pcb', match: re(/^(pcb_board|pnp_board)/), build: pcb, pose: { az: -30, el: 46 } },
     { name: 'paste_tools', match: re(/^pnp_tool/), build: paste_tools, pose: { az: -30, el: 36, zoom: 1.2 } },
     { name: 'solder_gear', match: re(/^solder_gear/), build: solder_gear, pose: { az: -30, el: 28, zoom: 1.1 } },

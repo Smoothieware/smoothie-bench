@@ -5,8 +5,25 @@ import type { JobView, ListPage, SdEntry, SdImageInfo } from '@shared-types/gene
 import { encoded_path } from '../format/sd_path';
 import type { ApiService } from './ApiService';
 import { is_array_of, is_record } from './guards';
-import { ok } from './result';
+import { fail, ok } from './result';
 import type { ServiceResult } from './result';
+import { decode_program } from '../workshop/program_text';
+
+/** Code of a conditional change refused because the card holds another version. */
+export const STALE_FILE = 'stale_file';
+
+/** One strong quoted tag, the only validator the board's card routes produce. */
+const QUOTED_TAG = /^"[\x21\x23-\x7e]+"$/;
+
+/** The bytes and version tag of one card file, from the same answer. */
+export interface CardBytes {
+    bytes: Uint8Array<ArrayBuffer>;
+    /** Quoted tag for `If-Match`, or null when the answer had none that can be trusted. */
+    etag: string | null;
+}
+
+/** A program read for editing. */
+export interface CardProgram { text: string; etag: string | null }
 
 /** A listing of a card folder. */
 export function is_sd_page(value: unknown): value is ListPage<SdEntry> {
@@ -30,6 +47,14 @@ export function is_job_view(value: unknown): value is JobView {
     return is_record(value) && typeof value.job_id === 'string' && typeof value.state === 'string' && typeof value.progress === 'number';
 }
 
+/** A validator that can be sent back, or null (weak, missing and malformed tags cannot protect a replacement). */
+function quoted_tag(value: string | null): string | null {
+    return value !== null && QUOTED_TAG.test(value) ? value : null;
+}
+
+/** The answer for binary or legacy-encoded files; the download stays available. */
+const NOT_TEXT = fail({ code: 'invalid_request', message: 'This is not a UTF-8 text file. Download it to inspect the original bytes.', is_retryable: false });
+
 /** The files on a board's card. */
 export class SdCardService {
     /** @param api the HTTP client. */
@@ -51,11 +76,38 @@ export class SdCardService {
         });
     }
 
-    /** `DELETE /boards/{id}/sd/files/{path}`; `config.ini` is refused. */
-    public remove(board_id: string, path: string): Promise<ServiceResult<undefined>> {
+    /** `DELETE /boards/{id}/sd/files/{path}`; `config.ini` is refused. With a tag, a file that changed since is kept (`stale_file`). */
+    public remove(board_id: string, path: string, etag?: string): Promise<ServiceResult<undefined>> {
         return this.api.request({
             method: 'DELETE', path: `${this.root(board_id)}/files/${encoded_path(path)}`, guard: is_nothing, is_empty_allowed: true,
+            ...(etag === undefined ? {} : { headers: { 'If-Match': etag } }),
         });
+    }
+
+    /** `PUT /boards/{id}/sd/files/{path}` with `If-Match`: replaces exactly the version with `etag`, and answers the new tag. */
+    public async replace_program(parameters: { board_id: string; path: string; content: Blob; etag: string }): Promise<ServiceResult<string | null>> {
+        const { board_id, path, content, etag } = parameters;
+        let written: string | null = null;
+        const done = await this.api.request({
+            method: 'PUT', path: `${this.root(board_id)}/files/${encoded_path(path)}`, guard: is_nothing, is_empty_allowed: true,
+            // A Blob is sent as it is; a string would be JSON-encoded.
+            body: content, headers: { 'If-Match': etag }, on_headers: headers => { written = quoted_tag(headers.get('etag')); },
+        });
+        return done.is_ok ? ok(written) : done;
+    }
+
+    /** A card file's bytes with the tag of the same answer. */
+    public async read_bytes(board_id: string, path: string): Promise<ServiceResult<CardBytes>> {
+        const body = await this.api.request_bytes(`${this.root(board_id)}/files/${encoded_path(path)}`);
+        return body.is_ok ? ok({ bytes: new Uint8Array(body.value.bytes), etag: quoted_tag(body.value.etag) }) : body;
+    }
+
+    /** A program's exact text with the tag needed to replace it safely. */
+    public async read_program(board_id: string, path: string): Promise<ServiceResult<CardProgram>> {
+        const body = await this.read_bytes(board_id, path);
+        if (!body.is_ok) return body;
+        const text = decode_program(body.value.bytes);
+        return text === null ? NOT_TEXT : ok({ text, etag: body.value.etag });
     }
 
     /** `POST /boards/{id}/sd/directories`. */
@@ -72,8 +124,8 @@ export class SdCardService {
 
     /** The text of a file on the card (for drawing a program, never for running it). */
     public async read_text(board_id: string, path: string): Promise<ServiceResult<string>> {
-        const body = await this.api.request_bytes(`${this.root(board_id)}/files/${encoded_path(path)}`);
-        return body.is_ok ? ok(new TextDecoder().decode(body.value.bytes)) : body;
+        const program = await this.read_program(board_id, path);
+        return program.is_ok ? ok(program.value.text) : program;
     }
 
     /** `GET /boards/{id}/sd/image`. */

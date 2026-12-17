@@ -8,11 +8,9 @@ import { use_session_store } from '../stores/session';
 import { use_system_store } from '../stores/system';
 import type { Cue } from './cues';
 import { bench_sound } from './index';
-import { machine_events, machine_loops } from './machine_sounds';
+import { HOLD_MS, machine_events, machine_loops } from './machine_sounds';
 import type { MachineSample } from './machine_sounds';
 
-/** Without a new snapshot for this long the machine is taken to be still. */
-const STALE_MS = 700;
 const BUTTONS = 'button, [role="button"], [role="tab"], summary, a[href], input[type="checkbox"], input[type="radio"], select';
 
 /** The sounds that belong to the application rather than to one page: buttons, the connection and the running machine. */
@@ -34,6 +32,9 @@ export function use_bench_sounds(): void {
     function on_visibility(): void { if (document.hidden) silence(); }
 
     watch(() => machine_store.snapshot, snapshot => {
+        // The clock has not moved: keep what is sounding, and let the timer already running end it if this lasts.
+        if (snapshot?.machine && stale !== null && snapshot.sim_time_us === previous?.sim_time_us
+            && snapshot.session.state === 'running' && !snapshot.session.is_paused && !document.hidden) return;
         if (stale !== null) clearTimeout(stale);
         if (snapshot === null || snapshot.machine === null) { previous = null; silence(); return; }
         const next: MachineSample = { machine: snapshot.machine, sim_time_us: snapshot.sim_time_us };
@@ -44,7 +45,7 @@ export function use_bench_sounds(): void {
         const is_audible = snapshot.session.state === 'running' && !snapshot.session.is_paused && !document.hidden;
         bench_sound.set_loops(is_audible ? machine_loops(is_step ? previous : null, next) : []);
         previous = next;
-        stale = setTimeout(silence, STALE_MS);
+        stale = setTimeout(silence, HOLD_MS);
     });
     watch(() => session_store.session_state, (state, before) => {
         if (before === null || before === undefined) return;

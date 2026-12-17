@@ -19,6 +19,15 @@ export function dwell_zone(x: number, y: number, level: FocusLevel, drawer_under
 /** Runs an action once the pointer has stayed in its zone long enough; a bench step repeats. */
 export class Dwell {
     private key = '';
+    private strip: 'top' | 'bottom' | null = null;
+
+    /** A change of level beneath a slow pointer must not re-arm the same edge. */
+    public point(x: number, y: number, level: FocusLevel, front: number | null, open: number): void {
+        const strip = y < 0.12 ? 'top' : y > 0.9 ? 'bottom' : null;
+        if (strip && this.strip === strip && x >= 0.06 && x <= 0.94) return;
+        this.update(dwell_zone(x, y, level, front, open));
+        this.strip = strip;
+    }
     private timer: number | null = null;
 
     constructor(private readonly run: (action: DwellAction) => void) {}
@@ -31,12 +40,14 @@ export class Dwell {
         this.key = key;
         const fire = (): void => {
             this.run(action);
+            if (this.key !== key) return;
             this.timer = action.kind === 'bench' ? window.setTimeout(fire, DELAY_MS.bench) : null;
         };
         this.timer = window.setTimeout(fire, DELAY_MS[action.kind]);
     }
 
     public stop(): void {
+        this.strip = null;
         if (this.timer !== null) window.clearTimeout(this.timer);
         this.timer = null;
         this.key = '';

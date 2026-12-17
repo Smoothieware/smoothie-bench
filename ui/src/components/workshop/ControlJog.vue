@@ -10,7 +10,7 @@
     </div>
     <div class="jog__keys" role="group" tabindex="0" aria-label="Jog. Press for one step, hold to keep moving. With this pad focused, arrows move X and Y, Page Up and Down move Z." data-testid="jog-pad" @keydown="on_key">
       <Button v-for="key in KEYS" :key="key.id" size="small" :label="key.label" :disabled="!is_enabled && !is_held(key)" :aria-label="key.name" :data-testid="`jog-${key.id}`"
-        @pointerdown="event => event.button === 0 && is_enabled && jog.press(key.axis, key.direction)" @click="event => event.detail === 0 && jog.step(key.axis, key.direction)" />
+        @pointerdown="event => event.button === 0 && is_enabled && jog.press(key.axis, key.direction, event.pointerId)" @click="event => event.detail === 0 && jog.step(key.axis, key.direction)" />
     </div>
     <div class="jog__row" role="group" aria-label="Homing">
       <Button size="small" label="Home" :disabled="!can_home" data-testid="control-home" @click="emit('send', HOME)" />
@@ -23,15 +23,19 @@
 <script setup lang="ts">
 // External
 import Button from 'primevue/button';
-import { ref } from 'vue';
+import { inject, ref, watch } from 'vue';
 
 // Ours
-import { HOME, home_axis_line, jog_line } from '../../workshop/control_commands';
+import { HOME, home_axis_line, jog_line, pendant_can_jog } from '../../workshop/control_commands';
 import type { JogAxis, MachineState } from '../../workshop/control_commands';
+import { desktop_surface } from '../../workshop/desktop_surface';
 import { use_hold_jog } from '../../workshop/use_hold_jog';
 
 /** The jog pad and homing buttons of the control program. */
 interface Props {
+    /** Whether the board is connected. */
+    is_linked: boolean;
+    /** Whether a jog may begin: connected and standing still. */
     is_enabled: boolean;
     can_home: boolean;
     /** The board's grbl mode, or null while its configuration is unread. */
@@ -56,7 +60,22 @@ const STEPS = [0.1, 1, 10, 100];
 const FEEDS = [300, 1000, 3000, 6000];
 const step_mm = ref(10);
 const feed = ref(3000);
-const jog = use_hold_jog({ send: line => emit('send', line), step_mm: () => step_mm.value, feed: () => feed.value, machine_state: () => props.machine_state });
+const jog = use_hold_jog({ enabled: may_jog, send: line => emit('send', line), step_mm: () => step_mm.value, feed: () => feed.value, machine_state: () => props.machine_state });
+
+/** A jog begins on a machine that stands still. Once it runs the machine reports motion, so only a lost link or a halt ends it. */
+function may_jog(): boolean {
+    if (!jog.is_running.value) return props.is_enabled;
+    return props.is_linked && props.machine_state !== null && pendant_can_jog(props.machine_state);
+}
+
+watch(() => props.machine_state, current => {
+    if (current === 'alarm' || current === null) jog.stop();
+});
+
+// A held button belongs to the window with the keyboard. Another window, the title bar or minimising ends it.
+const surface = inject(desktop_surface, null);
+watch(() => surface?.is_active.value, is_active => { if (is_active === false) jog.stop(); }, { flush: 'sync' });
+watch(() => surface?.title_presses.value, () => jog.stop(), { flush: 'sync' });
 
 /** The button being held stays enabled while the machine reports that it is moving. */
 function is_held(key: JogKey): boolean { return jog.held.value?.axis === key.axis && jog.held.value.direction === key.direction; }

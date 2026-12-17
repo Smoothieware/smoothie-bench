@@ -85,10 +85,44 @@ function safety_wear(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const y0 = -h / 2;
     if (n.includes('glasses')) { for (const s of [-1, 1]) { b.add(rbox(w * 0.34, h * 0.45, 0.004, 0.003), mat('#cfe3ef', 0.05, 0), s * w * 0.2, y0 + h * 0.5, 0, 'lens'); b.add(box(0.004, h * 0.15, d * 0.75), mat('#2a6ac8', 0.5), s * w * 0.44, y0 + h * 0.55, -d * 0.35, 'temple'); } b.add(box(w * 0.08, 0.004, 0.004), mat('#2a6ac8'), 0, y0 + h * 0.65, 0, 'bridge'); return b.group; }
     if (n.includes('face shield')) { b.add(rbox(w * 0.8, 0.014, d * 0.5, 0.004), mat('#c8201a', 0.5), 0, y0 + h * 0.95, 0, 'headband'); const vis = b.pivot('visor', 0, y0 + h * 0.95, d * 0.2, { kind: 'hinge', axis: 'x', open_rad: -1.3, closed_rad: 0 }); b.add(rbox(w * 0.8, h * 0.8, 0.002, 0.002), mat('#cfe3ef', 0.03, 0), 0, -h * 0.4, d * 0.05, 'visor_panel', vis); return b.group; }
-    if (n.includes('ear')) { b.add(new THREE.TorusGeometry(w * 0.28, 0.006, 8, 28, PI), mat('#2c2e33', 0.5), 0, y0 + h * 0.4, 0, 'headband'); for (const s of [-1, 1]) b.add(cyl(h * 0.28, h * 0.28, 0.03, 24), mat('#e8c02a', 0.5), s * w * 0.28, y0 + h * 0.4, 0, 'cup').rotation.z = PI / 2; return b.group; }
+    if (source.id === 'safety_wear_ear_defenders') {
+        for (const z of [-0.012,0.012]) {
+            b.add(tube([[-0.083,0,z],[-0.083,0.055,z],[-0.055,0.092,z],[0,0.103,z],
+                [0.055,0.092,z],[0.083,0.055,z],[0.083,0,z]],0.003),mat('steel'),0,0,0,'band');
+        }
+        b.add(tube([[-0.071,0.078,0],[-0.05,0.095,0],[0,0.105,0],[0.05,0.095,0],[0.071,0.078,0]],0.009),mat('rubber'),0,0,0,'padding').scale.z=2;
+        for (const side of [-1,1]) {
+            const cup = b.pivot(side>0 ? 'right_cup' : 'left_cup',side*0.081,0,0,{kind:'hinge',axis:'z',open_rad:-side*0.5,closed_rad:0});
+            b.add(rbox(0.038,0.105,0.086,0.018),mat('#e89627'),-side*0.005,-0.043,0,'shell',cup);
+            b.add(rbox(0.014,0.109,0.09,0.007),mat('abs_black'),-side*0.024,-0.043,0,'seal',cup);
+            const pad = b.add(new THREE.TorusGeometry(0.036,0.01,12,40),mat('rubber'),-side*0.037,-0.043,0,'cushion',cup);
+            pad.rotation.y=PI/2;
+            pad.scale.y=1.2;
+            b.add(cyl(0.009,0.009,0.038,24),mat('black_oxide'),0,0,0,'pivot',cup).rotation.z=PI/2;
+        }
+        return b.group;
+    }
     if (n.includes('respirator')) { b.add(rbox(w * 0.5, h * 0.55, d * 0.4, 0.02), mat('#2c2e33', 0.5), 0, y0 + h * 0.4, 0, 'mask'); for (const s of [-1, 1]) b.add(cyl(0.03, 0.03, 0.03, 22), mat('#c8201a', 0.5), s * w * 0.2, y0 + h * 0.35, d * 0.25, 'cartridge').rotation.x = PI / 2; b.add(tube([[-w * 0.25, y0 + h * 0.5, 0], [-w * 0.3, y0 + h * 0.5, -d * 0.4], [w * 0.3, y0 + h * 0.5, -d * 0.4], [w * 0.25, y0 + h * 0.5, 0]], 0.003, 30), mat('#101214'), 0, 0, 0, 'strap'); return b.group; }
     if (n.includes('dust masks')) { for (let i = 0; i < 3; i++) b.add(new THREE.SphereGeometry(0.06, 16, 10, 0, PI * 2, 0, PI / 2), mat('#f2f2ee', 0.9), 0, y0 + 0.002 + i * 0.012, 0, 'mask_shell').scale.set(1, 0.4, 0.8); return b.group; }
-    if (n.includes('gloves')) { b.add(rbox(w * 0.4, 0.014, d * 0.6, 0.005), mat('#c8a02a', 0.8), -w * 0.1, y0 + 0.007, 0, 'palm'); for (let i = 0; i < 4; i++) b.add(cyl(0.007, 0.006, 0.05, 10), mat('#c8a02a', 0.8), w * 0.12, y0 + 0.007, (i - 1.5) * 0.014, 'finger').rotation.z = PI / 2; b.add(cyl(0.007, 0.006, 0.04, 10), mat('#c8a02a', 0.8), 0.0, y0 + 0.007, d * 0.34, 'thumb').rotation.z = 0.7; return b.group; }
+    if (n.includes('gloves')) {
+        for (const side of [-1,1]) {
+            const hand = b.pivot(side>0 ? 'right_glove' : 'left_glove',0,0,side*0.061);
+            const fabric = mat('#dda04a',0.85);
+            const patch = mat('#443934',0.9);
+            b.add(rbox(0.111,0.024,0.092,0.011),fabric,-0.01,0,0,'palm',hand);
+            b.add(rbox(0.068,0.023,0.088,0.01),patch,-0.092,0,0,'cuff',hand);
+            b.add(rbox(0.018,0.027,0.091,0.008),fabric,-0.066,0,0,'seam',hand);
+            b.add(rbox(0.071,0.004,0.067,0.002),patch,-0.009,0.012,0,'reinforcement',hand);
+            for (const [i,len] of [0.081,0.09,0.081,0.064].entries()) {
+                const z = side*(1.5-i)*0.023;
+                b.add(rbox(len,0.019,0.0215,0.009),fabric,0.034+len/2,0,z,'finger',hand);
+                b.add(rbox(0.028,0.020,0.022,0.009),patch,0.021+len,0,z,'tip',hand);
+            }
+            b.add(tube([[-0.04,0,side*0.034],[-0.015,0.004,side*0.049],[0.028,0.006,side*0.074]],0.012),fabric,0,0,0,'thumb',hand);
+            b.add(new THREE.SphereGeometry(0.0123,20,12),patch,0.028,0.006,side*0.074,'thumb_tip',hand);
+        }
+        return b.group;
+    }
     b.add(extrude([[-w * 0.25, 0], [w * 0.25, 0], [w * 0.3, h * 0.8], [w * 0.1, h * 0.95], [-w * 0.1, h * 0.95], [-w * 0.3, h * 0.8]] as P2[], 0.004, 0.001), mat('#2a6ac8', 0.85), 0, y0, 0, 'apron');
     b.add(box(w * 0.3, h * 0.15, 0.006), mat('#2a6ac8', 0.85), 0, y0 + h * 0.3, 0.003, 'pocket');
     return b.group;

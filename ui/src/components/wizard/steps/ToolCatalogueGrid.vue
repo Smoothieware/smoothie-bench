@@ -38,7 +38,11 @@ function needs_other(entry: CatalogueEntry): boolean {
 /** Tool entries grouped by family, in catalogue order. */
 const groups = computed(() => {
     const by_family = new Map<string, CatalogueEntry[]>();
-    for (const entry of props.entries) by_family.set(entry.family, [...(by_family.get(entry.family) ?? []), entry]);
+    for (const entry of props.entries) {
+        const family = by_family.get(entry.family);
+        if (family === undefined) by_family.set(entry.family, [entry]);
+        else family.push(entry);
+    }
     return [...by_family].map(([family, entries]) => ({ family, entries }));
 });
 </script>

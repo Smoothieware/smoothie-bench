@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { use_machine_fitting } from '../workshop/use_machine_fitting';
 import type { Item } from '@shared-types/generated';
 import { loose_start_warning, reached_machines } from '../workshop/hands_off';
 import { samples_for } from '../workshop/sample_programs';
@@ -30,4 +31,37 @@ describe('hands off a turning spindle', () => {
         expect(samples_for('pick_place_scara').map(sample => sample.name)).toContain('sample-pick-and-place.gcode');
         for (const stamp of [0, 1999, 2000, 1_796_702_553_825]) expect(Number(camera_image_path('m', 'c', stamp).split('timeout_ms=')[1])).toBeLessThanOrEqual(10_000);
     });
+});
+
+it('keeps the second mill refusal when a delayed placement on the first mill succeeds', async () => {
+    const rows = Object.fromEntries(['A', 'B'].flatMap(id => [
+        [id, { item_id: id, name: 'Mill ' + id, state: { powered: true } }],
+        ['blank' + id, { item_id: 'blank' + id, name: 'Blank ' + id, state: { table_placement: null }, location: { on_machine: { machine: id } } }],
+    ]));
+    let ready = false;
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    const commands: string[] = [];
+    const fitting = use_machine_fitting({
+        workshop: { items: rows },
+        sync_refusal: () => null,
+        spindle_turning: async (item: Item) => item.item_id === 'B' && !ready,
+        send: async ([cmd]: [{ nudge_on_table: { item_id: string } }]) => {
+            commands.push(cmd.nudge_on_table.item_id);
+            await pending;
+            return { is_ok: true };
+        },
+    } as unknown as Parameters<typeof use_machine_fitting>[0]);
+    const pose = { x_mm: 12, y_mm: 7, turn_deg: 15 };
+    const first = fitting.move_on_bed('blankA', pose);
+    await fitting.move_on_bed('blankB', pose);
+    expect(commands).toEqual(['blankA']);
+    expect(fitting.work_note.value).toContain('Mill B');
+    finish();
+    await first;
+    expect(fitting.work_note.value).toContain('Mill B');
+    ready = true;
+    await fitting.move_on_bed('blankB', pose);
+    expect(commands).toEqual(['blankA', 'blankB']);
+    expect(fitting.work_note.value).toContain('Blank B');
 });

@@ -17,6 +17,9 @@ function apply(): void {
 /** Whether the player muted the application: the header button and the workshop's radio share it. */
 export const is_muted = ref(load_muted());
 
+/** Whether the workshop's Sound setting is on. */
+export const is_workshop_sound_on = ref(load_workshop_enabled());
+
 export function set_muted(muted: boolean): void {
     save_muted(muted);
     is_muted.value = muted;
@@ -26,5 +29,6 @@ export function set_muted(muted: boolean): void {
 /** The workshop's Sound setting, as last read from the server. */
 export function set_workshop_enabled(enabled: boolean): void {
     save_workshop_enabled(enabled);
+    is_workshop_sound_on.value = enabled;
     apply();
 }

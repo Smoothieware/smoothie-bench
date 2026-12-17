@@ -3,14 +3,20 @@ import * as THREE from 'three';
 
 // Ours
 import type { Item, ShopEntry } from '@shared-types/generated';
-import { WORKSHOP_TUNING } from '../../workshop/tuning';
+import { alignment } from '../../workshop/placement_guides';
+import type { Guides } from '../../workshop/placement_guides';
 import { part_of } from './part_role';
 import type { ItemPart } from './part_role';
 import { build_tray, tray_row } from './machine_view';
-import { bed_top_m, clamp_to_bed, is_over_bed, offset_of, point_of } from './work_area';
-import type { BedPlace, Offset } from './work_area';
+import { bed_half_mm, bed_top_m, clamp_to_bed, footprint, offset_of, point_of } from './work_area';
+import type { BedGrip, BedPlace, Offset } from './work_area';
 
 const MM = 0.001;
+/** How far above or below the bed's height a surface still counts as the work surface, metres. */
+const BED_REACH_M = 0.012;
+
+/** The work surface of a machine as a flat rectangle in the room. */
+export interface BedQuad { x: number; z: number; y: number; half_x_m: number; half_z_m: number; turn: number }
 
 /** Everything that happens on the beds of the machines in the room: where things stand, what a click hits, the tray. */
 export class WorkBeds {
@@ -39,11 +45,11 @@ export class WorkBeds {
     }
 
     /** Where the pointer crosses the bed of a machine, from the bed's centre; null when it never does. */
-    private point_on(machine_id: string, ray: THREE.Ray): Offset | null {
+    private point_on(machine_id: string, ray: THREE.Ray, height = 0): Offset | null {
         const host = this.meshes.get(machine_id);
         const entry = this.entry_of(machine_id);
         if (host === undefined || entry === undefined) return null;
-        const point = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.bed_height(host, entry)), new THREE.Vector3());
+        const point = ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.bed_height(host, entry) - height), new THREE.Vector3());
         return point === null ? null : offset_of(point, this.bed_centre(host), host.rotation.y);
     }
 
@@ -56,35 +62,69 @@ export class WorkBeds {
     }
 
     /** Frame or core: which part of an item the pointer is on. */
-    public part_at(item_id: string, mesh: string | null, ray: THREE.Ray, is_model = false): ItemPart {
+    public part_at(item_id: string, mesh: string | null, point: THREE.Vector3 | undefined, is_core = false): ItemPart {
         const entry = this.entry_of(item_id);
         if (entry === undefined) return 'frame';
-        const at = entry.kind === 'machine' ? this.point_on(item_id, ray) : null;
-        const host = this.meshes.get(item_id);
-        return part_of(entry.visual.shape, mesh, at !== null && is_over_bed(at, entry.size_mm, host === undefined ? undefined : this.bed_of(host)?.half), is_model);
+        return part_of(entry.visual.shape, mesh, entry.kind === 'machine' && point !== undefined && this.on_bed_surface(item_id, point), is_core);
     }
 
-    /** Where a dragged thing would stand on a bed, kept on the bed. */
-    public place(machine_id: string, item_id: string, ray: THREE.Ray): Offset | null {
-        const host = this.entry_of(machine_id);
-        const mesh = this.meshes.get(machine_id);
-        const size = this.size_of(item_id);
-        const at = this.point_on(machine_id, ray);
-        return host === undefined || size === undefined || at === null ? null : clamp_to_bed(at, host.size_mm, size, mesh === undefined ? undefined : this.bed_of(mesh)?.half);
+    /** Whether a point lies on the work surface: inside the bed's footprint and at its height. */
+    public on_bed_surface(machine_id: string, point: THREE.Vector3): boolean {
+        const quad = this.bed_quad(machine_id);
+        if (quad === null) return false;
+        const host = this.meshes.get(machine_id);
+        if (host === undefined || Math.abs(point.y - quad.y) > BED_REACH_M) return false;
+        const at = offset_of(point, quad, quad.turn);
+        return Math.abs(at.x_mm) <= quad.half_x_m / MM && Math.abs(at.y_mm) <= quad.half_z_m / MM;
     }
 
-    /** Moves a held blank or clamp along the bed under the pointer; the bed point under it, else null. */
-    public follow(machine_id: string, item_id: string, group: THREE.Group, ray: THREE.Ray): THREE.Vector3 | null {
+    /** The work surface as a flat rectangle in the room: centre, height, half sizes and turn; null when the machine has none. */
+    public bed_quad(machine_id: string): BedQuad | null {
+        const host = this.meshes.get(machine_id);
+        const entry = this.entry_of(machine_id);
+        if (host === undefined || entry === undefined || entry.kind !== 'machine') return null;
+        const half = this.bed_of(host)?.half ?? bed_half_mm(entry.size_mm);
+        const centre = this.bed_centre(host);
+        return { x: centre.x, z: centre.z, y: this.bed_height(host, entry), half_x_m: half.x_mm * MM, half_z_m: half.y_mm * MM, turn: host.rotation.y };
+    }
+
+    /** A single receiver-local placement drives both the shadow and the command. */
+    public follow(options: {
+        machine_id: string; item_id: string; group: THREE.Group; ray: THREE.Ray; grip: BedGrip; fine: boolean;
+        local: THREE.Vector3; height: number; lift: number; camera: THREE.Camera; canvas: HTMLCanvasElement;
+        previous: Guides; bypass: boolean;
+    }): { at: THREE.Vector3; place: Offset; guides: Guides } | null {
+        const { machine_id, item_id, group, ray, grip, fine } = options;
         const kind = this.item_of(item_id)?.kind;
         const host = this.meshes.get(machine_id);
         const entry = this.entry_of(machine_id);
         const size = this.size_of(item_id);
-        const place = this.place(machine_id, item_id, ray);
-        if ((kind !== 'stock' && kind !== 'workholding') || host === undefined || entry === undefined || size === undefined || place === null) return null;
+        const pointer = this.point_on(machine_id, ray, options.height);
+        if ((kind !== 'stock' && kind !== 'workholding') || !host || !entry || !size || !pointer) return null;
+        const hand = grip.move(machine_id, pointer, fine);
+        const turn = group.rotation.y - host.rotation.y;
+        const delta = offset_of(options.local, { x: 0, z: 0 }, -turn);
+        const dimensions = footprint(size, turn);
+        const half = this.bed_of(host)?.half ?? bed_half_mm(entry.size_mm);
         const bed = this.bed_height(host, entry);
+        const desired = { x: hand.x_mm + delta.x_mm + half.x_mm, y: hand.y_mm + delta.y_mm + half.y_mm,
+            hw: dimensions[0] / 2, hd: dimensions[1] / 2 };
+        if (desired.hw > half.x_mm || desired.hd > half.y_mm) return null;
+        const projected = (x_mm: number, y_mm: number): THREE.Vector3 => {
+            const p = point_of({ x_mm, y_mm }, this.bed_centre(host), host.rotation.y);
+            return new THREE.Vector3(p.x, bed, p.z).project(options.camera);
+        };
+        const px = desired.x - half.x_mm, py = desired.y - half.y_mm;
+        const origin = projected(px, py);
+        const pixels = (point: THREE.Vector3): number => Math.hypot((point.x - origin.x) * options.canvas.clientWidth,
+            (point.y - origin.y) * options.canvas.clientHeight) / 2;
+        const guides = alignment({ desired, bed: true, neighbours: [], previous: options.previous, bypass: options.bypass,
+            scale: { x: pixels(projected(px + 1, py)), y: pixels(projected(px, py + 1)) }, size: { x: 2 * half.x_mm, y: 2 * half.y_mm } });
+        const centre = { x_mm: (guides.x?.value ?? desired.x) - half.x_mm, y_mm: (guides.y?.value ?? desired.y) - half.y_mm };
+        const place = clamp_to_bed(centre, entry.size_mm, dimensions, half);
         const at = point_of(place, this.bed_centre(host), host.rotation.y);
-        group.position.set(at.x, bed + (size[2] / 2) * MM + WORKSHOP_TUNING.pick_lift_m, at.z);
-        return new THREE.Vector3(at.x, bed, at.z);
+        group.position.set(at.x, bed + (size[2] / 2) * MM + options.lift, at.z);
+        return { at: new THREE.Vector3(at.x, bed, at.z), place, guides };
     }
 
     /** A thing on a work area stands where it was put: its mount plus the player's offset, turned with the machine. */
@@ -112,17 +152,25 @@ export class WorkBeds {
         const entry = this.entry_of(machine_id);
         if (host === undefined || entry === undefined) return;
         const sizes = loose.map(item => (this.size_of(item.item_id) ?? [0, 0, 0]).map(v => v * MM) as [number, number, number]);
-        const along = tray_row(sizes.map(size => size[0]));
+        const row = tray_row(sizes.map(size => size[0]));
+        // Centre the handwheel even when wide blanks occupy only one side of the row.
+        const shift = row[loose.findIndex(item => item.kind === 'pendant')] ?? 0;
+        const along = row.map(x => x - shift);
         const depth = Math.max(0.12, ...sizes.map(size => size[1] + 0.04));
         const width = Math.max(entry.size_mm[0] * MM, ...along.map((x, index) => 2 * Math.abs(x) + (sizes[index]?.[0] ?? 0) + 0.04));
         const mat = build_tray(width, depth);
-        const z = host.position.z + (entry.size_mm[1] / 2) * MM + depth / 2 + 0.03;
-        mat.position.set(host.position.x, host.position.y - (entry.size_mm[2] / 2) * MM, z);
+        const yaw = host.rotation.y;
+        const centre = point_of({ x_mm: 0, y_mm: -entry.size_mm[1] / 2 - (depth / 2 + 0.03) / MM }, host.position, yaw);
+        mat.rotation.y = yaw;
+        mat.position.set(centre.x, host.position.y - (entry.size_mm[2] / 2) * MM, centre.z);
         room.add(mat);
         loose.forEach((item, index) => {
             const group = this.meshes.get(item.item_id);
-            group?.position.set(host.position.x + (along[index] ?? 0), mat.position.y + (sizes[index]?.[2] ?? 0) / 2 + 0.006, z);
-            group?.rotation.set(0, 0, 0);
+            if (!group) return;
+            const at = point_of({ x_mm: (along[index] ?? 0) / MM, y_mm: 0 }, centre, yaw);
+            group.position.set(at.x, mat.position.y + (sizes[index]?.[2] ?? 0) / 2 + 0.006, at.z);
+            group.rotation.set(0, yaw, 0);
+            group.userData.tray_for = machine_id;
         });
     }
 

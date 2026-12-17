@@ -17,6 +17,7 @@ export interface ComputerApp {
 export const COMPUTER_APPS: readonly ComputerApp[] = [
     { id: 'browser', title: 'Shop', source: { kind: 'slot' }, needs_machine: false },
     { id: 'control', title: 'Machine control', source: { kind: 'slot' }, needs_machine: true },
+    { id: 'monitor', title: 'Machine monitor', source: { kind: 'slot' }, needs_machine: true },
     { id: 'inventory', title: 'Inventory', source: { kind: 'slot' }, needs_machine: false },
     { id: 'camera', title: 'Camera viewer', source: { kind: 'slot' }, needs_machine: true },
     { id: 'simulation', title: 'Simulation', source: { kind: 'page', path: '/simulation' }, needs_machine: true },

@@ -4,8 +4,7 @@ import { computed, ref, shallowRef } from 'vue';
 
 // Ours
 import type { MaterialView, WorkpieceChangeEntry, WorkpieceCreate, WorkpieceSummary } from '@shared-types/generated';
-import { column_key, combine_layers, parse_column_key, parse_tile_id } from '../format/tile_columns';
-import type { TileColumn } from '../format/tile_columns';
+import { column_key, type TileColumn, combine_layers, parse_column_key, parse_tile_id } from '../format/tile_columns';
 import type { Services } from '../services';
 import type { LoadedBatch, LoadedTile } from '../services/heightfield_protocol';
 import type { ServiceError, ServiceResult } from '../services/result';
@@ -48,7 +47,7 @@ function problem(error: ServiceError): WorkpieceProblem {
  * cursor, and the throttled tile fetching (coalesced, at most `MAX_IN_FLIGHT` requests, one pass every
  * `FETCH_INTERVAL_MS`). Changes arrive over the WebSocket; polling the journal covers a down socket.
  */
-export const use_workpiece_store = defineStore('workpiece', () => {
+export function create_workpiece_tracker() {
     const summary = shallowRef<WorkpieceSummary | null>(null);
     const last_create = shallowRef<WorkpieceCreate | null>(null);
     /** The stock being edited in the machine builder, for the preview picture. */
@@ -95,7 +94,7 @@ export const use_workpiece_store = defineStore('workpiece', () => {
     });
 
     /** Binds the store to a session; call `stop()` first when switching sessions. */
-    function start(value: Services, id: string): void {
+    function start(value: Services, id: string, initial?: WorkpieceSummary): void {
         stop();
         services = value;
         session_id = id;
@@ -103,7 +102,7 @@ export const use_workpiece_store = defineStore('workpiece', () => {
             update_polling();
             if (state === 'open' && summary.value !== null) recover('journal');
         });
-        void refresh_summary();
+        if (initial) apply_summary(initial, 'snapshot'); else void refresh_summary();
         void load_materials();
     }
 
@@ -115,7 +114,7 @@ export const use_workpiece_store = defineStore('workpiece', () => {
             return;
         }
         const result = await current.workpieces.materials();
-        if (result.is_ok) {
+        if (result.is_ok && services === current) {
             materials.value = result.value.items;
         }
     }
@@ -128,7 +127,7 @@ export const use_workpiece_store = defineStore('workpiece', () => {
             return;
         }
         const result = await current.workpieces.list(id);
-        if (result.is_ok && services === current && summary.value === null && result.value.items[0] !== undefined) {
+        if (result.is_ok && services === current && session_id === id && summary.value === null && result.value.items[0] !== undefined) {
             apply_summary(result.value.items[0], 'http');
         }
     }
@@ -251,6 +250,7 @@ export const use_workpiece_store = defineStore('workpiece', () => {
             last_problem.value = problem(result.error);
             return false;
         }
+        last_problem.value = null;
         known_epoch = result.value.epoch;
         cursor = result.value.version;
         for (const item of result.value.items) {
@@ -595,4 +595,5 @@ export const use_workpiece_store = defineStore('workpiece', () => {
         start, stop, apply_summary, create, reset, remove, remove_body, request_estimate, export_url, take_updates, get_column,
         queued_count, handle_changes, refresh_tiles,
     };
-});
+}
+export const use_workpiece_store = defineStore('workpiece', create_workpiece_tracker);

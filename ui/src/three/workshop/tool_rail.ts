@@ -3,7 +3,9 @@ import * as THREE from 'three';
 
 // Ours
 import type { Hold, Item } from '@shared-types/generated';
+import type { RoomHit } from './room_pick';
 import { paint } from './textures';
+import { point_of } from './work_area';
 
 /** A tool of the rail: each way of holding a blank, and the wrench for the collet nut. */
 export type HoldTool = Exclude<Hold, 'resting' | 'chucked'> | 'wrench';
@@ -83,15 +85,19 @@ function tool_shape(tool: RailTool): THREE.Mesh[] {
 /** The board of tools beside the machine in view: a click picks one up or puts it back. */
 export class ToolRail {
     public held: RailTool | null = null;
+    private readonly cursors = new Map<RailTool, string>();
+    public constructor(private readonly on_change: (held: RailTool | null) => void = () => {}) {}
+
     private tools: readonly RailTool[] = HOLD_TOOLS;
     private group: THREE.Group | null = null;
 
     /** Lays the rail left of the machine, at the height of its feet; with no machine in view the tool is put back. */
     public lay(room: THREE.Group, host: THREE.Object3D | undefined, size_mm: readonly [number, number, number] | undefined, extra: readonly Instrument[] = [], absent: readonly RailTool[] = []): void {
-        if (host === undefined || size_mm === undefined) { this.held = null; this.group = null; return; }
+        if (host === undefined || size_mm === undefined) { if (this.held) this.take(null); this.group = null; return; }
         const group = new THREE.Group();
         group.name = 'tool-rail';
         this.tools = [...HOLD_TOOLS, ...extra];
+        if (this.held && !this.tools.includes(this.held)) this.take(null);
         const length = this.tools.length * SPACING_M;
         const plank = mesh(new THREE.BoxGeometry(0.11, 0.014, length + 0.03), 0x6b4a2c);
         group.add(plank);
@@ -107,18 +113,20 @@ export class ToolRail {
             one.position.set(0, 0.008, -length / 2 + SPACING_M * (index + 0.5));
             group.add(one);
         });
-        group.position.set(host.position.x - size_mm[0] / 2000 - 0.09, host.position.y - size_mm[2] / 2000 + 0.008, host.position.z + 0.02);
+        const at = point_of({ x_mm: -size_mm[0] / 2 - 90, y_mm: -20 }, host.position, host.rotation.y);
+        group.rotation.y = host.rotation.y;
+        group.position.set(at.x, host.position.y - size_mm[2] / 2000 + 0.008, at.z);
         room.add(group);
         this.group = group;
         this.show();
     }
 
     /** Takes a tool, or uses the held one on the thing under the pointer; true when the click was the rail's. */
-    public click(raycaster: THREE.Raycaster, thing: () => { id: string } | null, use: (tool: RailTool, id: string) => void): boolean {
+    public click(raycaster: THREE.Raycaster, thing: () => RoomHit | null, use: (tool: RailTool, hit: RoomHit) => void): boolean {
         const tool = this.pick(raycaster);
         if (tool !== null) { this.take(tool); return true; }
         const hit = this.held === null ? null : thing();
-        if (hit !== null) use(this.held!, hit.id);
+        if (hit !== null) use(this.held!, hit);
         return hit !== null;
     }
 
@@ -132,6 +140,7 @@ export class ToolRail {
     public cycle(step: 1 | -1): RailTool | null {
         const slots: readonly (RailTool | null)[] = [null, ...this.tools];
         this.held = slots[(slots.indexOf(this.held) + step + slots.length) % slots.length] ?? null;
+        this.on_change(this.held);
         this.show();
         return this.held;
     }
@@ -144,12 +153,15 @@ export class ToolRail {
 
     public take(tool: RailTool | null): void {
         this.held = tool === this.held ? null : tool;
+        this.on_change(this.held);
         this.show();
     }
 
     /** The cursor that draws the held tool by name; empty when the hand is. */
     public cursor(): string {
         if (this.held === null) return '';
+        const cached = this.cursors.get(this.held);
+        if (cached) return cached;
         const words = TOOL_WORDS[this.held];
         const canvas = paint(128, 32, context => {
             context.fillStyle = '#fff4d6';
@@ -160,7 +172,10 @@ export class ToolRail {
             context.fillText(words, 24, 22);
         });
         const url = (canvas.image as Partial<HTMLCanvasElement> | undefined)?.toDataURL?.();
-        return url === undefined ? 'crosshair' : `url(${url}) 2 2, crosshair`;
+        canvas.dispose();
+        const cursor = url === undefined ? 'crosshair' : `url(${url}) 2 2, crosshair`;
+        this.cursors.set(this.held, cursor);
+        return cursor;
     }
 
     private show(): void {
@@ -179,7 +194,7 @@ export function build_hold_marks(hold: Hold, size_mm: readonly [number, number, 
     const corners = [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const;
     if (hold === 'taped') for (const side of [-1, 1]) group.add(mesh(new THREE.BoxGeometry(w * 0.18, 0.002, d + 0.03), 0xd9c27a, side * w * 0.36, h / 2 + 0.001));
     if (hold === 'screwed') for (const [x, z] of corners) group.add(mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.006, 10), 0x3a3f4b, x * (w / 2 - 0.01), h / 2 + 0.003, z * (d / 2 - 0.01)));
-    if (hold === 'glued') group.add(mesh(new THREE.BoxGeometry(w + 0.012, 0.004, d + 0.012), 0xe8a020, 0, -h / 2 + 0.002));
+    if (hold === 'glued') group.add(mesh(new THREE.BoxGeometry(w * 0.98, 0.0004, d * 0.98), 0xb88240, 0, -h / 2 + 0.0002));
     if (hold === 'vacuum') group.add(mesh(new THREE.BoxGeometry(w + 0.02, 0.008, d + 0.02), 0x22252c, 0, -h / 2 + 0.004));
     if (hold === 'magnetic') group.add(mesh(new THREE.BoxGeometry(w * 0.5, 0.012, 0.016), 0xc2392f, 0, -h / 2 + 0.006, d / 2 + 0.01));
     if (hold === 'clamped') for (const side of [-1, 1]) group.add(mesh(new THREE.BoxGeometry(0.05, 0.012, 0.018), 0x2f7fd1, side * (w / 2 + 0.01), h / 2 + 0.006));

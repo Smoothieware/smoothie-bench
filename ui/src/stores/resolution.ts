@@ -9,6 +9,9 @@ import type { ServiceError } from '../services/result';
 import { read_preference, write_preference } from '../services/local_preferences';
 import { use_machine_store } from './machine';
 
+/** Shared empty list so a missing pins field does not yield a fresh array on every stats update. */
+const NO_PINS: never[] = [];
+
 /** Quality presets: screen pixels per ray spacing (spec 12 section 12.6). */
 export const QUALITY_PRESETS = { draft: 3, balanced: 1.5, sharp: 0.75 } as const;
 /** A quality preset name. */
@@ -104,7 +107,7 @@ export const use_resolution_store = defineStore('resolution', () => {
         return budget > 0 ? (stats.value?.memory_bytes ?? 0) / budget : 0;
     });
     const refine_queue = computed(() => (stats.value?.refine_queue ?? 0) + (stats.value?.refine_running ?? 0));
-    const pins = computed(() => stats.value?.pins ?? []);
+    const pins = computed(() => stats.value?.pins ?? NO_PINS);
     const histogram = computed(() => Object.entries(stats.value?.level_histogram ?? {})
         .map(([level, count]) => ({ level: Number(level), count: Number(count) }))
         .sort((a, b) => a.level - b.level));

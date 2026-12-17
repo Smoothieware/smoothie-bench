@@ -5,6 +5,8 @@
       <Button size="small" text aria-label="Whole row" title="Whole row: see every bench (M with nothing selected)" :aria-pressed="level === 'row'" data-testid="workshop-row" @click="emit('row')"><IconMap :size="16" /></Button>
       <Button size="small" text aria-label="Reset view" title="Reset view" data-testid="workshop-reset-view" @click="emit('reset_view')"><IconFocus2 :size="16" /></Button>
       <span class="workshop__focus" data-testid="workshop-focus" title="Drag sideways to move this bench along the row" @pointerdown="emit('drag_start', $event)" @pointerup="emit('drag_end', $event)">{{ focus_label }}</span>
+      <Button size="small" text :disabled="busy || !history?.[0]" aria-label="Undo" :title="history?.[0] ? 'Undo ' + history[0] : 'Nothing to undo'" data-testid="workshop-undo" @click="emit('undo')"><IconArrowBackUp :size="16" /></Button>
+      <Button size="small" text :disabled="busy || !history?.[1]" aria-label="Redo" :title="history?.[1] ? 'Redo ' + history[1] : 'Nothing to redo'" data-testid="workshop-redo" @click="emit('redo')"><IconArrowForwardUp :size="16" /></Button>
       <BenchName :slot_id="slot_id" />
       <Button size="small" text :disabled="bench_index >= bench_count - 1" aria-label="Next bench" data-testid="workshop-next" @click="emit('go', bench_index + 1)"><IconChevronRight :size="16" /></Button>
       <template v-if="level === 'drawers'">
@@ -26,7 +28,7 @@
 
 <script setup lang="ts">
 // External
-import { IconArchive, IconLayoutGrid, IconArrowBarToLeft, IconArrowBarToRight, IconArrowBackUp, IconChevronLeft, IconChevronRight, IconFocus2, IconMap, IconKeyboard, IconPackage, IconPlus, IconSettings, IconTrash } from '@tabler/icons-vue';
+import { IconArchive, IconLayoutGrid, IconArrowBarToLeft, IconArrowBarToRight, IconArrowBackUp, IconArrowForwardUp, IconChevronLeft, IconChevronRight, IconFocus2, IconMap, IconKeyboard, IconPackage, IconPlus, IconSettings, IconTrash } from '@tabler/icons-vue';
 import Button from 'primevue/button';
 
 // Ours
@@ -35,6 +37,8 @@ import BenchName from './BenchName.vue';
 
 /** The strip of room controls over the workshop. */
 interface Props {
+    history?: readonly (string | null)[] | undefined;
+    busy?: boolean;
     level: FocusLevel;
     bench_index: number;
     bench_count: number;
@@ -51,7 +55,7 @@ interface Props {
 }
 defineProps<Props>();
 const emit = defineEmits<{
-    back: []; go: [index: number]; row: []; reset_view: []; drag_start: [event: PointerEvent]; drag_end: [event: PointerEvent];
+    undo: []; redo: []; back: []; go: [index: number]; row: []; reset_view: []; drag_start: [event: PointerEvent]; drag_end: [event: PointerEvent];
     drawer: [index: number]; tidy: []; parcel: []; put_away: []; add: [side: 'left' | 'right']; move: [side: 'left' | 'right']; open_all: []; toggle: [panel: 'trash' | 'help' | 'settings'];
 }>();
 </script>

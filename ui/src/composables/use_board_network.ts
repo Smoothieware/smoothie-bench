@@ -11,6 +11,8 @@ export function use_board_network(board: () => BoardView | null): ShallowRef<boo
     const services = use_services();
     const is_ready = shallowRef(false);
     let timer: ReturnType<typeof setInterval> | undefined;
+    // A slow answer must not stack a second request behind it.
+    let is_reading = false;
 
     /** Asks the server to try the board's HTTP port. */
     async function read(): Promise<void> {
@@ -19,8 +21,14 @@ export function use_board_network(board: () => BoardView | null): ShallowRef<boo
             is_ready.value = false;
             return;
         }
-        const result = await services.boards?.network(current.definition.board_id);
-        if (result?.is_ok) is_ready.value = result.value.is_ready;
+        if (is_reading) return;
+        is_reading = true;
+        try {
+            const result = await services.boards?.network(current.definition.board_id);
+            if (result?.is_ok) is_ready.value = result.value.is_ready;
+        } finally {
+            is_reading = false;
+        }
     }
 
     onMounted(() => {

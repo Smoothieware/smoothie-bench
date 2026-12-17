@@ -250,6 +250,11 @@ export class WebSocketService {
         }
     }
 
+    /** Forget only this viewer's camera, preserving any newer viewer of the same session. */
+    public forget_view_hint(session_id: string, client_id: string): void {
+        if (this.view_hints.get(session_id)?.client_id === client_id) this.view_hints.delete(session_id);
+    }
+
     /** Number of registered subscriptions (tests and diagnostics). */
     public get subscription_count(): number {
         return this.registry.size;
@@ -386,6 +391,7 @@ export class WebSocketService {
                 const registration = message.id === null ? undefined : this.registry.get(message.id);
                 if (registration !== undefined && message.id !== null) {
                     this.registry.delete(message.id);
+                    this.diagnostics?.remove_subscription(message.id);
                     this.invoke(() => registration.handlers.on_error?.(message.error.code, message.error.message));
                 } else if (message.error.code === 'simulator_stalled') {
                     // A busy simulator answers late; the next view hint or command replaces the one that timed out, and the

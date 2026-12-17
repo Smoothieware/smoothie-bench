@@ -1,5 +1,6 @@
 // External
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 /** How the room is lit: follow the clock, or stay at day or night. */
 export type DaylightMode = 'clock' | 'day' | 'night';
@@ -37,13 +38,32 @@ export function install_lights(scene: THREE.Scene): (mode: DaylightMode) => void
     const lamp = new THREE.DirectionalLight(0xffffff, DAY.lamp);
     lamp.position.set(1.5, 3, 3);
     scene.add(hemisphere, lamp);
+    scene.environmentIntensity = DAY.hemisphere * 0.35;
     scene.background = new THREE.Color(DAY.sky);
     return mode => {
         const now = new Date();
         const look = look_for(mode, now.getHours() + now.getMinutes() / 60);
         scene.background = new THREE.Color(look.sky);
+        scene.environmentIntensity = look.hemisphere * 0.35;
         hemisphere.intensity = look.hemisphere;
         lamp.intensity = look.lamp;
         lamp.color.setHex(look.lamp_color);
     };
+}
+
+/** Give polished tools broad reflections between lamp highlights, baked once per room. */
+export function install_reflections(scene: THREE.Scene, renderer: THREE.WebGLRenderer): () => void {
+    const studio = new RoomEnvironment();
+    const generator = new THREE.PMREMGenerator(renderer);
+    try {
+        const target = generator.fromScene(studio, 0.04);
+        scene.environment = target.texture;
+        return () => {
+            if (scene.environment === target.texture) scene.environment = null;
+            target.dispose();
+        };
+    } finally {
+        studio.dispose();
+        generator.dispose();
+    }
 }

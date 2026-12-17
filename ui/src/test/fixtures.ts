@@ -118,6 +118,10 @@ export function make_resolution_stats(): ResolutionStats {
 export function make_snapshot(options: SnapshotOptions = {}): Snapshot {
     const [x, y, z] = options.xyz ?? [0, 0, 0];
     const machine: MachineStateView = {
+        frame_impact_us: null,
+        impact_joint: null,
+        impact_positive: false,
+        impact_servo: false,
         sim_time_us: options.sim_time_us ?? 0,
         epoch: 1,
         axes: [

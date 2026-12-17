@@ -1,4 +1,5 @@
 // Ours
+import { BoardControlService } from '../services/BoardControlService';
 import type { BoardView, MachineDefinition } from '@shared-types/generated';
 
 /** The standard smoothie-control screens a machine panel can carry (tag suffix, display preset, aspect). */
@@ -45,11 +46,19 @@ export function dock_width(screen: ControlScreenSize, viewport_px: number): numb
     return Math.round(Math.max(320, Math.min(wanted, viewport_px * 0.42)));
 }
 
-/** The board's WebSocket redirect URL, or its HTTP one when it lists no WebSocket. */
+/** One redirect lookup for the laptop, physical controls and embedded app. Extra ports can be in any order. */
 export function board_endpoints(board: BoardView): { ws: string | null; http: string | null } {
-    const ws = board.urls.find(url => /ws|websocket/i.test(url.name)) ?? board.urls[1] ?? null;
-    const http = board.urls.find(url => /http/i.test(url.name) && !/ws|websocket/i.test(url.name)) ?? board.urls[0] ?? null;
+    const ws = board.urls.find(entry => /^(?:ws|websocket)$/i.test(entry.name)) ?? board.urls.find(entry => /^wss?:\/\//i.test(entry.url));
+    const http = board.urls.find(entry => /^https?$/i.test(entry.name));
     return { ws: ws?.url ?? null, http: http?.url ?? null };
+}
+
+/** A host connection goes to the firmware console, never the bench event socket. */
+export function command_endpoint(board: BoardView): string | null {
+    const { ws } = board_endpoints(board);
+    if (!ws) return null;
+    try { return BoardControlService.command_url(ws); }
+    catch { return null; }
 }
 
 /** The axes and output channels of a machine, as the embedded app's board profile wants them (`axes=XYZ&outputs=hotend,bed`). */
@@ -68,9 +77,10 @@ export function profile_params(definition: Pick<MachineDefinition, 'axes' | 'per
 export function embed_url(screen: ControlScreenSize, interface_id: string, board: BoardView | null, definition: Pick<MachineDefinition, 'axes' | 'peripherals'> | null = null): string {
     const params = new URLSearchParams({ embed: '1', display: screen.preset, interface: interface_id, generation: 'v2', ...profile_params(definition) });
     if (board !== null) {
-        const { ws, http } = board_endpoints(board);
+        const { http } = board_endpoints(board);
+        const ws = command_endpoint(board);
         // smoothie-control accepts a board's WebSocket only at its `/command` console path.
-        if (ws !== null) params.set('ws', `${ws.replace(/\/+$/, '')}/command`);
+        if (ws !== null) params.set('ws', ws);
         else if (http !== null) params.set('http', http);
     }
     return `/control/?${params.toString()}`;

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 // Ours
+import { legend } from './legend';
 import { Builder, box, cyl, lathe, mat, rbox, tube } from './kit';
 import type { Dims, ModelRule, ModelSource } from './types';
 
@@ -38,7 +39,7 @@ const MATERIALS: Array<[RegExp, Material]> = [
     [/acrylic/, { colour: '#bfe0ea', rough: 0.08, metal: 0, kind: 'glass' }],
     [/polycarbonate/, { colour: '#d8eaf0', rough: 0.1, metal: 0, kind: 'glass' }],
     [/glass/, { colour: '#bcd8dc', rough: 0.05, metal: 0, kind: 'glass' }],
-    [/pla/, { colour: '#e8e8e4', rough: 0.45, metal: 0, kind: 'plastic' }],
+    [/\bpla\b|_pla_/, { colour: '#e8e8e4', rough: 0.45, metal: 0, kind: 'plastic' }],
     [/petg/, { colour: '#7ac0d0', rough: 0.3, metal: 0, kind: 'plastic' }],
     [/abs/, { colour: '#d8d4c8', rough: 0.5, metal: 0, kind: 'plastic' }],
     [/pom/, { colour: '#f0f0ec', rough: 0.5, metal: 0, kind: 'plastic' }],
@@ -83,8 +84,6 @@ function stock(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     const y0 = -h / 2;
     const finish = mat(m.colour, m.rough, m.metal);
     const bevel = m.kind === 'metal' ? 0.0008 : m.kind === 'foam' ? 0.003 : 0.0012;
-    const edge = mat(m.kind === 'metal' ? '#d8dce0' : m.colour, m.rough * 0.8, m.metal);
-    void edge;
     const round = /round_bar|dowel/.test(id);
     const tube_ = /tube/.test(id);
     if (/bottle/.test(id)) {
@@ -113,7 +112,10 @@ function stock(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     if (round || tube_) {
         const R = Math.min(w, d) / 2;
         const sides = 48;
-        if (tube_) { b.add(lathe([[R, 0], [R, h], [R * 0.76, h], [R * 0.76, 0]], sides), finish, 0, y0, 0, 'tube'); b.add(lathe([[R * 0.76, 0], [R * 0.76, h]], sides), mat('#8a8e94', 0.5, 0.8), 0, y0, 0, 'bore_wall'); }
+        if (tube_) {
+            const bore = (source.bore_mm ?? 19) * 0.0005;
+            b.add(lathe([[R,0],[R,h],[bore,h],[bore,0],[R,0]],sides), finish, 0, y0, 0, 'tube');
+        }
         else b.add(new THREE.CylinderGeometry(R, R, h, sides), finish, 0, 0, 0, 'bar');
         if (!tube_) b.add(new THREE.CircleGeometry(R * 0.985, sides), mat(m.kind === 'wood' ? '#d8b078' : '#dcdfe2', 0.3, m.metal), 0, h / 2 + 0.0002, 0, 'cut_face').rotation.x = -PI / 2;
         if (m.kind === 'wood') for (let i = 0; i < 6; i++) b.add(new THREE.TorusGeometry(R * (0.2 + i * 0.13), 0.0004, 4, 36), mat(m.grain ?? '#8a622e', 0.8), 0, h / 2 + 0.0004, 0, 'growth_ring').rotation.x = PI / 2;
@@ -121,13 +123,27 @@ function stock(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     }
     // block / plate / sheet / board / planned
     b.add(rbox(w, h, d, Math.min(bevel + 0.0004, h * 0.4)), finish, 0, 0, 0, 'body');
-    if (m.kind === 'wood') {
-        const n = Math.max(6, Math.floor(d / 0.006));
-        for (let i = 0; i < n; i++) b.add(box(w * (0.7 + 0.28 * ((i * 7) % 5) / 4), 0.0003, 0.0011), mat(m.grain ?? '#8a622e', 0.85), ((i * 13) % 7 - 3) * w * 0.01, h / 2 + 0.00015, -d * 0.47 + i * (d * 0.94 / (n - 1)), 'grain');
-        if (/birch_ply|plywood|ply/.test(id)) for (let i = 0; i < 5; i++) b.add(box(w * 0.995, h / 6, d * 0.995), mat(i % 2 ? '#c8a468' : '#e0c48c', 0.85), 0, -h / 2 + (i + 1) * h / 6, 0, 'ply_layer').scale.set(1.001, 0.12, 1.001);
+    if (m.kind === 'wood' && !id.includes('mdf')) {
+        const lines = Math.round(d / 0.005);
+        for (let i=0; i<lines; ++i) {
+            const z = d * ((i+0.5)/lines - 0.5);
+            const points = Array.from({length: 12}, (_, j): [number,number,number] => {
+                const x = j/11 - 0.5;
+                const wave = Math.sin(9*x + i*0.19) + 0.3*Math.sin(16*x + i*0.79);
+                const knot = Math.exp(-45*(x+0.16)**2 - 80*(z/d)**2);
+                return [x*w*0.974, h/2, z + 0.0014*wave + Math.sign(z)*d*0.06*knot];
+            });
+            b.add(tube(points, 0.00013 + 0.00005*(i%4), 20), mat(m.grain ?? '#8a622e',0.85),0,0,0,'grain');
+        }
+        if (id.includes('plywood')) for (let i=1;i<7;i++) {
+            b.add(box(w,h*0.047,d),mat('#86542f'),0,-h/2+i*h/7,0,'veneer').scale.set(1.0004,1,1.0004);
+        }
     } else if (m.kind === 'metal') {
-        for (let i = 0; i < 10; i++) b.add(box(w * 0.96, 0.0002, 0.0004), mat('#e8ecf0', 0.25, 1), 0, h / 2 + 0.0001, -d * 0.45 + i * (d * 0.9 / 9), 'mill_mark');
-        b.add(box(w * 0.2, 0.0003, d * 0.06), mat('#8a8e94', 0.9, 0.2), -w * 0.3, h / 2 + 0.00015, d * 0.38, 'stamp');
+        const grade = id.match(/6061|7075|304|mild|copper|brass/)?.[0]?.toUpperCase();
+        if (grade) {
+            const scale = Math.min(d*0.015,w*0.35/(grade.length*4));
+            b.add(legend(grade), mat('#36383c'),-w*0.24,h/2+0.00002,d*0.34,'grade').scale.setScalar(scale);
+        }
     } else if (m.kind === 'foam') {
         for (let i = 0; i < 40; i++) b.add(new THREE.SphereGeometry(0.0016, 5, 4), mat(m.colour, 1), ((i * 37) % 100 / 100 - 0.5) * w * 0.9, h / 2, ((i * 53) % 100 / 100 - 0.5) * d * 0.9, 'cell');
     }
@@ -135,11 +151,12 @@ function stock(source: ModelSource, { w, h, d }: Dims): THREE.Group {
         // supplier colour code painted on the front edge, and a stamped grade tag, so alloys differ at a glance
         const code = /7075/.test(id) ? '#c8201a' : /6061|aluminum|aluminium/.test(id) ? '#2a6ac8' : /stainless/.test(id) ? '#2a8a4a' : /mild|steel/.test(id) ? '#e8c02a' : /brass/.test(id) ? '#e8e9ea' : /copper/.test(id) ? '#8a4a2a' : '#6a2aa8';
         b.add(box(w * 0.5, Math.max(h * 0.5, 0.001), 0.0006), mat(code, 0.5), 0, 0, d / 2 + 0.0003, 'colour_code');
-        for (let i = 0; i < 4; i++) b.add(box(0.0016, 0.0003, 0.0016), mat('#6a6e74', 0.8, 0.4), -w * 0.4 + i * 0.003, h / 2 + 0.00015, -d * 0.4, 'stamp_dot');
     }
-    if ((m.kind === 'metal' || m.kind === 'glass' || m.kind === 'plastic') && h <= 0.012) {
-        const film = b.pivot('protective_film', -w / 2, h / 2 + 0.0003, 0, { kind: 'hinge', axis: 'z', open_rad: 0.9, closed_rad: 0 });
-        b.add(box(w * 0.99, 0.0004, d * 0.99), mat(m.kind === 'metal' ? '#4aa0d8' : '#e8f4f8', 0.2, 0), w * 0.495, 0, 0, 'film', film).material = mat(m.kind === 'metal' ? '#c8e4f4' : '#e8f4f8', 0.15, 0);
+    if ((m.kind === 'glass' || m.kind === 'plastic') && h <= 0.012) {
+        const film = b.pivot('protective_film',-w*0.49,h/2+0.00007,0,{kind:'hinge',axis:'z',open_rad:0.9,closed_rad:0});
+        const clear = new THREE.MeshStandardMaterial({ color: '#b7e5ef', roughness: 0.28, transparent: true, opacity: 0.18, depthWrite: false });
+        b.add(box(w*0.935,0.0001,d*0.98),clear,w*0.4675,0,0,'film',film);
+        b.add(box(w*0.075,0.0002,d*0.14),mat('#3474a6'),w*0.94,0.00006,d*0.38,'pull_tab',film);
     }
     return b.group;
 }
@@ -156,4 +173,3 @@ export const STOCK_RULES: ModelRule[] = [
     { name: 'stock', match: re(/^stock_/), build: stock, pose: { az: -30, el: 30, zoom: 1.0 } },
     { name: 'printed_part', match: re(/^printed_part/), build: cube_part, pose: { az: -30, el: 30, zoom: 1.1 } },
 ];
-void tube;

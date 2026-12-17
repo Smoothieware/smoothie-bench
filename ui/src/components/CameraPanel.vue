@@ -40,7 +40,7 @@
 <script setup lang="ts">
 // External
 import { IconCamera } from '@tabler/icons-vue';
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, inject, onMounted, onUnmounted, ref, watch } from 'vue';
 
 // Ours
 import type { CameraDefinition } from '@shared-types/generated';
@@ -48,6 +48,7 @@ import { CameraService } from '../services/CameraService';
 import type { CameraInfo } from '../services/CameraService';
 import { use_services } from '../services';
 import { use_view_preferences } from '../stores/ui_preferences';
+import { desktop_surface } from '../workshop/desktop_surface';
 
 const props = defineProps<{ machine_id: string }>();
 const service = new CameraService(use_services().api);
@@ -59,7 +60,10 @@ const info = ref<CameraInfo | null>(null);
 const message = ref<string | null>(null);
 const is_open = ref(false);
 const is_previewing = ref(false);
-const is_visible = ref(!document.hidden);
+const is_page_visible = ref(!document.hidden);
+const surface = inject(desktop_surface, null);
+/** A picture nobody can see is not streamed: a hidden tab, or a minimised or covered laptop window. */
+const is_visible = computed(() => is_page_visible.value && surface?.is_hidden.value !== true);
 const camera = computed(() => cameras.value.find(item => item.id === selected.value) ?? cameras.value[0] ?? null);
 const preview_url = computed(() => image_url('preview'));
 const png_url = computed(() => image_url('png'));
@@ -94,7 +98,7 @@ function on_image_error(): void {
 
 /** Hide the image when the tab is backgrounded so the browser closes its stream. */
 function update_visibility(): void {
-    is_visible.value = !document.hidden;
+    is_page_visible.value = !document.hidden;
 }
 
 /** Copy a request the user can run from a shell. */

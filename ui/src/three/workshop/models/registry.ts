@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 // Ours
-import { MM, works } from './kit';
+import { MM } from './kit';
 import { COMPUTER_RULES } from './computers';
 import { CUTTER_RULES } from './cutters';
 import { HOLDING_RULES } from './holding';
@@ -50,16 +50,6 @@ export function build_model(source: ModelSource): THREE.Group | null {
     const wrapper = new THREE.Group();
     wrapper.name = rule.name === 'machine' ? 'visual:machine' : `visual:model:${rule.name}`;
     wrapper.userData['pose'] = rule.pose ?? { az: -38, el: 24 };
-    let has_mech = false;
-    inner.traverse(n => { if (n.userData['mech'] !== undefined) has_mech = true; });
-    if (has_mech || rule.name === 'machine') wrapper.add(inner);
-    else {
-        // a passive object (stock, a hanger, a card): the player can still pick it up and turn it over to inspect it
-        const turntable = new THREE.Group();
-        turntable.name = 'inspect';
-        turntable.add(inner);
-        works(turntable, { kind: 'spin', axis: 'y', per_click_rad: Math.PI / 4 });
-        wrapper.add(turntable);
-    }
+    wrapper.add(inner);
     return wrapper;
 }

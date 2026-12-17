@@ -48,15 +48,12 @@ import { diagnostics_key } from '../services/diagnostics_service';
 import type { UiPreferences } from '../persistence/ui_preferences';
 import { JointInterpolator } from '../three/interpolation';
 import { MachineScene, is_camera_pose } from '../three/MachineScene';
-import { MachineView } from '../three/MachineView'; import { use_panel_pick } from '../workshop/use_panel_pick';
-import type { ViewDefinition } from '../three/MachineView';
+import { MachineView, type ViewDefinition } from '../three/MachineView'; import { use_panel_pick } from '../workshop/use_panel_pick';
 import { TrailRenderer } from '../three/TrailRenderer';
 import { did_board_restart, trail_point } from '../three/trail_samples';
 import { geometry_buffer_bytes } from '../three/resource_bytes';
-import { AutomaticGraphicsQuality, QUALITY_PROFILES } from '../three/quality_profiles';
-import type { QualityProfile } from '../three/quality_profiles';
-import { WorkpieceView } from '../three/WorkpieceView';
-import type { ColumnUpdates, WorkpieceHover } from '../three/WorkpieceView';
+import { AutomaticGraphicsQuality, QUALITY_PROFILES, type QualityProfile } from '../three/quality_profiles';
+import { WorkpieceView, type ColumnUpdates, type WorkpieceHover } from '../three/WorkpieceView';
 
 /** Inputs of the 3D view (all from the machine and session stores). */
 interface Props {
@@ -108,6 +105,7 @@ interface Props {
     viewport_description?: string;
     /** Which XY corner the user is selecting for a resolution pin. */
     pin_corner?: 1 | 2;
+    live_panel?: boolean;
     /** Browser graphics quality for the Simulation page. */
     graphics_quality?: UiPreferences['viewport_quality'];
 }
@@ -236,6 +234,7 @@ function sync_trail(snapshot: Snapshot | null | undefined): void {
         previous_trail_snapshot = null;
         return;
     }
+    if (snapshot.machine && view.value?.impact.sample(snapshot.machine)) scene.value?.invalidate();
     const previous = previous_trail_snapshot;
     if (previous !== null && (previous.machine_id !== snapshot.machine_id || did_board_restart(previous, snapshot))) {
         if (trail?.clear() && is_visible) scene.value?.invalidate();
@@ -314,7 +313,7 @@ function read_tile_resolution(event: PointerEvent): void {
     hover.value = read_stock_point(event);
 }
 
-const panel = use_panel_pick(scene, () => props.pin_corner !== undefined, name => emit('panel_button', name));
+const panel = use_panel_pick(scene, () => !props.live_panel || props.pin_corner !== undefined, name => emit('panel_button', name));
 /** Records the click origin so an orbit drag cannot pick a corner. */
 function start_pin_pick(event: PointerEvent): void {
     pin_pointer_down = props.pin_corner === undefined || event.button !== 0 ? null : [event.clientX, event.clientY];
@@ -417,7 +416,8 @@ function on_frame(now_ms: number): boolean {
     }
     const surface_changed = current !== null && current_scene !== null
         && current.frame(now_ms, () => current_scene.camera_in(current.root));
-    return warning_changed || pose_changed || tiles_changed || surface_changed;
+    const shaking = view.value?.impact.advance(now_ms) ?? false;
+    return shaking || warning_changed || pose_changed || tiles_changed || surface_changed;
 }
 
 onMounted(() => {

@@ -8,9 +8,9 @@ export const MM = 0.001;
 /** What a part does when the player works it (see `mechanisms.ts`). */
 export type Mechanism =
     | { kind: 'spin'; axis: 'x' | 'y' | 'z'; per_click_rad?: number; drives?: ReadonlyArray<Drive> }
-    | { kind: 'hinge'; axis: 'x' | 'y' | 'z'; open_rad: number; closed_rad: number; is_open?: boolean }
+    | { kind: 'hinge'; axis: 'x' | 'y' | 'z'; open_rad: number; closed_rad: number; is_open?: boolean; linkage?: string; release_only?: boolean }
     | { kind: 'slide'; axis: 'x' | 'y' | 'z'; travel: number; is_open?: boolean }
-    | { kind: 'press'; axis: 'x' | 'y' | 'z'; depth: number }
+    | { kind: 'press'; axis: 'x' | 'y' | 'z'; depth: number; toggle_slide?: string }
     | { kind: 'detent'; axis: 'x' | 'y' | 'z'; steps: number; step_rad: number };
 
 /** A part that follows a spinning one along an axis (a vise jaw on its screw): `per_rad` metres per radian, kept in [min, max]. */
