@@ -446,6 +446,10 @@ pub struct Workshop {
     /// Increases by one on every accepted change.
     #[ts(type = "number")]
     pub revision: u64,
+    /// Next undo and redo descriptions, attached only to a browser snapshot.
+    #[serde(default, skip_deserializing, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub history: Option<[Option<String>; 2]>,
     /// The row, left to right.
     pub slots: Vec<Slot>,
     /// Every item by id.
@@ -466,6 +470,9 @@ pub struct Workshop {
     /// Workshop-wide settings.
     #[serde(default)]
     pub settings: WorkshopSettings,
+    /// Whether every bench has been given its free name plate (a workshop saved before plates were items has not).
+    #[serde(default)]
+    pub plates_given: bool,
 }
 
 /// How a device chooses the machine it controls.

@@ -77,7 +77,8 @@ impl WorkshopStore {
             toml::from_str(&text).map_err(|e| StoreError::Io(format!("{}: {e}", path.display())))?;
         // Catalogue sizes change between versions: put misplaced items back instead of refusing the workshop.
         crate::repair::fit_to_catalogue(&mut shop);
-        crate::invariants::check(&shop).map_err(|e| StoreError::Io(format!("{}: {e}", path.display())))?;
+        crate::plates::give_missing(&mut shop);
+        crate::invariants::check_loaded(&shop).map_err(|e| StoreError::Io(format!("{}: {e}", path.display())))?;
         Ok(shop)
     }
 

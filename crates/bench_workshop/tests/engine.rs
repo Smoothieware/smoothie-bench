@@ -4,7 +4,7 @@
 use bench_workshop::command::{Command, CommandBatch, DesignFamily, SlotSide};
 use bench_workshop::invariants;
 use bench_workshop::model::{
-    HangerKind, ItemId, ItemKind, Location, OrderLine, SlotId, SlotKind, Workshop, WorkshopId,
+    HangerKind, ItemId, ItemKind, Location, OrderLine, ParamValue, SlotId, SlotKind, Workshop, WorkshopId,
 };
 use bench_workshop::refusal::RefusalCode;
 use bench_workshop::store::WorkshopStore;
@@ -23,6 +23,8 @@ mod shop;
 mod stacking;
 #[path = "engine/workflows.rs"]
 mod workflows;
+#[path = "engine/deliveries.rs"]
+mod deliveries;
 
 fn batch(id: &str, commands: Vec<Command>) -> CommandBatch {
     CommandBatch { command_id: id.into(), commands }
@@ -83,7 +85,7 @@ fn starter_is_consistent_and_has_a_laptop() {
     let shop = Workshop::starter(WorkshopId("s".into()));
     invariants::check(&shop).expect("consistent");
     assert_eq!(shop.slots.len(), 1);
-    assert_eq!(shop.items.len(), 1);
+    assert_eq!(shop.items.len(), 2, "the laptop and the bench's free name plate");
 }
 
 #[test]
@@ -287,9 +289,10 @@ proptest! {
             let before_items = e.workshop().items.len();
             let is_order = matches!(command, Command::PlaceOrder { .. });
             let is_unpack = matches!(command, Command::UnpackParcel { .. });
+            let is_bench = matches!(command, Command::AddSlot { .. } | Command::RemoveSlot { .. });
             let accepted = e.apply(&batch(&format!("c{step}"), vec![command]), None).is_ok();
             let after_items = e.workshop().items.len();
-            if !accepted || !(is_order || is_unpack) {
+            if !accepted || !(is_order || is_unpack || is_bench) {
                 prop_assert_eq!(before_items, after_items);
             }
             prop_assert!(invariants::check(e.workshop()).is_ok(), "{:?}", invariants::check(e.workshop()));
@@ -527,3 +530,66 @@ proptest! {
         }
     }
 }
+
+#[test]
+fn a_new_workbench_brings_a_name_plate_that_can_be_moved_renamed_and_deleted() {
+    let mut e = engine();
+    e.apply(&batch("add", vec![Command::AddSlot { side: SlotSide::Right, spec: None }]), None).expect("add");
+    let plates = |e: &WorkshopEngine| -> Vec<ItemId> {
+        e.workshop().items.values().filter(|i| i.catalogue_id == "name_plate").map(|i| i.item_id.clone()).collect()
+    };
+    let found = plates(&e);
+    assert_eq!(found.len(), 2, "the starter bench and the new one each have a plate");
+    let id = found[1].clone();
+    assert!(matches!(e.workshop().items[&id].location, Location::Wall { .. }));
+    e.apply(&batch("n", vec![Command::RenameItem { item_id: id.clone(), name: "Mill bench".into() }]), None)
+        .expect("rename");
+    e.apply(
+        &batch("l", vec![Command::SetPlateLook { item_id: id.clone(), panel: "birch".into(), stencil: "block".into(), pen: "red".into() }]),
+        None,
+    )
+    .expect("look");
+    assert_eq!(e.workshop().items[&id].params.get("plate_pen"), Some(&ParamValue::Text("red".into())));
+    let bad = Command::SetPlateLook { item_id: id.clone(), panel: "../x".into(), stencil: "block".into(), pen: "red".into() };
+    assert!(e.apply(&batch("bad", vec![bad]), None).is_err(), "a look word is a short lowercase word");
+    e.apply(&batch("m", vec![Command::MoveItem { item_id: id.clone(), to: Location::Wall { slot: slot_of(&e, &id), column: 2, row: 12, hanger: HangerKind::default() } }]), None)
+        .expect("move");
+    e.apply(&batch("d", vec![Command::DeleteItem { item_id: id.clone() }]), None).expect("delete");
+    assert!(matches!(e.workshop().items[&id].location, Location::Trash));
+    e.apply(&batch("r", vec![Command::RestoreItem { item_id: id.clone() }]), None).expect("restore");
+    assert!(matches!(e.workshop().items[&id].location, Location::Wall { .. }));
+    invariants::check(e.workshop()).expect("consistent");
+}
+
+#[test]
+fn removing_a_bench_takes_its_plate_but_not_other_items() {
+    let mut e = engine();
+    e.apply(&batch("add", vec![Command::AddSlot { side: SlotSide::Right, spec: None }]), None).expect("add");
+    let slot = e.workshop().slots[1].slot_id.clone();
+    e.apply(&batch("rm", vec![Command::RemoveSlot { slot_id: slot }]), None).expect("a bench with only its plate is empty");
+    assert_eq!(e.workshop().items.values().filter(|i| i.catalogue_id == "name_plate").count(), 1);
+}
+
+#[test]
+fn a_workshop_saved_before_plates_were_items_gets_one_per_bench_once() {
+    let mut shop = Workshop::starter(WorkshopId("old".into()));
+    shop.items.retain(|_, i| i.catalogue_id != "name_plate");
+    shop.plates_given = false;
+    shop.slots[0].label = "Old name".into();
+    bench_workshop::plates::give_missing(&mut shop);
+    let plate = shop.items.values().find(|i| i.catalogue_id == "name_plate").expect("given");
+    assert_eq!(plate.name, "Old name");
+    shop.items.retain(|_, i| i.catalogue_id != "name_plate");
+    bench_workshop::plates::give_missing(&mut shop);
+    assert!(shop.items.values().all(|i| i.catalogue_id != "name_plate"), "a deleted plate stays deleted");
+}
+
+fn slot_of(e: &WorkshopEngine, id: &ItemId) -> SlotId {
+    match &e.workshop().items[id].location {
+        Location::Wall { slot, .. } => slot.clone(),
+        other => panic!("not on a wall: {other:?}"),
+    }
+}
+
+#[path = "engine/formation.rs"]
+mod formation;

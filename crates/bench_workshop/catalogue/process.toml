@@ -77,10 +77,10 @@ support = "rule"
 shape = "spool"
 color = "#5a6270"
 variants = [
-  "Spool holder",
-  "Multi-spool unit",
-  "Filament dryer",
-  "Dry box",
+  { v = "Spool holder", size_mm = [220, 120, 165], mass_g = 490 },
+  { v = "Multi-spool unit", size_mm = [680, 120, 165], mass_g = 1750 },
+  { v = "Filament dryer", size_mm = [266, 146, 265], mass_g = 1260 },
+  { v = "Dry box", size_mm = [251, 130, 243], mass_g = 690 },
   "Desiccant pack",
   "Vacuum bags",
   "Sample card",
@@ -240,13 +240,13 @@ support = "visual_only"
 shape = "box"
 color = "#b83a58"
 variants = [
-  "Diode laser module 5 W",
-  "Diode laser module 10 W",
-  "Diode laser module 20 W",
-  "Diode laser module 40 W",
-  "CO2 tube 40 W",
-  "CO2 tube 80 W",
-  "CO2 tube 130 W",
+  { v = "Diode laser module 5 W", size_mm = [36, 42, 90], mass_g = 175 },
+  { v = "Diode laser module 10 W", size_mm = [42, 49, 102], mass_g = 240 },
+  { v = "Diode laser module 20 W", size_mm = [54, 61, 118], mass_g = 520 },
+  { v = "Diode laser module 40 W", size_mm = [70, 74, 136], mass_g = 790 },
+  { v = "CO2 tube 40 W", size_mm = [720, 56, 86], mass_g = 1150 },
+  { v = "CO2 tube 80 W", size_mm = [1250, 82, 113], mass_g = 2700 },
+  { v = "CO2 tube 130 W", size_mm = [1650, 90, 120], mass_g = 3900 },
   "Fibre source",
 ]
 
@@ -373,22 +373,22 @@ shape = "rod"
 compat = ["holder:pen"]
 color = "#2a2a2a"
 variants = [
-  { v = "Ballpoint pen", sim_tool = "pen_black_05" },
-  { v = "Fineliner 0.1 mm", sim_tool = "pen_black_01" },
-  { v = "Fineliner 0.3 mm", sim_tool = "pen_black_03" },
-  { v = "Fineliner 0.5 mm", sim_tool = "pen_black_05" },
-  { v = "Fineliner 0.8 mm", sim_tool = "pen_black_08" },
-  { v = "Gel pen", sim_tool = "pen_blue_gel_05" },
-  { v = "Felt marker", sim_tool = "marker_felt_2" },
-  { v = "Brush marker", sim_tool = "marker_brush_3" },
-  { v = "Fountain pen", sim_tool = "pen_fountain_06" },
-  { v = "Technical pen", sim_tool = "pen_technical_025" },
-  { v = "Pencil", sim_tool = "pencil_07" },
-  { v = "Mechanical pencil", sim_tool = "pencil_05" },
-  { v = "Chalk", sim_tool = "chalk_4" },
-  { v = "Paint marker", sim_tool = "marker_paint_3" },
-  { v = "Metallic pen", sim_tool = "pen_metallic_07" },
-  { v = "White pen", sim_tool = "pen_white_08" },
+  { v = "Ballpoint pen", sim_tool = "pen_black_05", color = "#141414" },
+  { v = "Fineliner 0.1 mm", sim_tool = "pen_black_01", color = "#141414" },
+  { v = "Fineliner 0.3 mm", sim_tool = "pen_black_03", color = "#141414" },
+  { v = "Fineliner 0.5 mm", sim_tool = "pen_black_05", color = "#141414" },
+  { v = "Fineliner 0.8 mm", sim_tool = "pen_black_08", color = "#141414" },
+  { v = "Gel pen", sim_tool = "pen_blue_gel_05", color = "#1e3caa" },
+  { v = "Felt marker", sim_tool = "marker_felt_2", color = "#191919" },
+  { v = "Brush marker", sim_tool = "marker_brush_3", color = "#781e3c" },
+  { v = "Fountain pen", sim_tool = "pen_fountain_06", color = "#19236e" },
+  { v = "Technical pen", sim_tool = "pen_technical_025", color = "#0a0a0a" },
+  { v = "Pencil", sim_tool = "pencil_07", color = "#6e6e73" },
+  { v = "Mechanical pencil", sim_tool = "pencil_05", color = "#6e6e73" },
+  { v = "Chalk", sim_tool = "chalk_4", color = "#ebebe1" },
+  { v = "Paint marker", sim_tool = "marker_paint_3", color = "#c82828" },
+  { v = "Metallic pen", sim_tool = "pen_metallic_07", color = "#aa965a" },
+  { v = "White pen", sim_tool = "pen_white_08", color = "#fafafa" },
 ]
 
 [[family]]
@@ -406,9 +406,9 @@ support = "rule"
 shape = "box"
 color = "#4a6fa5"
 variants = [
-  "Fineliner colour set",
-  "Brush marker colour set",
-  "Metallic pen set",
+  { v = "Fineliner colour set", size_mm = [173, 103, 23], mass_g = 166 },
+  { v = "Brush marker colour set", size_mm = [182, 135, 28], mass_g = 246 },
+  { v = "Metallic pen set", size_mm = [169, 118, 26], mass_g = 222 },
 ]
 
 [[family]]
@@ -448,11 +448,11 @@ support = "partial"
 shape = "handle"
 color = "#7a7f87"
 variants = [
-  "Knife blades",
-  "Creasing tool",
-  "Scoring tool",
-  "Weeding tool",
-  "Transfer squeegee",
+  { v = "Knife blades", size_mm = [65, 43, 9], mass_g = 27 },
+  { v = "Creasing tool", size_mm = [165, 19, 30], mass_g = 78 },
+  { v = "Scoring tool", size_mm = [145, 12, 12], mass_g = 26 },
+  { v = "Weeding tool", size_mm = [144, 15, 16], mass_g = 23 },
+  { v = "Transfer squeegee", size_mm = [108, 74, 8], mass_g = 54 },
 ]
 
 [[family]]
@@ -516,13 +516,13 @@ variants = [
   "Tape feeder 8 mm",
   "Tape feeder 12 mm",
   "Tape feeder 16 mm",
-  "Tape feeder 24 mm",
-  "Drag feeder",
-  "Powered feeder",
-  "Tray feeder",
-  "Tube feeder",
-  "Strip feeder",
-  "Vibratory feeder",
+  { v = "Tape feeder 24 mm", size_mm = [120, 38, 50], mass_g = 295 },
+  { v = "Drag feeder", size_mm = [148, 23, 20], mass_g = 95 },
+  { v = "Powered feeder", size_mm = [120, 40, 50], mass_g = 340 },
+  { v = "Tray feeder", size_mm = [162, 106, 18], mass_g = 275 },
+  { v = "Tube feeder", size_mm = [235, 32, 28], mass_g = 230 },
+  { v = "Strip feeder", size_mm = [150, 34, 11], mass_g = 80 },
+  { v = "Vibratory feeder", size_mm = [195, 140, 95], mass_g = 1740 },
 ]
 
 [[family]]
@@ -549,10 +549,10 @@ variants = [
   "LED reel 0603",
   "Diode reel SOD-123",
   "SOT-23 reel",
-  "SOIC reel",
-  "QFN strip",
-  "QFP tray",
-  "Connector strip",
+  { v = "SOIC reel", size_mm = [180, 20, 180], mass_g = 145 },
+  { v = "QFN strip", size_mm = [160, 12, 2], mass_g = 5 },
+  { v = "QFP tray", size_mm = [136, 90, 8], mass_g = 56 },
+  { v = "Connector strip", size_mm = [160, 24, 7], mass_g = 20 },
 ]
 
 [[family]]
@@ -669,31 +669,31 @@ warning = "WKS_NOT_SIMULATED"
 shape = "handle"
 color = "#6a7480"
 variants = [
-  "Turning tool holder",
-  "Indexable insert CCMT",
-  "Indexable insert DCMT",
-  "Indexable insert VCMT",
-  "HSS tool blank",
-  "Left-hand tool",
-  "Right-hand tool",
-  "Neutral tool",
-  "Boring bar",
-  "Grooving blade",
-  "Parting blade",
-  "Threading insert",
-  "Knurling tool",
-  "Quick-change tool post",
-  "Centre height gauge",
-  "Centre drill",
-  "Drill chuck on taper",
-  "Die holder",
-  "Tap guide",
-  "Chuck key",
-  "Jaw set",
-  "Change gears",
-  "Belt",
-  "Carriage stop",
-  "Chip guard",
+  { v = "Turning tool holder", size_mm = [99, 13, 12], mass_g = 108 },
+  { v = "Indexable insert CCMT", size_mm = [11, 9, 3.2], mass_g = 2 },
+  { v = "Indexable insert DCMT", size_mm = [14, 8, 3.2], mass_g = 2 },
+  { v = "Indexable insert VCMT", size_mm = [22, 7, 3.2], mass_g = 3 },
+  { v = "HSS tool blank", size_mm = [100, 10, 10], mass_g = 78 },
+  { v = "Left-hand tool", size_mm = [100, 14, 13], mass_g = 107 },
+  { v = "Right-hand tool", size_mm = [100, 14, 13], mass_g = 107 },
+  { v = "Neutral tool", size_mm = [103, 12, 13], mass_g = 108 },
+  { v = "Boring bar", size_mm = [124, 14, 13], mass_g = 101 },
+  { v = "Grooving blade", size_mm = [73, 13, 16], mass_g = 83 },
+  { v = "Parting blade", size_mm = [103, 4, 15], mass_g = 22 },
+  { v = "Threading insert", size_mm = [15, 16, 3.2], mass_g = 3 },
+  { v = "Knurling tool", size_mm = [111, 16, 39], mass_g = 230 },
+  { v = "Quick-change tool post", size_mm = [114, 56, 65], mass_g = 1120 },
+  { v = "Centre height gauge", size_mm = [65, 32, 72], mass_g = 218 },
+  { v = "Centre drill", size_mm = [50, 8, 8], mass_g = 14 },
+  { v = "Drill chuck on taper", size_mm = [126, 41, 41], mass_g = 570 },
+  { v = "Die holder", size_mm = [188, 46, 12], mass_g = 160 },
+  { v = "Tap guide", size_mm = [73, 14, 14], mass_g = 64 },
+  { v = "Chuck key", size_mm = [126, 99, 14], mass_g = 139 },
+  { v = "Jaw set", size_mm = [46, 55, 30], mass_g = 297 },
+  { v = "Change gears", size_mm = [124, 51, 11], mass_g = 220 },
+  { v = "Belt", size_mm = [154, 96, 9], mass_g = 46 },
+  { v = "Carriage stop", size_mm = [82, 32, 42], mass_g = 242 },
+  { v = "Chip guard", size_mm = [216, 55, 160], mass_g = 590 },
 ]
 
 [[family]]
@@ -732,6 +732,6 @@ support = "visual_only"
 shape = "sheet"
 color = "#2f7d4f"
 variants = [
-  "Bare board 100 x 80",
-  "Bare board 160 x 100",
+  { v = "Bare board 100 x 80", size_mm = [100, 80, 2], mass_g = 28 },
+  { v = "Bare board 160 x 100", size_mm = [160, 100, 2], mass_g = 55 },
 ]

@@ -72,6 +72,11 @@ pub enum Command {
         /// The target.
         to: Location,
     },
+    /// Moves independent bench roots together against final occupancy.
+    MoveFormation {
+        /// Each root, its expected source, and its final surface location.
+        roots: Vec<(ItemId, Location, Location)>,
+    },
     /// Sends an item to the trash.
     DeleteItem {
         /// The item.
@@ -88,6 +93,17 @@ pub enum Command {
         item_id: ItemId,
         /// New name.
         name: String,
+    },
+    /// Sets the look of a name plate: its panel, lettering stencil and pen (short lowercase words).
+    SetPlateLook {
+        /// The plate.
+        item_id: ItemId,
+        /// Panel id.
+        panel: String,
+        /// Stencil id.
+        stencil: String,
+        /// Pen id.
+        pen: String,
     },
     /// Switches an item's power. Has physical effects and cannot be undone.
     SetPower {

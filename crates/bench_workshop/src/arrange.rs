@@ -4,16 +4,6 @@ use crate::model::{ItemId, Location, SlotId, Workshop, DRAWER_GRID_MM};
 use crate::refusal::{Refusal, RefusalCode};
 use crate::rules::bench_of;
 
-/// The footprint of a placed item after its turn: quarter turns swap width and depth.
-fn footprint(size_mm: [f64; 3], yaw_deg: f64) -> (f64, f64) {
-    let quarter = (yaw_deg / 90.0).round().rem_euclid(2.0) > 0.5;
-    if quarter {
-        (size_mm[1], size_mm[0])
-    } else {
-        (size_mm[0], size_mm[1])
-    }
-}
-
 fn snap_up(value: f64) -> f64 {
     (value / DRAWER_GRID_MM).ceil() * DRAWER_GRID_MM
 }
@@ -31,19 +21,18 @@ pub fn pack(boxes: &[(f64, f64)], inner_x: f64, inner_y: f64) -> Option<Vec<(f64
         if w > inner_x || d > inner_y {
             return None;
         }
-        if x + w > inner_x {
-            x = 0.0;
-            y += snap_up(row_depth);
-            row_depth = 0.0;
+        let mut cx = snap_up(x + w / 2.0);
+        if cx + w / 2.0 > inner_x {
+            cx = snap_up(w / 2.0);
+            y = row_depth;
         }
-        if y + d > inner_y {
+        let cy = snap_up(y + d / 2.0);
+        if cx + w / 2.0 > inner_x || cy + d / 2.0 > inner_y {
             return None;
         }
-        // The centre is snapped to the grid like any drawer position; the edge is checked after snapping.
-        let (cx, cy) = (x + w / 2.0, y + d / 2.0);
         centres[index] = (cx, cy);
-        x += snap_up(w);
-        row_depth = row_depth.max(d);
+        x = cx + w / 2.0;
+        row_depth = row_depth.max(cy + d / 2.0);
     }
     Some(centres)
 }
@@ -64,7 +53,7 @@ pub fn arrange_drawer(shop: &mut Workshop, slot: &SlotId, drawer: u8) -> Result<
             if s == slot && *d == drawer {
                 let entry = catalogue::entry(&item.catalogue_id)
                     .ok_or_else(|| Refusal::new(RefusalCode::UnknownId, "An item has no catalogue entry."))?;
-                inside.push((item.item_id.clone(), *yaw_deg, footprint(entry.size_mm, *yaw_deg)));
+                inside.push((item.item_id.clone(), *yaw_deg, crate::rules::rotated_extent(entry, *yaw_deg)));
             }
         }
     }

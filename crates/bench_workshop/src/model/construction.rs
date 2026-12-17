@@ -11,6 +11,7 @@ impl Workshop {
             workshop_id,
             name: "My workshop".into(),
             revision: 0,
+            history: None,
             slots: Vec::new(),
             items: BTreeMap::new(),
             orders: Vec::new(),
@@ -19,6 +20,7 @@ impl Workshop {
             wishlist: Vec::new(),
             links: Vec::new(),
             settings: WorkshopSettings::default(),
+            plates_given: true,
         };
         let slot = shop.new_slot_id();
         shop.slots.push(Slot {
@@ -26,6 +28,7 @@ impl Workshop {
             kind: SlotKind::Workbench(WorkbenchSpec::standard()),
             label: "Bench 1".into(),
         });
+        crate::plates::give_plate(&mut shop, &slot, "Bench 1");
         let item_id = shop.new_item_id();
         shop.items.insert(
             item_id.clone(),

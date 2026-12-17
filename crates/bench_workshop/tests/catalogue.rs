@@ -68,6 +68,7 @@ fn machine_templates_exist() {
         "laser_co2_600",
         "mill_atc_300",
         "pick_place_gantry",
+        "signstech_1060",
         "shopbot_prsalpha",
         "onefinity_journeyman",
         "shapeoko_5_pro",

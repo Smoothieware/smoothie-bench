@@ -8,6 +8,14 @@ use crate::rules::check_placement;
 /// # Errors
 /// A sentence naming the first broken invariant.
 pub fn check(shop: &Workshop) -> Result<(), String> {
+    check_with(shop, false)
+}
+
+pub(crate) fn check_loaded(shop: &Workshop) -> Result<(), String> {
+    check_with(shop, true)
+}
+
+fn check_with(shop: &Workshop, loading: bool) -> Result<(), String> {
     for (id, item) in &shop.items {
         if id != &item.item_id {
             return Err(format!("key {id} differs from item id {}", item.item_id));
@@ -15,7 +23,12 @@ pub fn check(shop: &Workshop) -> Result<(), String> {
         if matches!(item.location, Location::Trash) {
             continue;
         }
-        check_placement(shop, item, &item.location).map_err(|r| format!("{id}: {r}"))?;
+        let result = if loading {
+            crate::rules::check_saved(shop, item)
+        } else {
+            check_placement(shop, item, &item.location)
+        };
+        result.map_err(|r| format!("{id}: {r}"))?;
     }
     Ok(())
 }

@@ -63,13 +63,13 @@ compat = ["holding:clamp"]
 shape = "box"
 color = "#8a6f4d"
 variants = [
-  "Step clamp",
-  "Toe clamp",
-  "Side clamp",
-  "Cam clamp",
-  "Toggle clamp",
-  "Hold-down finger clamp",
-  "Bridge clamp",
+  { v = "Step clamp", size_mm = [105, 36, 55], mass_g = 280 },
+  { v = "Toe clamp", size_mm = [80, 29, 39], mass_g = 190 },
+  { v = "Side clamp", size_mm = [94, 32, 28], mass_g = 210 },
+  { v = "Cam clamp", size_mm = [122, 55, 26], mass_g = 174 },
+  { v = "Toggle clamp", size_mm = [165, 42, 63], mass_g = 250 },
+  { v = "Hold-down finger clamp", size_mm = [110, 24, 44], mass_g = 163 },
+  { v = "Bridge clamp", size_mm = [110, 38, 44], mass_g = 310 },
 ]
 
 [[family]]
@@ -87,7 +87,7 @@ support = "rule"
 shape = "box"
 color = "#6b7078"
 variants = [
-  "Clamping kit (T-nuts, studs, blocks)",
+  { v = "Clamping kit (T-nuts, studs, blocks)", size_mm = [180, 110, 40], mass_g = 1340 },
   "T-nut M4",
   "T-nut M5",
   "T-nut M6",

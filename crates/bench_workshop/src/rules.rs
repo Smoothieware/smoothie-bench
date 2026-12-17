@@ -1,18 +1,27 @@
 //! Placement rules (plan 20 section 20.4): fit, wall cells, drawer limits and bench mass limit.
 use crate::catalogue::{self, ShopEntry, WALL_GRAMS_PER_CELL};
 use crate::gravity;
-use crate::model::{
-    HangerKind, Item, ItemId, Location, SlotId, SlotKind, WorkbenchSpec, Workshop, DRAWER_GRID_MM,
-};
+use crate::model::{Item, ItemId, Location, SlotId, SlotKind, WorkbenchSpec, Workshop};
 use crate::refusal::{Refusal, RefusalCode};
 
 /// Largest total mass a bench top carries, in grams.
 pub const BENCH_MASS_LIMIT_G: u32 = 150_000;
 
+/// Exact axes keep an edge touching a drawer wall legal after a quarter turn.
+pub(crate) fn yaw_axes(degrees: f64) -> (f64, f64) {
+    match degrees.rem_euclid(360.0) {
+        0.0 => (0.0, 1.0),
+        90.0 => (1.0, 0.0),
+        180.0 => (0.0, -1.0),
+        270.0 => (-1.0, 0.0),
+        angle => angle.to_radians().sin_cos(),
+    }
+}
+
 /// Rotated footprint extent (width, depth) in millimetres.
 #[must_use]
 pub fn rotated_extent(entry: &ShopEntry, yaw_deg: f64) -> (f64, f64) {
-    let (sin, cos) = yaw_deg.to_radians().sin_cos();
+    let (sin, cos) = yaw_axes(yaw_deg);
     let (w, d) = (entry.size_mm[0], entry.size_mm[1]);
     (w * cos.abs() + d * sin.abs(), w * sin.abs() + d * cos.abs())
 }
@@ -55,12 +64,42 @@ fn entry_of(item: &Item) -> Result<&'static ShopEntry, Refusal> {
     })
 }
 
+/// The centre must rest on a support large enough to hold the footprint.
+fn supported(held: gravity::Rect, base: gravity::Rect) -> bool {
+    (held.0 - base.0).abs() <= base.2
+        && (held.1 - base.1).abs() <= base.3
+        && base.2 * base.3 >= 0.3 * held.2 * held.3
+}
+
 /// Checks that `item` may be at `to`, given every other item in `shop` (the item itself is ignored).
 ///
 /// # Errors
 /// The first rule that fails, with a sentence and the items in the way.
 pub fn check_placement(shop: &Workshop, item: &Item, to: &Location) -> Result<(), Refusal> {
+    validate(shop, item, to, false)
+}
+
+/// Old drawers were packed using unturned rectangles. Accept that geometry only on
+/// hydration, without changing any saved pose or relaxing checks for a new move.
+pub(crate) fn check_saved(shop: &Workshop, item: &Item) -> Result<(), Refusal> {
+    let result = check_placement(shop, item, &item.location);
+    if result.is_err() && matches!(item.location, Location::Drawer { .. }) {
+        return validate(shop, item, &item.location, true);
+    }
+    result
+}
+
+fn wall_fits(mass_g: u32, columns: u16) -> bool {
+    mass_g <= u32::from(columns) * WALL_GRAMS_PER_CELL
+}
+
+fn validate(shop: &Workshop, item: &Item, to: &Location, legacy_drawer: bool) -> Result<(), Refusal> {
     let entry = entry_of(item)?;
+    if let Location::Surface { x_mm, y_mm, yaw_deg, .. } | Location::Drawer { x_mm, y_mm, yaw_deg, .. } = to {
+        if !x_mm.is_finite() || !y_mm.is_finite() || !yaw_deg.is_finite() {
+            return Err(Refusal::new(RefusalCode::InvalidCommand, "Use finite coordinates and angle."));
+        }
+    }
     let others = || {
         shop.items.values().filter(|o| o.item_id != item.item_id && !matches!(o.location, Location::Trash))
     };
@@ -108,6 +147,21 @@ pub fn check_placement(shop: &Workshop, item: &Item, to: &Location) -> Result<()
                         return Err(Refusal::new(RefusalCode::NoRoom, "There is nothing there to lie on.")
                             .with_items([below.clone()]));
                     };
+                    if support.state.open {
+                        return Err(Refusal::new(RefusalCode::NoRoom, "Close the laptop first."));
+                    }
+                    let base_entry = entry_of(support)?;
+                    if base_entry.kind == catalogue::EntryKind::Machine
+                        || matches!(
+                            base_entry.visual.shape,
+                            catalogue::ShopShape::Cone
+                                | catalogue::ShopShape::Sphere
+                                | catalogue::ShopShape::Rod
+                        )
+                        || !gravity::footprint(support).is_some_and(|(_, base)| supported(me, base))
+                    {
+                        return Err(Refusal::new(RefusalCode::NoRoom, "Needs a wider flat support."));
+                    }
                     gravity::base_mm(shop, below) + gravity::height_of(support)
                 }
             };
@@ -134,10 +188,12 @@ pub fn check_placement(shop: &Workshop, item: &Item, to: &Location) -> Result<()
                 ));
             }
             let (cw, ch) = entry.wall_cells();
-            if column + cw > bench.wall_columns || row + ch > bench.wall_rows {
+            if column.checked_add(cw).is_none_or(|end| end > bench.wall_columns)
+                || row.checked_add(ch).is_none_or(|end| end > bench.wall_rows)
+            {
                 return Err(Refusal::new(RefusalCode::NoRoom, "That is past the edge of the pegboard."));
             }
-            if entry.mass_g > u32::from(cw) * WALL_GRAMS_PER_CELL {
+            if !wall_fits(entry.mass_g, cw) {
                 return Err(Refusal::new(
                     RefusalCode::WallOverload,
                     format!("The hooks cannot carry {}.", entry.name),
@@ -147,9 +203,9 @@ pub fn check_placement(shop: &Workshop, item: &Item, to: &Location) -> Result<()
                 .filter_map(|o| match &o.location {
                     Location::Wall { slot: s, column: oc, row: or, .. } if s == slot => {
                         let (ocw, och) = catalogue::entry(&o.catalogue_id)?.wall_cells();
-                        let hit = column < &(oc + ocw)
+                        let hit = column < &oc.saturating_add(ocw)
                             && oc < &(column + cw)
-                            && row < &(or + och)
+                            && row < &or.saturating_add(och)
                             && or < &(row + ch);
                         hit.then(|| o.item_id.clone())
                     }
@@ -163,7 +219,7 @@ pub fn check_placement(shop: &Workshop, item: &Item, to: &Location) -> Result<()
                     .with_items(blockers))
             }
         }
-        Location::Drawer { slot, drawer, x_mm, y_mm, .. } => {
+        Location::Drawer { slot, drawer, x_mm, y_mm, yaw_deg } => {
             let bench = bench_of(shop, slot)?;
             if !entry.allowed.drawer {
                 return Err(Refusal::new(
@@ -175,7 +231,7 @@ pub fn check_placement(shop: &Workshop, item: &Item, to: &Location) -> Result<()
                 .drawers
                 .get(usize::from(*drawer))
                 .ok_or_else(|| Refusal::new(RefusalCode::UnknownId, "That drawer does not exist."))?;
-            let (w, d) = (entry.size_mm[0], entry.size_mm[1]);
+            let (w, d) = rotated_extent(entry, if legacy_drawer { 0.0 } else { *yaw_deg });
             // Height is not checked: drawers take things of any height for now.
             if w > f64::from(spec.inner_x_mm) || d > f64::from(spec.inner_y_mm) {
                 return Err(Refusal::new(
@@ -194,11 +250,14 @@ pub fn check_placement(shop: &Workshop, item: &Item, to: &Location) -> Result<()
             let mut total = entry.mass_g;
             let mut blockers = Vec::new();
             for o in others() {
-                if let Location::Drawer { slot: s, drawer: dr, x_mm: ox, y_mm: oy, .. } = &o.location {
+                if let Location::Drawer { slot: s, drawer: dr, x_mm: ox, y_mm: oy, yaw_deg: angle } =
+                    &o.location
+                {
                     if s == slot && dr == drawer {
                         if let Some(oe) = catalogue::entry(&o.catalogue_id) {
                             total += oe.mass_g;
-                            if overlap(me, (*ox, *oy, oe.size_mm[0] / 2.0, oe.size_mm[1] / 2.0)) {
+                            let (ow, od) = rotated_extent(oe, if legacy_drawer { 0.0 } else { *angle });
+                            if overlap(me, (*ox, *oy, ow / 2.0, od / 2.0)) {
                                 blockers.push(o.item_id.clone());
                             }
                         }
@@ -218,156 +277,11 @@ pub fn check_placement(shop: &Workshop, item: &Item, to: &Location) -> Result<()
     }
 }
 
-/// Snaps a drawer position to the drawer grid.
-#[must_use]
-pub fn snap_drawer(location: Location) -> Location {
-    match location {
-        Location::Drawer { slot, drawer, x_mm, y_mm, yaw_deg } => Location::Drawer {
-            slot,
-            drawer,
-            yaw_deg,
-            x_mm: (x_mm / DRAWER_GRID_MM).round() * DRAWER_GRID_MM,
-            y_mm: (y_mm / DRAWER_GRID_MM).round() * DRAWER_GRID_MM,
-        },
-        other => other,
-    }
-}
-
-/// Gap kept between scattered items, in millimetres.
-pub const SCATTER_GAP_MM: f64 = 14.0;
-
-/// A small repeatable yaw in -10..10 degrees from an item id, so scattered items do not look ruled.
-#[must_use]
-pub fn seeded_yaw(item_id: &ItemId) -> f64 {
-    let sum = item_id.0.bytes().fold(7_u32, |a, b| a.wrapping_mul(31).wrapping_add(u32::from(b)));
-    f64::from(sum % 21) - 10.0
-}
-
-/// Finds a free surface position for `item` on `slot`, nearest to `near` (bench millimetres, defaulting to the
-/// front centre), keeping `SCATTER_GAP_MM` to its neighbours. The scan order is fixed so scatter is reproducible
-/// (plan 20 decision 7: cosmetic placement is seeded and never affects simulation).
-#[must_use]
-pub fn find_free_surface_near(
-    shop: &Workshop,
-    item: &Item,
-    slot: &SlotId,
-    near: Option<(f64, f64)>,
-) -> Option<Location> {
-    let (w, d, _) = surface_of(shop, slot, item).ok()?;
-    let target = near.unwrap_or((w / 2.0, d * 0.35));
-    let step = 25.0;
-    let mut cells: Vec<(f64, f64)> = Vec::new();
-    let mut y = step;
-    while y < d {
-        let mut x = step;
-        while x < w {
-            cells.push((x, y));
-            x += step;
-        }
-        y += step;
-    }
-    cells.sort_by(|a, b| {
-        let da = (a.0 - target.0).hypot(a.1 - target.1);
-        let db = (b.0 - target.0).hypot(b.1 - target.1);
-        da.total_cmp(&db).then(a.1.total_cmp(&b.1)).then(a.0.total_cmp(&b.0))
-    });
-    let entry = catalogue::entry(&item.catalogue_id)?;
-    for yaw in [seeded_yaw(&item.item_id), 0.0] {
-        let (ew, ed) = rotated_extent(entry, yaw);
-        for &(x, y) in &cells {
-            let candidate =
-                Location::Surface { slot: slot.clone(), x_mm: x, y_mm: y, yaw_deg: yaw, stacked_on: None };
-            if check_placement(shop, item, &candidate).is_err() {
-                continue;
-            }
-            // Keep a gap: the same footprint grown by the gap must not touch another item.
-            let me = (x, y, ew / 2.0 + SCATTER_GAP_MM, ed / 2.0 + SCATTER_GAP_MM);
-            let crowded =
-                shop.items.values().filter(|o| o.item_id != item.item_id).any(|o| match &o.location {
-                    Location::Surface { slot: s, x_mm: ox, y_mm: oy, yaw_deg: oyaw, .. } if s == slot => {
-                        catalogue::entry(&o.catalogue_id).is_some_and(|oe| {
-                            let (ow, od) = rotated_extent(oe, *oyaw);
-                            overlap(me, (*ox, *oy, ow / 2.0, od / 2.0))
-                        })
-                    }
-                    _ => false,
-                });
-            if !crowded {
-                return Some(candidate);
-            }
-        }
-    }
-    None
-}
-
-/// Finds a free surface position anywhere on `slot`, starting at the front centre.
-#[must_use]
-pub fn find_free_surface(shop: &Workshop, item: &Item, slot: &SlotId) -> Option<Location> {
-    find_free_surface_near(shop, item, slot, None)
-}
-
-/// Finds a free pegboard place for `item` on `slot`, scanning rows then columns from the top left.
-#[must_use]
-pub fn find_free_wall(shop: &Workshop, item: &Item, slot: &SlotId) -> Option<Location> {
-    let bench = bench_of(shop, slot).ok()?;
-    let entry = catalogue::entry(&item.catalogue_id)?;
-    let (cw, ch) = entry.wall_cells();
-    for row in (0..bench.wall_rows.saturating_sub(ch - 1)).step_by(usize::from(ch)) {
-        for column in 0..bench.wall_columns.saturating_sub(cw - 1) {
-            let candidate = Location::Wall { slot: slot.clone(), column, row, hanger: HangerKind::default() };
-            if check_placement(shop, item, &candidate).is_ok() {
-                return Some(candidate);
-            }
-        }
-    }
-    None
-}
-
-/// Finds a free place in some drawer of `slot`, scanning drawers top to bottom on the drawer grid.
-#[must_use]
-pub fn find_free_drawer(shop: &Workshop, item: &Item, slot: &SlotId) -> Option<Location> {
-    let bench = bench_of(shop, slot).ok()?;
-    let entry = catalogue::entry(&item.catalogue_id)?;
-    let (hw, hd) = (entry.size_mm[0] / 2.0, entry.size_mm[1] / 2.0);
-    for (index, spec) in bench.drawers.iter().enumerate() {
-        let mut y = hd.max(DRAWER_GRID_MM);
-        while y + hd <= f64::from(spec.inner_y_mm) {
-            let mut x = hw.max(DRAWER_GRID_MM);
-            while x + hw <= f64::from(spec.inner_x_mm) {
-                let candidate = snap_drawer(Location::Drawer {
-                    slot: slot.clone(),
-                    drawer: u8::try_from(index).ok()?,
-                    x_mm: x,
-                    y_mm: y,
-                    yaw_deg: 0.0,
-                });
-                if check_placement(shop, item, &candidate).is_ok() {
-                    return Some(candidate);
-                }
-                x += DRAWER_GRID_MM;
-            }
-            y += DRAWER_GRID_MM;
-        }
-    }
-    None
-}
-
-/// Finds a place for a new item on a bench: surface first, then wall, then drawer (only where its entry allows
-/// them). The caller decides what to do when there is none.
-#[must_use]
-pub fn find_free_place(
-    shop: &Workshop,
-    item: &Item,
-    slot: &SlotId,
-    near: Option<(f64, f64)>,
-) -> Option<Location> {
-    let entry = catalogue::entry(&item.catalogue_id)?;
-    (entry.allowed.surface)
-        .then(|| find_free_surface_near(shop, item, slot, near))
-        .flatten()
-        .or_else(|| entry.allowed.wall.then(|| find_free_wall(shop, item, slot)).flatten())
-        .or_else(|| entry.allowed.drawer.then(|| find_free_drawer(shop, item, slot)).flatten())
-}
+mod packing;
+pub use packing::{
+    find_free_drawer, find_free_place, find_free_surface, find_free_surface_near, find_free_wall, seeded_yaw,
+    snap_drawer, SCATTER_GAP_MM,
+};
 
 /// Whether the catalogue entry of a machine item carries a tag.
 fn host_has(host: &Item, tag: &str) -> bool {
@@ -462,8 +376,13 @@ fn check_on_machine(
                     format!("{} does not go in the spindle.", entry.name),
                 ));
             }
-            let collet_of = |compat: &[String]| compat.iter().find_map(|c| c.strip_prefix("collet:").map(str::to_uppercase));
-            if let (Some(needs), Some(has)) = (collet_of(&entry.compat), catalogue::entry(&host.catalogue_id).and_then(|e| collet_of(&e.compat))) {
+            let collet_of = |compat: &[String]| {
+                compat.iter().find_map(|c| c.strip_prefix("collet:").map(str::to_uppercase))
+            };
+            if let (Some(needs), Some(has)) = (
+                collet_of(&entry.compat),
+                catalogue::entry(&host.catalogue_id).and_then(|e| collet_of(&e.compat)),
+            ) {
                 if needs != has {
                     return Err(Refusal::new(
                         RefusalCode::LocationNotAllowed,
@@ -616,5 +535,32 @@ pub fn check_hold(shop: &Workshop, item: &Item, hold: crate::model::Hold) -> Res
             RefusalCode::InvalidCommand,
             "A chuck belongs to a lathe, and the lathe is not simulated (WKS_NOT_SIMULATED).",
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn quarter_turn_exact_fit() {
+        let mut case = super::catalogue::entry("caliper_150").expect("fixture").clone();
+        case.size_mm = [100.0, 40.0, 20.0];
+        for yaw in [-90.0, 90.0, 270.0, 450.0] {
+            assert_eq!(super::rotated_extent(&case, yaw), (40.0, 100.0));
+        }
+        assert_eq!(super::rotated_extent(&case, 180.0), (100.0, 40.0));
+    }
+
+    #[test]
+    fn exact_hook_capacity() {
+        assert!(super::wall_fits(1200, 3));
+        assert!(!super::wall_fits(1201, 3));
+    }
+
+    #[test]
+    fn support_threshold_and_centre_are_both_required() {
+        let held = (0.0, 0.0, 50.0, 50.0);
+        assert!(!super::supported(held, (0.0, 0.0, 14.5, 50.0)));
+        assert!(super::supported(held, (0.0, 0.0, 15.0, 50.0)));
+        assert!(!super::supported(held, (15.1, 0.0, 15.0, 50.0)));
     }
 }

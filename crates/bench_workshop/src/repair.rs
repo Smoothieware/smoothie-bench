@@ -17,7 +17,7 @@ pub fn fit_to_catalogue(shop: &mut Workshop) -> Vec<String> {
     });
     for id in ids {
         let item = shop.items[&id].clone();
-        if matches!(item.location, Location::Trash) || check_placement(shop, &item, &item.location).is_ok() {
+        if matches!(item.location, Location::Trash) || crate::rules::check_saved(shop, &item).is_ok() {
             continue;
         }
         let name = item.name.clone();

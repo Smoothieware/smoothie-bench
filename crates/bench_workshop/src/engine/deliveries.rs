@@ -336,6 +336,31 @@ impl WorkshopEngine {
         &self.shop
     }
 
+    /// Return the history from the same locked read as the model revision.
+    #[must_use]
+    pub fn snapshot(&self) -> Workshop {
+        let mut result = self.shop.clone();
+        result.history = Some([
+            self.undo.last().map(|(_, action)| action.label()),
+            self.redo.last().map(|(_, action)| action.label()),
+        ]);
+        result
+    }
+
+    /// Checks the snapshot the player acted on before consuming a history entry.
+    ///
+    /// # Errors
+    /// Returns a conflict for a stale snapshot.
+    pub fn require_revision(&self, expected_revision: Option<u64>) -> Result<(), Refusal> {
+        if expected_revision.is_some_and(|r| r != self.shop.revision) {
+            return Err(Refusal::new(
+                RefusalCode::RevisionConflict,
+                "The workshop changed; reload and try again.",
+            ));
+        }
+        Ok(())
+    }
+
     /// Applies a batch atomically. `expected_revision` is the `If-Match` value when the client sent one.
     ///
     /// # Errors
@@ -344,12 +369,7 @@ impl WorkshopEngine {
         if let Some((_, reply)) = self.seen.iter().find(|(id, _)| id == &batch.command_id) {
             return reply.clone();
         }
-        if expected_revision.is_some_and(|r| r != self.shop.revision) {
-            return Err(Refusal::new(
-                RefusalCode::RevisionConflict,
-                "The workshop changed; reload and try again.",
-            ));
-        }
+        self.require_revision(expected_revision)?;
         let mut working = self.shop.clone();
         let mut changed = Vec::new();
         let result = batch.commands.iter().try_for_each(|c| apply_one(&mut working, c, &mut changed));
@@ -360,7 +380,8 @@ impl WorkshopEngine {
             let before = std::mem::replace(&mut self.shop, working);
             // A draining battery is not something the user did, so it leaves the undo history alone.
             if !batch.commands.iter().all(|c| matches!(c, Command::SetBattery { .. })) {
-                self.undo.push(before);
+                let action = HistoryAction::accepted(batch, &before);
+                self.undo.push((before.into(), action));
                 if self.undo.len() > JOURNAL_LIMIT {
                     self.undo.remove(0);
                 }
@@ -395,12 +416,13 @@ impl WorkshopEngine {
     /// # Errors
     /// `NotUndoable` when the journal is empty (nothing happened yet, or a physical command cleared it).
     pub fn undo(&mut self) -> Reply {
-        let mut previous = self
+        let (previous, action) = self
             .undo
             .pop()
             .ok_or_else(|| Refusal::new(RefusalCode::NotUndoable, "There is nothing to undo."))?;
+        let mut previous = std::sync::Arc::unwrap_or_clone(previous);
         previous.revision = self.shop.revision + 1;
-        self.redo.push(std::mem::replace(&mut self.shop, previous));
+        self.redo.push((std::mem::replace(&mut self.shop, previous).into(), action));
         Ok(CommandOutcome {
             revision: self.shop.revision,
             changed: self.shop.items.keys().cloned().collect(),
@@ -412,12 +434,13 @@ impl WorkshopEngine {
     /// # Errors
     /// `NotUndoable` when there is nothing to redo.
     pub fn redo(&mut self) -> Reply {
-        let mut next = self
+        let (next, action) = self
             .redo
             .pop()
             .ok_or_else(|| Refusal::new(RefusalCode::NotUndoable, "There is nothing to redo."))?;
+        let mut next = std::sync::Arc::unwrap_or_clone(next);
         next.revision = self.shop.revision + 1;
-        self.undo.push(std::mem::replace(&mut self.shop, next));
+        self.undo.push((std::mem::replace(&mut self.shop, next).into(), action));
         Ok(CommandOutcome {
             revision: self.shop.revision,
             changed: self.shop.items.keys().cloned().collect(),

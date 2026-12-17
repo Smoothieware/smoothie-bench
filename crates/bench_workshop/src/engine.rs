@@ -1,7 +1,6 @@
 //! Applies command batches to a workshop: validation, atomicity, idempotency and the undo journal.
 use crate::catalogue::{self, MachineClass};
-use crate::command::DesignFamily;
-use crate::command::{Command, CommandBatch, CommandOutcome, SlotSide};
+use crate::command::{Command, CommandBatch, CommandOutcome, DesignFamily, SlotSide};
 use crate::model::ParcelDesign;
 use crate::model::{
     DeviceLink, HeightMode, Item, ItemId, ItemKind, LinkMode, Location, Order, OrderLine, ParamValue, Slot,
@@ -15,6 +14,8 @@ use std::collections::VecDeque;
 mod deliveries;
 mod fitting;
 mod moves;
+mod history;
+use history::HistoryAction;
 use deliveries::{order_design, place_order, sort_into_storage, unpack_parcel};
 use moves::{move_item, put_away};
 
@@ -27,8 +28,8 @@ type Reply = Result<CommandOutcome, Refusal>;
 #[derive(Debug, Clone)]
 pub struct WorkshopEngine {
     shop: Workshop,
-    undo: Vec<Workshop>,
-    redo: Vec<Workshop>,
+    undo: Vec<(std::sync::Arc<Workshop>, HistoryAction)>,
+    redo: Vec<(std::sync::Arc<Workshop>, HistoryAction)>,
     seen: VecDeque<(String, Reply)>,
 }
 
@@ -54,9 +55,14 @@ fn apply_one(shop: &mut Workshop, command: &Command, changed: &mut Vec<ItemId>) 
                 kind: SlotKind::Workbench(spec.clone().unwrap_or_else(WorkbenchSpec::standard)),
                 label,
             };
+            let (id, is_bench) = (slot.slot_id.clone(), matches!(slot.kind, SlotKind::Workbench(_)));
+            let text = slot.label.clone();
             match side {
                 SlotSide::Left => shop.slots.insert(0, slot),
                 SlotSide::Right => shop.slots.push(slot),
+            }
+            if is_bench {
+                changed.extend(crate::plates::give_plate(shop, &id, &text)); // every new workbench comes with a plate
             }
             Ok(())
         }
@@ -68,6 +74,7 @@ fn apply_one(shop: &mut Workshop, command: &Command, changed: &mut Vec<ItemId>) 
                 .clone_from(label);
             Ok(())
         }
+        Command::MoveFormation { roots } => moves::formation(shop, roots, changed),
         Command::MoveItem { item_id, to } => move_item(shop, item_id, to, changed),
         Command::DeleteItem { item_id } => {
             let item = item_mut(shop, item_id)?;
@@ -96,6 +103,11 @@ fn apply_one(shop: &mut Workshop, command: &Command, changed: &mut Vec<ItemId>) 
                 Refusal::new(RefusalCode::InvalidCommand, "That bench is already at the end of the row.")
             })?;
             shop.slots.swap(at, other);
+            Ok(())
+        }
+        Command::SetPlateLook { item_id, panel, stencil, pen } => {
+            crate::plates::apply_look(item_mut(shop, item_id)?, panel, stencil, pen)?;
+            changed.push(item_id.clone());
             Ok(())
         }
         Command::RenameItem { item_id, name } => {
@@ -372,11 +384,13 @@ fn remove_slot(shop: &mut Workshop, slot_id: &SlotId) -> Result<(), Refusal> {
             false
         }
     };
+    // A name plate leaves with its bench; anything else must be taken off first.
     let inside: Vec<ItemId> =
-        shop.items.values().filter(|i| holds(&i.location)).map(|i| i.item_id.clone()).collect();
+        shop.items.values().filter(|i| holds(&i.location) && !crate::plates::is_plate(i)).map(|i| i.item_id.clone()).collect();
     if !inside.is_empty() {
         return Err(Refusal::new(RefusalCode::SlotNotEmpty, "Empty the bench first.").with_items(inside));
     }
+    shop.items.retain(|_, i| !(holds(&i.location) && crate::plates::is_plate(i)));
     for item in shop.items.values_mut() {
         if item.trashed_from.as_ref().is_some_and(holds) {
             item.trashed_from = None;

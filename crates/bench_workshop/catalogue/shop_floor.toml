@@ -15,9 +15,9 @@ support = "visual_only"
 shape = "handle"
 color = "#8b7fd1"
 variants = [
-  "Digital calipers 200 mm",
-  "Dial calipers 150 mm",
-  "Vernier calipers 150 mm",
+  { v = "Digital calipers 200 mm", size_mm = [275, 72, 18] },
+  { v = "Dial calipers 150 mm", size_mm = [225, 72, 18] },
+  { v = "Vernier calipers 150 mm", size_mm = [225, 72, 18] },
   "Micrometer 25 mm",
   "Steel rule 300 mm",
   "Tape measure 3 m",
@@ -111,8 +111,8 @@ shape = "box"
 color = "#d9b43a"
 variants = [
   "Scales",
-  "Tachometer",
-  "IR thermometer",
+  { v = "Tachometer", size_mm = [148, 66, 33], mass_g = 175 },
+  { v = "IR thermometer", size_mm = [116, 45, 158], mass_g = 220 },
   "Multimeter",
   "Sound meter",
 ]
@@ -153,15 +153,15 @@ support = "rule"
 shape = "cylinder"
 color = "#e8d94a"
 variants = [
-  "Glue stick",
-  "PVA glue",
-  "CA glue",
-  "CA activator",
-  "Hot-glue sticks",
-  "Epoxy",
-  "Spray adhesive",
-  "Bed adhesive spray",
-  "Glue sheets",
+  { v = "Glue stick", size_mm = [26, 26, 99], mass_g = 33 },
+  { v = "PVA glue", size_mm = [63, 63, 183], mass_g = 360 },
+  { v = "CA glue", size_mm = [28, 28, 94], mass_g = 27 },
+  { v = "CA activator", size_mm = [47, 47, 146], mass_g = 140 },
+  { v = "Hot-glue sticks", size_mm = [200, 48, 25], mass_g = 155 },
+  { v = "Epoxy", size_mm = [51, 26, 147], mass_g = 69 },
+  { v = "Spray adhesive", size_mm = [66, 66, 213], mass_g = 450 },
+  { v = "Bed adhesive spray", size_mm = [52, 52, 159], mass_g = 247 },
+  { v = "Glue sheets", size_mm = [210, 148, 5], mass_g = 120 },
 ]
 
 [[family]]
@@ -179,12 +179,12 @@ support = "rule"
 shape = "cylinder"
 color = "#d8c9a6"
 variants = [
-  "Double-sided tape",
-  "Painter's tape",
-  "Polyimide tape",
-  "Transfer tape",
-  "Aluminium tape",
-  "PEI tape",
+  { v = "Double-sided tape", size_mm = [100, 100, 19], mass_g = 140 },
+  { v = "Painter's tape", size_mm = [102, 102, 38], mass_g = 149 },
+  { v = "Polyimide tape", size_mm = [88, 88, 12], mass_g = 54 },
+  { v = "Transfer tape", size_mm = [110, 110, 50], mass_g = 230 },
+  { v = "Aluminium tape", size_mm = [94, 94, 50], mass_g = 253 },
+  { v = "PEI tape", size_mm = [88, 88, 24], mass_g = 91 },
 ]
 
 [[family]]
@@ -205,7 +205,7 @@ variants = [
   "Release solvent",
   "Isopropyl alcohol",
   "Acetone",
-  "Wipes",
+  { v = "Wipes", size_mm = [180, 105, 58], mass_g = 235 },
 ]
 
 [[family]]
@@ -248,9 +248,9 @@ shape = "cylinder"
 color = "#2f9ec4"
 variants = [
   "Cutting oil",
-  "Tapping fluid",
+  { v = "Tapping fluid", size_mm = [58, 42, 164], mass_g = 250 },
   "Mist fluid",
-  "Coolant concentrate",
+  { v = "Coolant concentrate", size_mm = [121, 74, 225], mass_g = 1130 },
   "Lubricant",
   "Way oil",
 ]
@@ -292,11 +292,11 @@ support = "visual_only"
 shape = "cylinder"
 color = "#c4402a"
 variants = [
-  "Paint",
-  "Primer",
-  "Stain",
-  "Varnish",
-  "Vinyl roll",
+  { v = "Paint", size_mm = [115, 115, 130], mass_g = 1050 },
+  { v = "Primer", size_mm = [108, 108, 124], mass_g = 980 },
+  { v = "Stain", size_mm = [98, 98, 121], mass_g = 705 },
+  { v = "Varnish", size_mm = [108, 108, 127], mass_g = 880 },
+  { v = "Vinyl roll", size_mm = [300, 74, 74], mass_g = 380 },
 ]
 
 [[family]]
@@ -314,40 +314,40 @@ support = "rule"
 shape = "handle"
 color = "#c0392b"
 variants = [
-  "Screwdriver set (flat, cross, Torx)",
-  "Hex key set",
+  { v = "Screwdriver set (flat, cross, Torx)", size_mm = [220, 165, 28], mass_g = 480 },
+  { v = "Hex key set", size_mm = [145, 95, 24], mass_g = 225 },
   "Spanner set",
   "Socket and ratchet set",
   "Adjustable wrench",
   "Torque wrench",
-  "Combination pliers",
-  "Needle-nose pliers",
-  "Circlip pliers",
-  "Locking pliers",
-  "Cutters",
-  "Wire stripper",
-  "Crimper",
+  { v = "Combination pliers", size_mm = [180, 55, 21], mass_g = 254 },
+  { v = "Needle-nose pliers", size_mm = [200, 56, 20], mass_g = 201 },
+  { v = "Circlip pliers", size_mm = [180, 46, 13], mass_g = 175 },
+  { v = "Locking pliers", size_mm = [225, 65, 21], mass_g = 510 },
+  { v = "Cutters", size_mm = [160, 55, 21], mass_g = 219 },
+  { v = "Wire stripper", size_mm = [180, 60, 17], mass_g = 170 },
+  { v = "Crimper", size_mm = [225, 73, 23], mass_g = 455 },
   "Ferrule kit",
-  "Ball-peen hammer",
-  "Rubber hammer",
-  "Brass hammer",
-  "Mallet",
+  { v = "Ball-peen hammer", size_mm = [315, 104, 34], mass_g = 490 },
+  { v = "Rubber hammer", size_mm = [335, 116, 62], mass_g = 610 },
+  { v = "Brass hammer", size_mm = [300, 92, 34], mass_g = 630 },
+  { v = "Mallet", size_mm = [340, 134, 68], mass_g = 560 },
   "Pry bar",
   "Punch set",
   "Chisel set",
   "Gouge set",
   "Hand plane",
   "Rasp",
-  "Hand saw",
-  "Hacksaw",
-  "Coping saw",
-  "Utility knife",
-  "Scalpel",
-  "Box cutter",
-  "Scissors",
-  "Rotary cutter",
-  "Shears",
-  "Tin snips",
+  { v = "Hand saw", size_mm = [515, 135, 26], mass_g = 470 },
+  { v = "Hacksaw", size_mm = [405, 140, 26], mass_g = 530 },
+  { v = "Coping saw", size_mm = [310, 158, 30], mass_g = 200 },
+  { v = "Utility knife", size_mm = [185, 35, 22], mass_g = 165 },
+  { v = "Scalpel", size_mm = [148, 14, 7], mass_g = 30 },
+  { v = "Box cutter", size_mm = [170, 28, 17], mass_g = 95 },
+  { v = "Scissors", size_mm = [195, 77, 12], mass_g = 95 },
+  { v = "Rotary cutter", size_mm = [178, 55, 22], mass_g = 120 },
+  { v = "Shears", size_mm = [260, 92, 19], mass_g = 330 },
+  { v = "Tin snips", size_mm = [255, 85, 23], mass_g = 430 },
 ]
 
 [[family]]
@@ -416,10 +416,10 @@ color = "#d9a02c"
 variants = [
   "Safety glasses",
   "Face shield",
-  "Ear defenders",
+  { v = "Ear defenders", size_mm = [196, 116, 222], mass_g = 260 },
   "Respirator",
   "Dust masks",
-  "Gloves (never near spindles)",
+  { v = "Gloves (never near spindles)", size_mm = [255, 296, 33], mass_g = 145 },
   "Apron",
 ]
 
@@ -622,9 +622,9 @@ support = "rule"
 shape = "box"
 color = "#7a8793"
 variants = [
-  "Single hook",
-  "Double hook",
-  "Angled hook",
+  { v = "Single hook", size_mm = [42, 66, 72], mass_g = 55 },
+  { v = "Double hook", size_mm = [68, 86, 75], mass_g = 106 },
+  { v = "Angled hook", size_mm = [42, 95, 84], mass_g = 83 },
   "Shelf bracket",
   "Tool clip",
   "Wall bin",
@@ -649,14 +649,14 @@ support = "rule"
 shape = "box"
 color = "#586878"
 variants = [
-  "Drawer unit 3 drawers",
-  "Drawer unit 5 drawers",
-  "Drawer unit 7 drawers",
+  { v = "Drawer unit 3 drawers", size_mm = [600, 500, 295], mass_g = 13500 },
+  { v = "Drawer unit 5 drawers", size_mm = [600, 500, 465], mass_g = 20800 },
+  { v = "Drawer unit 7 drawers", size_mm = [600, 500, 650], mass_g = 30800 },
   "Foam insert",
   "Dividers",
   "Label maker",
   "Shallow drawer unit",
-  "Deep drawer unit",
+  { v = "Deep drawer unit", size_mm = [600, 500, 435], mass_g = 18500 },
 ]
 
 [[family]]
@@ -803,14 +803,14 @@ support = "rule"
 shape = "box"
 color = "#7f858c"
 variants = [
-  "Screws M2 to M8 assortment",
+  { v = "Screws M2 to M8 assortment", size_mm = [150, 98, 22], mass_g = 315 },
   "Nuts and washers assortment",
   "Heat-set inserts",
   "Bearings",
   "Linear rails and blocks",
-  "Smooth rods",
-  "Lead screws",
-  "Ball screws",
+  { v = "Smooth rods", size_mm = [300, 34, 10], mass_g = 370 },
+  { v = "Lead screws", size_mm = [300, 28, 28], mass_g = 158 },
+  { v = "Ball screws", size_mm = [350, 48, 48], mass_g = 785 },
   "Couplers",
   "Pulleys",
   "Belts",
@@ -833,3 +833,18 @@ variants = [
   "Brackets",
   "Smoothieboard V2 spare",
 ]
+
+[[family]]
+id = "name_plate"
+name = "Name plate"
+category = "furniture"
+subcategory = "signs"
+blurb = "A plate for the top of a pegboard. Double click it to write a name, pick a pen and a lettering stencil, or swap its panel. Every new workbench comes with one."
+tags = ["name", "title", "plate", "sign", "label"]
+kind = "furniture"
+size_mm = [500, 14, 78]
+mass_g = 600
+places = "w"
+support = "rule"
+shape = "box"
+color = "#c99a5b"

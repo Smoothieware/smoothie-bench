@@ -152,3 +152,59 @@ fn use_one(shop: &mut Workshop, tag: &str, uses: f64, changed: &mut Vec<ItemId>)
     changed.push(id);
     Ok(())
 }
+
+/// Only called on the engine's disposable batch copy. Vacated footprints cannot obstruct a later root.
+pub(super) fn formation(
+    shop: &mut Workshop,
+    roots: &[(ItemId, Location, Location)],
+    changed: &mut Vec<ItemId>,
+) -> Result<(), Refusal> {
+    let invalid = || Refusal::new(RefusalCode::InvalidCommand, "Select independent items on one bench.");
+    let Some((_, Location::Surface { slot: source, .. }, Location::Surface { slot: target, .. })) =
+        roots.first()
+    else {
+        return Err(invalid());
+    };
+    let mut ids = std::collections::BTreeSet::new();
+    for (id, from, to) in roots {
+        let item = shop.items.get(id).ok_or_else(|| unknown_item(id))?;
+        let Location::Surface { slot, x_mm, y_mm, yaw_deg, stacked_on } = to else {
+            return Err(invalid());
+        };
+        if !ids.insert(id)
+            || slot != target
+            || !matches!(from, Location::Surface { slot: s, .. } if s == source)
+            || ![x_mm, y_mm, yaw_deg].iter().all(|n| n.is_finite())
+            || roots.iter().any(|(base, _, _)| {
+                crate::gravity::is_above(shop, id, base)
+                    || stacked_on.as_ref().is_some_and(|s| s == base || crate::gravity::is_above(shop, s, base))
+            })
+        {
+            return Err(invalid());
+        }
+        if &item.location != from {
+            return Err(Refusal::new(RefusalCode::RevisionConflict, "Placement changed."));
+        }
+        if is_powered(item) {
+            return Err(Refusal::new(RefusalCode::MachinePowered, format!("Switch {} off first.", item.name)));
+        }
+    }
+    let start = changed.len();
+    for (id, from, to) in roots {
+        let item = item_mut(shop, id)?;
+        item.location.clone_from(to);
+        item.state.hold = crate::model::Hold::Resting;
+        item.state.table_placement = None;
+        item.state.tight = false;
+        changed.push(id.clone());
+        crate::gravity::transform_riders(shop, id, from, changed);
+    }
+    for id in &changed[start..] {
+        let item = shop.items.get(id).ok_or_else(|| unknown_item(id))?;
+        check_placement(shop, item, &item.location).map_err(|mut error| {
+            error.message = format!("{}: {}", item.name, error.message);
+            error.with_items([id.clone()])
+        })?;
+    }
+    Ok(())
+}

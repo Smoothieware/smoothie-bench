@@ -7,7 +7,7 @@ use crate::refusal::{Refusal, RefusalCode};
 use crate::rules::{check_placement, overlap, rotated_extent};
 
 /// A footprint on a bench top, as `rules::overlap` takes it.
-type Rect = (f64, f64, f64, f64);
+pub(crate) type Rect = (f64, f64, f64, f64);
 
 /// Deepest pile that is followed; a guard against a cycle in a damaged file.
 const MAX_PILE: usize = 32;
@@ -94,15 +94,36 @@ pub(crate) fn carry(
     from: &Location,
     changed: &mut Vec<ItemId>,
 ) -> Result<(), Refusal> {
-    let Location::Surface { x_mm: from_x, y_mm: from_y, yaw_deg: from_yaw, .. } = from else { return Ok(()) };
+    let carried = transform_riders(shop, base_id, from, changed);
+    for id in &carried {
+        let Some(item) = shop.items.get(id) else { continue };
+        check_placement(shop, item, &item.location).map_err(|_| {
+            Refusal::new(
+                RefusalCode::NoRoom,
+                format!("There is no room there for what lies on it: {}.", item.name),
+            )
+            .with_items([id.clone()])
+        })?;
+    }
+    Ok(())
+}
+
+/// Defer occupancy checks until every root of a formation has moved.
+pub(crate) fn transform_riders(
+    shop: &mut Workshop,
+    base_id: &ItemId,
+    from: &Location,
+    changed: &mut Vec<ItemId>,
+) -> Vec<ItemId> {
+    let Location::Surface { x_mm: from_x, y_mm: from_y, yaw_deg: from_yaw, .. } = from else { return Vec::new() };
     let Some(Location::Surface { slot, x_mm, y_mm, yaw_deg, .. }) =
         shop.items.get(base_id).map(|item| item.location.clone())
     else {
-        return Ok(());
+        return Vec::new();
     };
     let turn = yaw_deg - from_yaw;
     // Yaw runs clockwise seen from above, with y towards the back of the bench.
-    let (sin, cos) = turn.to_radians().sin_cos();
+    let (sin, cos) = crate::rules::yaw_axes(turn);
     let carried = riders(shop, base_id);
     for id in &carried {
         let Some(item) = shop.items.get_mut(id) else { continue };
@@ -115,17 +136,7 @@ pub(crate) fn carry(
             changed.push(id.clone());
         }
     }
-    for id in &carried {
-        let Some(item) = shop.items.get(id) else { continue };
-        check_placement(shop, item, &item.location).map_err(|_| {
-            Refusal::new(
-                RefusalCode::NoRoom,
-                format!("There is no room there for what lies on it: {}.", item.name),
-            )
-            .with_items([id.clone()])
-        })?;
-    }
-    Ok(())
+    carried
 }
 
 /// The thing an item would come to rest on: the highest one under its footprint that is not resting on it.

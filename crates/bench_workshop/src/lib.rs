@@ -10,6 +10,7 @@ pub mod gravity;
 pub mod invariants;
 pub mod model;
 pub mod packing;
+pub mod plates;
 pub mod put_away;
 pub mod refusal;
 pub mod repair;
