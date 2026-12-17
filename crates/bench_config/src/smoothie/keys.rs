@@ -48,6 +48,10 @@ const fn instanced(
 
 /// Sections the typed layer reads (spec 08 8.5.1).
 pub const KNOWN_SECTIONS: &[SectionSpec] = &[
+    plain(
+        "kill button",
+        &[("enable", Bool), ("pin", Pin), ("toggle_enable", Bool), ("unkill_enable", Bool)],
+    ),
     plain("general", &[("grbl_mode", Bool), ("config-override", Bool)]),
     plain(
         "motion control",
@@ -288,7 +292,6 @@ pub const IGNORED_SECTIONS: &[&str] = &[
     "tmc2660",
     "current control",
     "temperature switch",
-    "kill button",
     "voltage monitor",
     "three point leveling strategy",
     "cartesian grid leveling strategy",

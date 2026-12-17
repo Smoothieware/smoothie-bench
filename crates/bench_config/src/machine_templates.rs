@@ -203,6 +203,12 @@ pub const MACHINE_TEMPLATES: &[MachineTemplate] = &[
         config_ini: include_str!("../templates/shopbot_prsalpha/config.ini"),
         simulation_ini: None,
     },
+    MachineTemplate {
+        template_id: "signstech_1060",
+        machine_toml: include_str!("../templates/signstech_1060/machine.toml"),
+        config_ini: include_str!("../templates/signstech_1060/config.ini"),
+        simulation_ini: None,
+    },
 ];
 
 /// Looks up a template by id.

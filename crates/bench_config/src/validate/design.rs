@@ -46,20 +46,22 @@ pub fn check_answers(design: &MachineDesign) -> Vec<DefinitionFinding> {
     check_tools(design, &mut out);
     let mut groups = BTreeSet::new();
     for (index, axis) in design.axes.iter().enumerate() {
-        let path = format!("axes/{index}");
-        unique(&mut groups, &axis.axis_group, &format!("{path}/axis_group"), &mut out);
+        unique(&mut groups, &axis.axis_group, || format!("axes/{index}/axis_group"), &mut out);
         if !positive(axis.travel_mm)
             || !positive(axis.reduction)
             || axis.microsteps == 0
             || axis.motor_count == 0
         {
-            invalid(&mut out, &path, "travel, reduction, microsteps and motor count must be positive");
+            invalid(
+                &mut out,
+                &format!("axes/{index}"),
+                "travel, reduction, microsteps and motor count must be positive",
+            );
         }
     }
     let mut accessories = BTreeSet::new();
     for (index, accessory) in design.accessories.iter().enumerate() {
-        let path = format!("accessories/{index}");
-        unique(&mut accessories, &accessory.instance_id, &format!("{path}/instance_id"), &mut out);
+        unique(&mut accessories, &accessory.instance_id, || format!("accessories/{index}/instance_id"), &mut out);
         if !accessory
             .transform
             .translation
@@ -67,19 +69,19 @@ pub fn check_answers(design: &MachineDesign) -> Vec<DefinitionFinding> {
             .chain(accessory.transform.rotation_euler_deg)
             .all(f64::is_finite)
         {
-            invalid(&mut out, &format!("{path}/transform"), "the transform must be finite");
+            invalid(&mut out, &format!("accessories/{index}/transform"), "the transform must be finite");
         }
     }
     let mut boards = BTreeSet::new();
     for (index, board) in design.electronics.board_ids.iter().enumerate() {
-        unique(&mut boards, board.as_str(), &format!("electronics/board_ids/{index}"), &mut out);
+        unique(&mut boards, board.as_str(), || format!("electronics/board_ids/{index}"), &mut out);
     }
     let mut acknowledgements = BTreeSet::new();
     for (index, ack) in design.acknowledgements.iter().enumerate() {
         unique(
             &mut acknowledgements,
             &ack.finding_id,
-            &format!("acknowledgements/{index}/finding_id"),
+            || format!("acknowledgements/{index}/finding_id"),
             &mut out,
         );
     }
@@ -89,14 +91,14 @@ pub fn check_answers(design: &MachineDesign) -> Vec<DefinitionFinding> {
 fn check_tools(design: &MachineDesign, out: &mut Vec<DefinitionFinding>) {
     let mut heads = BTreeSet::new();
     for (index, head) in design.heads.iter().enumerate() {
-        unique(&mut heads, &head.head_id, &format!("heads/{index}/head_id"), out);
+        unique(&mut heads, &head.head_id, || format!("heads/{index}/head_id"), out);
     }
     let mut tool_ids = BTreeSet::new();
     let mut tools = BTreeMap::new();
     let mut slots = BTreeSet::new();
     for (index, tool) in design.tools.iter().enumerate() {
         let path = format!("tools/{index}");
-        unique(&mut tool_ids, &tool.tool_instance_id, &format!("{path}/tool_instance_id"), out);
+        unique(&mut tool_ids, &tool.tool_instance_id, || format!("{path}/tool_instance_id"), out);
         tools.insert(tool.tool_instance_id.as_str(), &tool.mounting);
         match &tool.mounting {
             ToolMounting::Head { head_id } if !heads.contains(head_id.as_str()) => {
@@ -165,14 +167,14 @@ fn check_tools(design: &MachineDesign, out: &mut Vec<DefinitionFinding>) {
         for (list, items) in lists {
             let mut placed = BTreeSet::new();
             for (item_index, (id, finite)) in items.into_iter().enumerate() {
-                let item_path = format!("{path}/{list}/{item_index}");
-                unique(&mut placed, id, &format!("{item_path}/tool_instance_id"), out);
+                let item_path = || format!("{path}/{list}/{item_index}");
+                unique(&mut placed, id, || format!("{}/tool_instance_id", item_path()), out);
                 if !matches!(tools.get(id), Some(ToolMounting::Head { head_id }) if *head_id == head.head_id)
                 {
-                    unknown(out, &format!("{item_path}/tool_instance_id"), id);
+                    unknown(out, &format!("{}/tool_instance_id", item_path()), id);
                 }
                 if !finite {
-                    invalid(out, &item_path, "tool placement and height values must be finite");
+                    invalid(out, &item_path(), "tool placement and height values must be finite");
                 }
             }
         }
@@ -195,13 +197,19 @@ fn unknown(out: &mut Vec<DefinitionFinding>, path: &str, id: &str) {
     ));
 }
 
-fn unique<'a>(ids: &mut BTreeSet<&'a str>, id: &'a str, path: &str, out: &mut Vec<DefinitionFinding>) {
+/// `path` is only built when a finding is reported.
+fn unique<'a>(
+    ids: &mut BTreeSet<&'a str>,
+    id: &'a str,
+    path: impl FnOnce() -> String,
+    out: &mut Vec<DefinitionFinding>,
+) {
     if id.trim().is_empty() {
-        invalid(out, path, "an id is required");
+        invalid(out, &path(), "an id is required");
     } else if !ids.insert(id) {
         out.push(DefinitionFinding::new(
             DEF_DUPLICATE_ID,
-            format!("/design/{path}"),
+            format!("/design/{}", path()),
             format!("answer id `{id}` is used twice"),
         ));
     }

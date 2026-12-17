@@ -74,12 +74,13 @@ pub enum EditError {
 /// # Errors
 /// Returns the first edit that cannot be applied; nothing is written then.
 pub fn apply_edits(document: &ConfigDocument, edits: &[ConfigEdit]) -> Result<Vec<u8>, EditError> {
-    let mut current = document.clone();
+    // The input document is borrowed until the first edit produces a new one (no up-front clone).
+    let mut current: Option<ConfigDocument> = None;
     for edit in edits {
-        let bytes = apply_edit(&current, edit)?;
-        current = ConfigDocument::parse(&bytes);
+        let bytes = apply_edit(current.as_ref().unwrap_or(document), edit)?;
+        current = Some(ConfigDocument::parse(&bytes));
     }
-    Ok(current.to_bytes())
+    Ok(current.as_ref().unwrap_or(document).to_bytes())
 }
 
 fn check_text(text: &str, extra: &[char]) -> Result<(), EditError> {
@@ -104,19 +105,28 @@ fn effective_line(document: &ConfigDocument, section: &str, key: &str) -> Option
 }
 
 fn apply_edit(document: &ConfigDocument, edit: &ConfigEdit) -> Result<Vec<u8>, EditError> {
-    let mut lines: Vec<Vec<u8>> = document.lines.iter().map(|line| line.raw.clone()).collect();
-    match edit {
+    // Appends rebuild the line list themselves, so only the in-place edits clone it here.
+    let set_index = match edit {
         ConfigEdit::SetKey { section, key, value } => {
             check_text(value, &[])?;
-            if let Some(index) = effective_line(document, section, key) {
-                lines[index] = replace_value(&lines[index], value);
-            } else {
-                return append(document, section, &[(key.clone(), value.clone())]);
+            match effective_line(document, section, key) {
+                Some(index) => Some(index),
+                None => return append(document, section, &[(key.clone(), value.clone())]),
             }
         }
         ConfigEdit::AppendEntries { section, entries } | ConfigEdit::AddSection { section, entries } => {
             return append(document, section, entries);
         }
+        _ => None,
+    };
+    let mut lines: Vec<Vec<u8>> = document.lines.iter().map(|line| line.raw.clone()).collect();
+    match edit {
+        ConfigEdit::SetKey { value, .. } => {
+            if let Some(index) = set_index {
+                lines[index] = replace_value(&lines[index], value);
+            }
+        }
+        ConfigEdit::AppendEntries { .. } | ConfigEdit::AddSection { .. } => {}
         ConfigEdit::CommentOutKey { section, key } => {
             let index = effective_line(document, section, key)
                 .ok_or_else(|| EditError::KeyNotFound { section: section.clone(), key: key.clone() })?;

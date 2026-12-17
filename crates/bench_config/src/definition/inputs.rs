@@ -40,6 +40,11 @@ pub enum InputKind {
         /// `peripheral_id` of the gripper.
         gripper_id: String,
     },
+    /// Active-high following error from the listed motion drives on this board.
+    ServoAlarm {
+        /// Board-local motor numbers sharing the fault line.
+        actuators: Vec<u8>,
+    },
     /// Toggled from the UI.
     DoorClosed,
     /// Manual switch toggled from the UI.

@@ -59,10 +59,16 @@ pub fn workspace_radius_at_z(definition: &MachineDefinition) -> WorkspaceProfile
             }
         }
     }
-    let reaches = |radius: f64, z: f64| {
-        (0..DIRECTIONS).all(|step| {
+    // Direction cosines and sines, computed once instead of on every bisection step.
+    let directions: Vec<(f64, f64)> = (0..DIRECTIONS)
+        .map(|step| {
             let angle = f64::from(step) / f64::from(DIRECTIONS) * std::f64::consts::TAU;
-            let (x, y) = (radius * angle.cos(), radius * angle.sin());
+            (angle.cos(), angle.sin())
+        })
+        .collect();
+    let reaches = |radius: f64, z: f64| {
+        directions.iter().all(|&(cos, sin)| {
+            let (x, y) = (radius * cos, radius * sin);
             towers.iter().zip(top).zip(bottom).all(|((tower, top), bottom)| {
                 rise(x, y, *tower)
                     .zip(top)

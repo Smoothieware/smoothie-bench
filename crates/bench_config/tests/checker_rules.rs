@@ -74,3 +74,17 @@ fn a_missing_module_is_reported_and_its_fix_clears_it() {
     }
     assert!(fixed > 3, "only {fixed} module findings");
 }
+
+#[test]
+fn servo_alarm_requires_an_active_high_latching_firmware_input() {
+    let def = bench_config::machine_template("haas_mini_mill").unwrap().definition().unwrap();
+    let text = generate_config(&def, &BoardId::from_index(0)).unwrap();
+    assert!(text.contains("[kill button]\nenable = true\npin = PJ8!"));
+    for wrong in [
+        text.replace("PJ8!", "PJ8"),
+        text.replace("unkill_enable = false", "unkill_enable = true"),
+        text.split("[kill button]").next().unwrap().to_owned(),
+    ] {
+        assert!(report(&def, &wrong).findings.iter().any(|f| f.code == "CFG_E008"));
+    }
+}

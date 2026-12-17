@@ -494,6 +494,16 @@ fn emit_motion(
     axes: &[axes::RouterAxis; 3],
     wiring: &electronics::DesignWiring,
 ) {
+    let actuators: Vec<_> = axes.iter().filter(|a| a.servo).map(|a| a.actuator.actuator.0).collect();
+    if !actuators.is_empty() {
+        definition.inputs.push(InputDefinition {
+            input_id: InputId::new("servo_alarm".to_owned()),
+            pin: bench_config::definition::PinRef::new("PJ8"),
+            active_level: true,
+            latency_us: None,
+            kind: InputKind::ServoAlarm { actuators },
+        });
+    }
     for axis in axes {
         definition.axes.push(axis.axis.clone());
         definition.actuators.push(axis.actuator.clone());

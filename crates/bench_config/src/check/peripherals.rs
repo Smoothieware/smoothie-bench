@@ -103,6 +103,22 @@ pub(super) fn check(ctx: &mut Ctx<'_>, document: &ConfigDocument, config: &Board
     }
     extruder_actuator_conflicts(ctx, config);
     probes(ctx, document, config);
+    for input in &ctx.definition.inputs {
+        if !matches!(input.kind, InputKind::ServoAlarm { .. }) || !ctx.on_board(input.pin.board.as_ref()) {
+            continue;
+        }
+        let flag = |key| document.value("kill button", key).map(|v| firmware_bool(&v.value));
+        let pin = format!("{}!", input.pin.pin);
+        if flag("enable") != Some(true)
+            || flag("toggle_enable") != Some(true)
+            || flag("unkill_enable") != Some(false)
+            || document.value("kill button", "pin").is_none_or(|v| v.value != pin)
+        {
+            ctx.error("CFG_E008", Subject::Pin { id: input.pin.pin.clone() },
+                "Servo fault line missing or misconfigured",
+                format!("Configure [kill button] with pin = {pin}, enable = true, toggle_enable = true and unkill_enable = false"));
+        }
+    }
     pin_collisions(ctx, document);
     kinematic_parameters(ctx, document);
 }
@@ -260,6 +276,7 @@ fn definition_pins(ctx: &Ctx<'_>) -> Vec<(String, &'static [&'static str])> {
         let allowed: &[&str] = match input.kind {
             InputKind::Endstop { .. } => &["endstops"],
             InputKind::Probe { .. } => &["zprobe"],
+            InputKind::ServoAlarm { .. } => &["kill button"],
             _ => continue,
         };
         pins.push((&input.pin, allowed));

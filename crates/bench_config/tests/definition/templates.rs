@@ -38,7 +38,8 @@ fn the_templates_are_embedded() {
             "tormach_pcnc_1100",
             "shapeoko_5_pro",
             "onefinity_journeyman",
-            "shopbot_prsalpha"
+            "shopbot_prsalpha",
+            "signstech_1060"
         ]
     );
     assert!(machine_template("plotter_a4").is_none());

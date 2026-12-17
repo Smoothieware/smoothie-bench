@@ -41,6 +41,8 @@ pub struct BoardStatus {
     pub last_exit: Option<String>,
     /// The ports in use, or those the next start uses.
     pub ports: PortMap,
+    /// How the running board is emulated (plan 31); `None` while stopped.
+    pub emulation: Option<bench_types::firmware::BoardEmulation>,
 }
 
 /// `GET /boards/{id}/network`.

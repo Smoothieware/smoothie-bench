@@ -59,6 +59,7 @@ pub struct DesignAxisProposal {
 }
 
 pub(super) struct RouterAxis {
+    pub(super) servo: bool,
     pub(super) name: &'static str,
     pub(super) axis: AxisDefinition,
     pub(super) actuator: ActuatorBinding,
@@ -325,6 +326,7 @@ fn resolve_choice(
     let max_speed = if name == "z" { 30.0_f64 } else { 100.0_f64 }.min(PREVIEW_STEP_HZ / steps_per_mm);
     let max_acceleration = if name == "z" { 500.0 } else { 1000.0 };
     Ok(RouterAxis {
+        servo: matches!(pulses, MotorPulseSource::Servo { .. }),
         name,
         travel_mm,
         rail_mm: travel_mm + carriage + 2.0 * margin,

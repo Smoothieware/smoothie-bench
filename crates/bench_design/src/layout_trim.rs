@@ -51,7 +51,7 @@ fn height_at(hull: &[[f64; 2]], x: f64) -> Option<f64> {
 
 /// The trimmed outline of a `width` by `depth` plate whose machine-side edge is `v = 0`, counter-clockwise from
 /// the origin edge. `supports` holds each tool's support polygons. The result stays inside the plate.
-pub(crate) fn rectangle(width: f64, depth: f64, supports: &[Vec<Vec<[f64; 2]>>]) -> Vec<[f64; 2]> {
+pub(crate) fn rectangle(width: f64, depth: f64, supports: &[&[Vec<[f64; 2]>]]) -> Vec<[f64; 2]> {
     let half = width / 2.0;
     let hulls: Vec<Vec<[f64; 2]>> =
         supports.iter().map(|polygons| upper_hull(polygons)).filter(|hull| !hull.is_empty()).collect();

@@ -12,6 +12,13 @@ enum Line<'a> {
 const CONTEXT: usize = 3;
 
 fn script<'a>(old: &[&'a str], new: &[&'a str]) -> Vec<Line<'a>> {
+    // The common prefix is always matched first by the walk below, so it stays out of the quadratic table.
+    let prefix = old.iter().zip(new).take_while(|(a, b)| a == b).count();
+    if prefix > 0 {
+        let mut out: Vec<Line<'a>> = old[..prefix].iter().map(|line| Line::Same(line)).collect();
+        out.extend(script(&old[prefix..], &new[prefix..]));
+        return out;
+    }
     // Longest common subsequence lengths of the suffixes.
     let width = new.len() + 1;
     let mut common = vec![0_u32; (old.len() + 1) * width];

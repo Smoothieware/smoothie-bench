@@ -350,14 +350,29 @@ impl ConfigDocument {
     /// The file bytes (concatenation of every line's raw bytes).
     #[must_use]
     pub fn to_bytes(&self) -> Vec<u8> {
-        self.lines.iter().flat_map(|line| line.raw.iter().copied()).collect()
+        let mut out = Vec::with_capacity(self.lines.iter().map(|line| line.raw.len()).sum());
+        for line in &self.lines {
+            out.extend_from_slice(&line.raw);
+        }
+        out
     }
 
     /// `CFG_P008` for shadowed blocks and `CFG_P003` for duplicate keys in each effective range.
     fn flag_shadowed_and_duplicates(&mut self) {
-        let shadowed: Vec<usize> = (0..self.sections.len())
-            .filter(|index| !self.effective_blocks(&self.sections[*index].name).contains(index))
-            .collect();
+        // A block is read when it is the first of its name or directly follows a read block of the same name.
+        let mut shadowed: Vec<usize> = Vec::new();
+        {
+            let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
+            let mut previous_read = false;
+            for (index, section) in self.sections.iter().enumerate() {
+                let first = seen.insert(section.name.as_str());
+                let read = first || (index > 0 && previous_read && self.sections[index - 1].name == section.name);
+                if !read {
+                    shadowed.push(index);
+                }
+                previous_read = read;
+            }
+        }
         for index in shadowed {
             let section = &mut self.sections[index];
             section.shadowed = true;
@@ -387,8 +402,9 @@ impl ConfigDocument {
     #[must_use]
     pub fn section_names(&self) -> Vec<&str> {
         let mut names: Vec<&str> = Vec::new();
+        let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();
         for section in &self.sections {
-            if !names.contains(&section.name.as_str()) {
+            if seen.insert(section.name.as_str()) {
                 names.push(&section.name);
             }
         }

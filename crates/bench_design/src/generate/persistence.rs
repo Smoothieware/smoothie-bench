@@ -280,8 +280,10 @@ fn merge(
     review: &mut MergeReview<'_>,
 ) -> Option<Value> {
     let owned = review.baseline.contains_key(path);
-    let unchanged = current
-        .is_some_and(|current| review.baseline.get(path).is_some_and(|previous| *previous == hash(current)));
+    // Hashing serialises the whole subtree, so only the arms that need it pay for it.
+    let baseline = review.baseline;
+    let unchanged =
+        || current.is_some_and(|current| baseline.get(path).is_some_and(|previous| *previous == hash(current)));
     match (current, new) {
         (None, other) if !owned => other.cloned(),
         (Some(Value::Object(current)), Some(Value::Object(new)))
@@ -300,6 +302,7 @@ fn merge(
             ))
         }
         (Some(Value::Array(current_list)), Some(Value::Array(new_list))) if owned => {
+            let unchanged = unchanged();
             if unchanged && review.children(path).is_empty() {
                 return new.cloned();
             }
@@ -341,7 +344,7 @@ fn merge(
                 .collect();
             Some(Value::Array(merged))
         }
-        (_, other) if unchanged => other.cloned(),
+        (_, other) if unchanged() => other.cloned(),
         _ => review.keep_or_replace(current, new, path, owned),
     }
 }

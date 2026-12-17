@@ -109,7 +109,8 @@ pub(crate) fn evaluate(
                 && !footprints.is_empty();
             let (perimeter_mm, trimmed) = match head.plate.shape {
                 PlateShape::Rectangle { width, depth } if trim => {
-                    let supports: Vec<_> = footprints.iter().map(|row| row.polygons_mm.clone()).collect();
+                    let supports: Vec<&[Vec<[f64; 2]>]> =
+                        footprints.iter().map(|row| row.polygons_mm.as_slice()).collect();
                     (crate::layout_trim::rectangle(width, depth, &supports), true)
                 }
                 _ => (perimeter_mm, false),

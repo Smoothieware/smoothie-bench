@@ -78,20 +78,24 @@ pub(super) fn check(definition: &MachineDefinition, out: &mut Vec<DefinitionFind
     }
 }
 
-/// Reports the second and later occurrence of each id within one id family.
+/// Reports the second and later occurrence of each id within one id family. The path is built only for a
+/// duplicate, so the common all-unique case allocates no path strings.
 fn report_duplicates(
     family: &str,
-    ids: impl Iterator<Item = (String, String)>,
+    ids: impl Iterator<Item = (String, usize)>,
+    path: impl Fn(usize) -> String,
     out: &mut Vec<DefinitionFinding>,
 ) {
     let mut seen = BTreeSet::new();
-    for (id, path) in ids {
-        if !seen.insert(id.clone()) {
+    for (id, index) in ids {
+        if seen.contains(&id) {
             out.push(DefinitionFinding::new(
                 DEF_DUPLICATE_ID,
-                path,
+                path(index),
                 format!("{family} id `{id}` is used twice"),
             ));
+        } else {
+            seen.insert(id);
         }
     }
 }
@@ -100,91 +104,71 @@ fn check_duplicates(definition: &MachineDefinition, out: &mut Vec<DefinitionFind
     let tree = &definition.tree;
     report_duplicates(
         "axis",
-        definition
-            .axes
-            .iter()
-            .enumerate()
-            .map(|(i, a)| (a.axis_id.0.to_string(), format!("/axes/{i}/axis_id"))),
+        definition.axes.iter().enumerate().map(|(i, a)| (a.axis_id.0.to_string(), i)),
+        |i| format!("/axes/{i}/axis_id"),
         out,
     );
     report_duplicates(
         "actuator",
         definition.actuators.iter().enumerate().map(|(i, a)| {
             let board = a.board.as_ref().map_or("", |b| b.as_str());
-            (format!("{board}:{}", a.actuator.0), format!("/actuators/{i}/actuator"))
+            (format!("{board}:{}", a.actuator.0), i)
         }),
+        |i| format!("/actuators/{i}/actuator"),
         out,
     );
     report_duplicates(
         "link",
-        tree.links.iter().enumerate().map(|(i, l)| (l.link_id.0.clone(), format!("/tree/links/{i}/link_id"))),
+        tree.links.iter().enumerate().map(|(i, l)| (l.link_id.0.clone(), i)),
+        |i| format!("/tree/links/{i}/link_id"),
         out,
     );
     report_duplicates(
         "joint",
-        tree.joints
-            .iter()
-            .enumerate()
-            .map(|(i, j)| (j.joint_id.0.clone(), format!("/tree/joints/{i}/joint_id"))),
+        tree.joints.iter().enumerate().map(|(i, j)| (j.joint_id.0.clone(), i)),
+        |i| format!("/tree/joints/{i}/joint_id"),
         out,
     );
     report_duplicates(
         "tool mount",
-        definition
-            .tools
-            .iter()
-            .enumerate()
-            .map(|(i, m)| (m.mount_id.clone(), format!("/tools/{i}/mount_id"))),
+        definition.tools.iter().enumerate().map(|(i, m)| (m.mount_id.clone(), i)),
+        |i| format!("/tools/{i}/mount_id"),
         out,
     );
     report_duplicates(
         "peripheral",
-        definition
-            .peripherals
-            .iter()
-            .enumerate()
-            .map(|(i, p)| (p.peripheral_id().to_owned(), format!("/peripherals/{i}/peripheral_id"))),
+        definition.peripherals.iter().enumerate().map(|(i, p)| (p.peripheral_id().to_owned(), i)),
+        |i| format!("/peripherals/{i}/peripheral_id"),
         out,
     );
     report_duplicates(
         "endstop",
-        definition
-            .endstops
-            .iter()
-            .enumerate()
-            .map(|(i, e)| (e.endstop_id.clone(), format!("/endstops/{i}/endstop_id"))),
+        definition.endstops.iter().enumerate().map(|(i, e)| (e.endstop_id.clone(), i)),
+        |i| format!("/endstops/{i}/endstop_id"),
         out,
     );
     report_duplicates(
         "probe",
-        definition
-            .probes
-            .iter()
-            .enumerate()
-            .map(|(i, p)| (p.probe_id.clone(), format!("/probes/{i}/probe_id"))),
+        definition.probes.iter().enumerate().map(|(i, p)| (p.probe_id.clone(), i)),
+        |i| format!("/probes/{i}/probe_id"),
         out,
     );
     report_duplicates(
         "input",
-        definition
-            .inputs
-            .iter()
-            .enumerate()
-            .map(|(i, x)| (x.input_id.0.clone(), format!("/inputs/{i}/input_id"))),
+        definition.inputs.iter().enumerate().map(|(i, x)| (x.input_id.0.clone(), i)),
+        |i| format!("/inputs/{i}/input_id"),
         out,
     );
     report_duplicates(
         "workholding",
-        definition
-            .workholding
-            .iter()
-            .enumerate()
-            .map(|(i, w)| (w.workholding_id.clone(), format!("/workholding/{i}/workholding_id"))),
+        definition.workholding.iter().enumerate().map(|(i, w)| (w.workholding_id.clone(), i)),
+        |i| format!("/workholding/{i}/workholding_id"),
         out,
     );
     report_duplicates(
         "camera",
-        definition.cameras.iter().enumerate().map(|(i, c)| (c.id.0.clone(), format!("/cameras/{i}/id"))),
+        definition.cameras.iter().enumerate().map(|(i, c)| (c.id.0.clone(), i)),
+        |i| format!("/cameras/{i}/id"),
         out,
     );
 }

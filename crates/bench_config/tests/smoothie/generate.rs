@@ -45,6 +45,18 @@ fn print_generated_template_pairs() {
 }
 
 #[test]
+fn control_panel_mills_use_the_embedded_file_and_homing_dialect() {
+    let mut definition =
+        MACHINE_TEMPLATES.iter().find(|t| t.template_id == "mill_atc_300").unwrap().definition().unwrap();
+    assert!(generate_config(&definition, &board0()).unwrap().contains("\ngrbl_mode = false\n"));
+    for link in &mut definition.tree.links {
+        link.visual
+            .retain(|v| !v.material_name.as_deref().is_some_and(|tag| tag.starts_with("screen:control:")));
+    }
+    assert!(generate_config(&definition, &board0()).unwrap().contains("\ngrbl_mode = true\n"));
+}
+
+#[test]
 fn template_pairs_match_the_generator_and_check_clean() {
     for template in MACHINE_TEMPLATES {
         let definition = template.definition().unwrap();

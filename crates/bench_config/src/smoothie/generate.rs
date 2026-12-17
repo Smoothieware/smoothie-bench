@@ -449,7 +449,13 @@ pub fn generate_config(definition: &MachineDefinition, board: &BoardId) -> Resul
     let arm = expected_arm(&definition.kinematics).ok_or(GenerateError::NoArmSolution)?;
     let mut out = Builder::default();
     let milling = definition.processes.iter().any(|p| p.process == ProcessKind::Milling);
-    out.set("general", "grbl_mode", if milling { "true" } else { "false" });
+    // The embedded Smoothie Control profile uses M20 to list files and G28
+    // to home. GRBL mode disables the former and makes the latter park.
+    let panel =
+        definition.tree.links.iter().flat_map(|link| &link.visual).any(|visual| {
+            visual.material_name.as_deref().is_some_and(|tag| tag.starts_with("screen:control:"))
+        });
+    out.set("general", "grbl_mode", if milling && !panel { "true" } else { "false" });
     out.set("general", "config-override", "false");
     out.set("motion control", "arm_solution", arm.arm_solution);
     // The firmware splits lines into segments by itself only for the linear delta; without this the other
@@ -469,6 +475,17 @@ pub fn generate_config(definition: &MachineDefinition, board: &BoardId) -> Resul
     out.set("network", "enable", "true");
     out.set("network", "webserver_enable", "true");
     out.set("network", "ip_address", "auto");
+    for input in &definition.inputs {
+        if pin_on_board(&input.pin, board)
+            && matches!(input.kind, crate::definition::InputKind::ServoAlarm { .. })
+        {
+            // KillButton reads logical low. Invert once, here, so electrical high trips it.
+            out.set("kill button", "enable", "true");
+            out.set("kill button", "pin", format!("{}!", input.pin.pin));
+            out.set("kill button", "toggle_enable", "true");
+            out.set("kill button", "unkill_enable", "false");
+        }
+    }
     Ok(out.finish())
 }
 

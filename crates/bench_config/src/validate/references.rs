@@ -274,6 +274,33 @@ fn check_inputs(definition: &MachineDefinition, names: &Names<'_>, out: &mut Vec
             names.peripherals.get(id).is_some_and(|p| want(p))
         };
         match &input.kind {
+            InputKind::ServoAlarm { actuators } => {
+                let valid = input.active_level
+                    && !input.pin.pin.contains('!')
+                    && !actuators.is_empty()
+                    && actuators.iter().all(|id| {
+                        definition.actuators.iter().any(|a| {
+                            a.board == input.pin.board
+                                && a.actuator.0 == *id
+                                && matches!(
+                                    a.role,
+                                    crate::definition::ActuatorRole::Motion { .. }
+                                        | crate::definition::ActuatorRole::Coupled { .. }
+                                )
+                        })
+                    })
+                    && !definition.inputs[..index].iter().any(|other| {
+                        other.pin.board == input.pin.board
+                            && matches!(other.kind, InputKind::ServoAlarm { .. })
+                    });
+                if !valid {
+                    out.push(input_unreferenced(
+                        path,
+                        "Use one active-high servo alarm per board with a plain pin and bound motion drives"
+                            .into(),
+                    ));
+                }
+            }
             InputKind::Endstop { endstop_id } if !names.endstops.contains(endstop_id.as_str()) => {
                 out.push(input_unreferenced(
                     path,
