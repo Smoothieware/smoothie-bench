@@ -138,11 +138,9 @@ def main():
                     'revisions': revisions, 'shared_inputs': shared_inputs,
                     'network_config': json.loads((temp / 'network-config/manifest.json').read_text())}
         output.mkdir()
-        for path in result.iterdir():
-            if path.is_dir():
-                shutil.copytree(path, output / path.name)
-            else:
-                shutil.copyfile(path, output / path.name)
+        # The verified tree is private and on the same filesystem as the new output.
+        for path in list(result.iterdir()):
+            path.rename(output / path.name)
         (output / 'manifest.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n')
 
 

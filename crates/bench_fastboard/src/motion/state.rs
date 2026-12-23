@@ -2,6 +2,7 @@
 //! actuator milestones and step counters, and the position resets (`Robot::reset_axis_position`,
 //! `reset_actuator_position`, `reset_position_from_current_actuator_position`, `StepperMotor::change_*`).
 
+use super::compensation::Compensation;
 use super::config::Settings;
 use super::executor::Exec;
 use super::hold::Hold;
@@ -10,13 +11,18 @@ use super::MAX_ACTUATORS;
 
 /// Everything the motion system keeps.
 #[derive(Debug, Clone)]
+#[allow(clippy::struct_excessive_bools, reason = "independent firmware flags")]
 pub(super) struct State {
     /// Settings.
     pub s: Settings,
     /// `machine_position` per axis (values are `f32`-exact).
     pub machine_position: Vec<f64>,
-    /// `compensated_machine_position` (no compensation transform here: the last accepted milestone).
+    /// `compensated_machine_position`: the last accepted milestone with the compensation transform applied.
     pub compensated: [f32; MAX_ACTUATORS],
+    /// `Robot::compensationTransform`.
+    pub compensation: Compensation,
+    /// `Robot::disable_segmentation` (probing): straight moves are one segment.
+    pub disable_segmentation: bool,
     /// `StepperMotor::last_milestone_mm`.
     pub last_milestone_mm: [f32; MAX_ACTUATORS],
     /// `StepperMotor::last_milestone_steps`.
@@ -31,6 +37,8 @@ pub(super) struct State {
     pub axis_scale: [f32; MAX_ACTUATORS],
     /// Homed (rotary delta angle range check).
     pub homed: bool,
+    /// `Robot::disable_arm_solution` (SCARA homing): X Y Z milestones go to the actuators unchanged.
+    pub disable_arm: bool,
     /// Planner queue.
     pub planner: Planner,
     /// Simulated time of the last `advance`.
@@ -56,6 +64,8 @@ impl State {
             s,
             machine_position: vec![0.0; n],
             compensated: [0.0; MAX_ACTUATORS],
+            compensation: Compensation::None,
+            disable_segmentation: false,
             last_milestone_mm: [0.0; MAX_ACTUATORS],
             last_milestone_steps: [0; MAX_ACTUATORS],
             last_direction: [0; MAX_ACTUATORS],
@@ -63,6 +73,7 @@ impl State {
             raw_steps: [0; MAX_ACTUATORS],
             axis_scale: [1.0; MAX_ACTUATORS],
             homed: false,
+            disable_arm: false,
             planner: Planner::default(),
             clock_us: 0,
             exec: None,
@@ -134,11 +145,13 @@ impl State {
         self.s.arm.forward([a[0], a[1], a[2]])
     }
 
-    /// Machine position from the executed steps.
+    /// Machine position from the executed steps, with the inverse compensation transform applied (what M114.1,
+    /// M114.2 and `?` report).
     pub fn executed_position(&self) -> Vec<f64> {
         let a = self.actuator_positions();
-        let cart =
+        let mut cart =
             self.forward(&a).unwrap_or([self.compensated[0], self.compensated[1], self.compensated[2]]);
+        self.compensation.apply(&mut cart, true);
         (0..self.s.n)
             .map(|i| if i < 3 { f64::from(cart[i]) } else { f64::from(a[i] / self.axis_scale[i]) })
             .collect()
@@ -152,6 +165,7 @@ impl State {
         }
         let mut machine = self.machine_f32();
         machine[..3.min(self.s.n)].copy_from_slice(&self.compensated[..3.min(self.s.n)]);
+        self.compensation.apply(&mut machine, true);
         self.sync_primary_milestones();
         for i in 3..self.s.n {
             let position = a[i] / self.axis_scale[i];
@@ -183,6 +197,7 @@ impl State {
         if primary {
             let k = 3.min(self.s.n);
             machine[..k].copy_from_slice(&self.compensated[..k]);
+            self.compensation.apply(&mut machine, true);
             self.sync_primary_milestones();
         }
         self.set_machine(&machine);

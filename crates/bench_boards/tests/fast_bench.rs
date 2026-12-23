@@ -19,6 +19,7 @@ use bench_types::firmware::BoardEmulation;
 use bench_wire::record_kind;
 use fast_common::{comparable, cpu_time, kinds, report, run, Run};
 use live::{card_root, definition, generated_card, last_state};
+use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
 /// `E` per mm of path (mm³, volumetric) and the cube's side, layers and layer height (`print_live.rs`).
@@ -76,12 +77,16 @@ fn compare(name: &str, template: &str, program: &[String], salt: u64) -> (Run, R
     // FAST_BENCH_SERIES=<folder>: the temperature, pin, duty, step and move records of both runs, for comparing
     // controller output and move timing offline.
     if let Ok(folder) = std::env::var("FAST_BENCH_SERIES") {
-        let kept = [record_kind::TEMP, record_kind::PIN, record_kind::DUTY, record_kind::STEP, record_kind::MOVE];
+        let kept =
+            [record_kind::TEMP, record_kind::PIN, record_kind::DUTY, record_kind::STEP, record_kind::MOVE];
         for (mode, r) in [("exact", &exact), ("fast", &fast)] {
             let mut csv = String::from("time_us,kind,index,payload\n");
             for x in r.log[r.start..].iter().filter(|x| kept.contains(&x.kind)) {
-                let hex: String = x.payload.iter().map(|b| format!("{b:02x}")).collect();
-                csv.push_str(&format!("{},{},{},{hex}\n", x.time_us, x.kind, x.index));
+                let _ = write!(csv, "{},{},{},", x.time_us, x.kind, x.index);
+                for b in &x.payload {
+                    let _ = write!(csv, "{b:02x}");
+                }
+                csv.push('\n');
             }
             let path = std::path::Path::new(&folder).join(format!("{name}_{mode}.csv"));
             std::fs::write(&path, csv).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -89,12 +94,20 @@ fn compare(name: &str, template: &str, program: &[String], salt: u64) -> (Run, R
     }
     report(name, BoardEmulation::Exact, &exact);
     report(name, BoardEmulation::Fast, &fast);
+    assert_eq!(kinds(&exact.log)[usize::from(record_kind::DROPPED)], 0);
     let fk = kinds(&fast.log);
     assert_eq!(fk[usize::from(record_kind::STEP)], 0, "{name}: the fast board sent step records");
     assert!(fk[usize::from(record_kind::MOVE)] > 0, "{name}: no move records; console {}", fast.console);
     assert_eq!(fk[usize::from(record_kind::DROPPED)], 0);
     assert_eq!(all_totals(&exact), all_totals(&fast), "{name}: final step totals differ");
     assert_eq!(comparable(&exact.answers), comparable(&fast.answers), "{name}: query answers differ");
+    if let Some(folder) = std::env::var_os("FAST_LIVE_OUT") {
+        for (mode, r) in [("exact", &exact), ("fast", &fast)] {
+            let path = std::path::Path::new(&folder).join(format!("{mode}_{name}.sbrec.zst"));
+            let bytes = fast_common::recording(&r.log, r.start, template, name);
+            std::fs::write(&path, bytes).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        }
+    }
     (exact, fast)
 }
 

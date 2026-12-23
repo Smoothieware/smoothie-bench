@@ -18,6 +18,14 @@ pub enum InputLevel {
     Release = 2,
 }
 
+/// Send the absolute position sampled at the beginning of a grant.
+pub fn spindle_encoder(batch: &mut Vec<u8>, pin: u8, count: u32, turn: u32, sample_us: u64) {
+    let mut payload = [0; 8];
+    payload[..4].copy_from_slice(&count.to_le_bytes());
+    payload[4..].copy_from_slice(&turn.to_le_bytes());
+    put_record(batch, record_kind::ENCODER, pin, ROUTE_BENCH, sample_us, &payload);
+}
+
 /// Bench to firmware: force or release a declared input pin.
 pub fn input_override(batch: &mut Vec<u8>, pin: u8, level: InputLevel, now_us: u64) {
     put_record(batch, record_kind::INPUT, pin, ROUTE_BENCH, now_us, &[level as u8]);

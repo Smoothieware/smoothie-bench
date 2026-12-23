@@ -301,8 +301,10 @@ fn m203(b: &mut crate::engine::Board, gc: &Gcode, reply: &mut Reply) {
 
 /// `Robot::handle_M909`: the bench's boards have external drivers (no TMC driver object), so the microsteps
 /// cannot change and read back as 0; the message is printed all the same. With M909.1 the firmware would then
-/// scale steps/mm by `microsteps / 0` (infinity); the fast board prints that line but keeps the steps/mm.
+/// scale steps/mm by `microsteps / 0` (infinity) and `check_max_actuator_speeds` would warn and set that
+/// actuator's max rate to 0; the fast board prints the same lines but keeps the steps/mm and the rate.
 fn m909(b: &mut Board, gc: &Gcode, reply: &mut Reply) {
+    let mut broken = Vec::new();
     for i in 0..b.motion.axis_count() {
         let axis = axis_letter(i);
         let Some(v) = gc.arg(axis) else { continue };
@@ -312,7 +314,13 @@ fn m909(b: &mut Board, gc: &Gcode, reply: &mut Reply) {
         if gc.subcode == 1 && microsteps != 0 {
             reply.print(format!("steps/mm for {axis} temporarily changed to: inf\n"));
             b.unsupported("M909.1 without a TMC driver (the firmware sets steps/mm to infinity)");
+            broken.push(i);
         }
+    }
+    for i in broken {
+        reply.print(format!(
+            "WARNING: actuator {i} rate exceeds base_stepping_frequency * ..._steps_per_mm: inf, setting to 0.000000\n"
+        ));
     }
 }
 

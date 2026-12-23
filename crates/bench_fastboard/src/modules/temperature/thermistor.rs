@@ -88,6 +88,8 @@ pub struct Thermistor {
 pub enum Sensor {
     /// `sensor = thermistor` (default).
     Thermistor(Box<Thermistor>),
+    /// `sensor = max31855`.
+    Max31855(super::max31855::Max31855),
     /// Any other type: `TempSensor` reads -1 °C and has no options.
     Dummy,
 }
@@ -391,6 +393,7 @@ impl Sensor {
     pub fn read(&mut self, adc: u32) -> f32 {
         match self {
             Sensor::Thermistor(t) => t.read(adc),
+            Sensor::Max31855(m) => m.read(),
             Sensor::Dummy => -1.0,
         }
     }
@@ -399,7 +402,7 @@ impl Sensor {
     pub fn channel(&self) -> Option<u8> {
         match self {
             Sensor::Thermistor(t) => Some(t.channel),
-            Sensor::Dummy => None,
+            Sensor::Max31855(_) | Sensor::Dummy => None,
         }
     }
 
@@ -407,7 +410,7 @@ impl Sensor {
     pub fn options(&self) -> Option<Options> {
         match self {
             Sensor::Thermistor(t) => Some(t.options()),
-            Sensor::Dummy => None,
+            Sensor::Max31855(_) | Sensor::Dummy => None,
         }
     }
 
@@ -415,7 +418,7 @@ impl Sensor {
     pub fn set_options(&mut self, options: &Options) -> bool {
         match self {
             Sensor::Thermistor(t) => t.set_options(options),
-            Sensor::Dummy => false,
+            Sensor::Max31855(_) | Sensor::Dummy => false,
         }
     }
 
@@ -423,6 +426,7 @@ impl Sensor {
     pub fn raw_text(&mut self, adc: u32) -> String {
         match self {
             Sensor::Thermistor(t) => t.raw_text(adc),
+            Sensor::Max31855(_) => super::max31855::RAW_TEXT.to_owned(),
             Sensor::Dummy => String::new(),
         }
     }

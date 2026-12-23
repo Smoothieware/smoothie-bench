@@ -70,6 +70,11 @@ fn every_message_round_trips() {
         }),
         MainToSim::DetachBoard { board_id: "b".into() },
         MainToSim::Query(SimQuery::KinematicTree),
+        MainToSim::Query(SimQuery::InspectForClient {
+            client: 17,
+            query: InspectQuery::Trace { after: Some(23), before: None, limit: 32 },
+        }),
+        MainToSim::CancelInspection { request_id: 23 },
         MainToSim::Quiesce,
         MainToSim::Shutdown { deadline_ms: 500 },
     ] {
@@ -211,6 +216,8 @@ fn sample_snapshot() -> Snapshot {
                 axis: [0.0, 0.0, 1.0],
                 active_tool: None,
                 selected_tool_number: Some(1),
+                loaded_slot: Some(2),
+                assemblies: Vec::new(),
             },
             pose_valid: true,
             endstops: vec![SensorView { id: "x_min".into(), triggered: false }],
@@ -230,6 +237,7 @@ fn sample_snapshot() -> Snapshot {
                 value: 12_000.0,
                 detail: String::new(),
                 spindle: None,
+                heater: None,
             }],
             last_check: Some(FullStateCheckView {
                 sim_time_us: 900,
@@ -273,6 +281,9 @@ fn sample_snapshot() -> Snapshot {
             version: 9,
             volume_mm3: 3900.0,
             removed_mm3: 100.0,
+            added_mm3: None,
+            milling_removed_mm3: None,
+            milling_tip_part_mm: None,
             checksum: "00000000deadbeef".into(),
             frame: "part".into(),
             notes: Vec::new(),

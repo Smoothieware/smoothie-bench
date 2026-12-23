@@ -283,6 +283,9 @@ pub struct Extruders {
     list: Vec<Extruder>,
     /// Instance names of the configured extruders (`Module::registry` group `extruder`).
     names: Vec<String>,
+    /// `saved_position` E and `saved_selected` per extruder (`save_state`); zero and not selected until the first
+    /// save, like the firmware's freshly allocated members.
+    saved: Vec<(f64, bool)>,
 }
 
 impl Extruders {
@@ -314,7 +317,7 @@ impl Extruders {
             1 => log.push("INFO: configure-extruder: NOTE: One extruder configured and enabled\n".into()),
             n => log.push(format!("INFO: configure-extruder: NOTE: {n} extruders configured and enabled\n")),
         }
-        Self { list, names }
+        Self { saved: vec![(0.0, false); list.len()], list, names }
     }
 
     /// Instance names, ascending (`modules`).
@@ -366,21 +369,20 @@ impl Extruders {
         e.offset
     }
 
-    /// `request("save_state")` on every extruder (suspend): axis position and selection.
-    pub fn save_state(&self, motion: &Motion) -> Vec<(usize, f64, bool)> {
-        self.list
+    /// `request("save_state")` (suspend): E position and selection of every extruder.
+    pub fn save_state(&mut self, motion: &Motion) {
+        self.saved = self
+            .list
             .iter()
-            .map(|e| (e.motor, motion.milestone().get(e.motor).copied().unwrap_or(0.0), e.selected))
-            .collect()
+            .map(|e| (motion.milestone().get(e.motor).copied().unwrap_or(0.0), e.selected))
+            .collect();
     }
 
     /// `request("restore_state")` (resume): `reset_axis_position` of the saved E and the saved selection.
-    pub fn restore_state(&mut self, motion: &mut Motion, saved: &[(usize, f64, bool)]) {
-        for (e, (motor, position, selected)) in self.list.iter_mut().zip(saved) {
-            if e.motor == *motor {
-                motion.reset_axis_position(&[(*motor, *position)]);
-                e.selected = *selected;
-            }
+    pub fn restore_state(&mut self, motion: &mut Motion) {
+        for (e, (position, selected)) in self.list.iter_mut().zip(&self.saved) {
+            motion.reset_axis_position(&[(e.motor, *position)]);
+            e.selected = *selected;
         }
     }
 
@@ -472,7 +474,12 @@ pub async fn handle_gcode(ctx: &Ctx, gc: &Gcode, reply: &mut Reply) -> Handled {
 async fn m6(ctx: &Ctx, gc: &Gcode) -> Handled {
     let Some(t) = gc.arg('T') else { return Ok(false) };
     let t = t as i32;
-    let (count, select) = ctx.with(|b| (b.modules.extruders.list.len(), b.modules.extruders.tool_change(t)));
+    // `has_t()`: only a bare `T<n>` selects; `M6 T1` is unhandled, as in the firmware. The adapter records any T.
+    let (count, select) = if gc.tool_word {
+        ctx.with(|b| (b.modules.extruders.list.len(), b.modules.extruders.tool_change(t)))
+    } else {
+        (0, None)
+    };
     if let Some(i) = select {
         ctx.wait_idle().await;
         ctx.with(|b| b.robot.tool_offset = b.modules.extruders.select(i));

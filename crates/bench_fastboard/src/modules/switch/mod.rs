@@ -8,14 +8,12 @@
 //!
 //! Deliberate differences (fast mode):
 //! - Input pins are read when the bench changes them (`on_input`), not by the firmware's 50 Hz poll.
-//! - A `sigmadeltapwm` output with a value strictly between 0 and 255 toggles at 2 kHz in the firmware; fast mode
-//!   holds the pin on (high logical level) and reports `fastboard.unsupported_command` once.
 use super::Handled;
 use crate::cfg::{self, Cfg};
 use crate::engine::io::Io;
 use crate::engine::{Board, Ctx, Reply, Source};
 use crate::gcode::Gcode;
-use instance::{Action, Kind, Switch, SIGMA_DELTA_PARTIAL};
+use instance::{Action, Kind, Output, Switch};
 use std::fmt::Write as _;
 
 mod instance;
@@ -89,37 +87,59 @@ impl Switches {
     }
 
     /// The `switch` console command (without the `-h` help); returns the text.
-    fn command(&mut self, io: &mut Io, args: &str) -> (String, bool) {
+    fn command(&mut self, io: &mut Io, args: &str) -> String {
         let mut words = args.split_whitespace();
         let name = words.next().unwrap_or("");
         let value = words.next().unwrap_or("");
         if name.is_empty() {
             if self.list.is_empty() {
-                return ("No switches found\n".into(), false);
+                return "No switches found\n".into();
             }
             let text = self.list.iter().fold(String::new(), |mut out, sw| {
                 let _ = write!(out, "{}:\n {}\n", sw.name, sw.info(io));
                 out
             });
-            return (text, false);
+            return text;
         }
         let Some(sw) = self.list.iter_mut().find(|sw| sw.name == name) else {
-            return (format!("no such switch: {name}\n"), false);
+            return format!("no such switch: {name}\n");
         };
         if value.is_empty() {
-            return (format!("switch {name} is {}\n", u8::from(sw.state)), false);
+            return format!("switch {name} is {}\n", u8::from(sw.state));
         }
-        let (ok, cmd, approx) = if value == "on" || value == "off" {
-            let (ok, approx) = sw.set_state(io, value == "on");
-            (ok, "set-state", approx)
+        let (ok, cmd) = if value == "on" || value == "off" {
+            (sw.set_state(io, value == "on"), "set-state")
         } else {
-            let (ok, approx) = sw.set_value(io, cfg::strtof(value));
-            (ok, "set-value", approx)
+            (sw.set_value(io, cfg::strtof(value)), "set-value")
         };
         if ok {
-            (format!("switch {name} set to: {value}\n"), approx)
+            format!("switch {name} set to: {value}\n")
         } else {
-            (format!("unknown command {cmd}.\n"), approx)
+            format!("unknown command {cmd}.\n")
+        }
+    }
+
+    pub(super) fn next_tick_us(&self) -> Option<u64> {
+        self.list
+            .iter()
+            .filter_map(|sw| match &sw.kind {
+                Kind::Output(o) => match &o.output {
+                    Output::SigmaDelta(sd) => sd.deadline(),
+                    _ => None,
+                },
+                Kind::Input(_) => None,
+            })
+            .min()
+    }
+
+    pub(super) fn tick(&mut self, io: &mut Io) {
+        for sw in &mut self.list {
+            let Kind::Output(o) = &mut sw.kind else { continue };
+            if let Output::SigmaDelta(sd) = &mut o.output {
+                if sd.deadline().is_some_and(|t| t <= io.now_us) {
+                    sd.sync(io);
+                }
+            }
         }
     }
 
@@ -175,9 +195,7 @@ pub async fn handle_gcode(ctx: &Ctx, gc: &Gcode, _reply: &mut Reply) -> Handled 
         }
         ctx.with(|b| {
             let Board { modules, io, .. } = &mut *b;
-            if modules.switches.list[index].apply(io, gc, action) {
-                b.unsupported(SIGMA_DELTA_PARTIAL);
-            }
+            modules.switches.list[index].apply(io, gc, action);
         });
     }
     Ok(true)
@@ -196,11 +214,7 @@ pub async fn handle_command(ctx: &Ctx, name: &str, args: &str, reply: &mut Reply
             }
             ctx.with(|b| {
                 let Board { modules, io, .. } = &mut *b;
-                let (text, approx) = modules.switches.command(io, args);
-                if approx {
-                    b.unsupported(SIGMA_DELTA_PARTIAL);
-                }
-                reply.print(text);
+                reply.print(modules.switches.command(io, args));
             });
             Some(true)
         }

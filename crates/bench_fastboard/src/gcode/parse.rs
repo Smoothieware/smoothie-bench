@@ -91,7 +91,7 @@ fn add_arg(gc: &mut Gcode, letter: char, value: f32) {
 }
 
 fn blank() -> Gcode {
-    Gcode { letter: CommandLetter::G, code: 0, subcode: 0, args: SmallVec::new() }
+    Gcode { letter: CommandLetter::G, code: 0, subcode: 0, args: SmallVec::new(), tool_word: false }
 }
 
 pub(super) fn parse_line(proc: &mut GcodeProcessor, line: &str) -> ParseOutcome {
@@ -184,6 +184,7 @@ fn tokenise(proc: &mut GcodeProcessor, line: &str, mut p: usize, eos: usize) -> 
                     // tool change is dispatched as M6 with the tool number in T
                     gc.letter = CommandLetter::M;
                     gc.code = 6;
+                    gc.tool_word = true;
                     add_arg(&mut gc, 'T', f32::from(code));
                 } else {
                     gc.letter = if c == b'G' { CommandLetter::G } else { CommandLetter::M };

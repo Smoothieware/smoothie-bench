@@ -123,6 +123,8 @@ async fn jog(ctx: &Ctx, source: Source, args: &str, reply: &mut Reply) {
     }
     let step: Vec<Option<f64>> = delta.iter().map(|v| v.map(|v| if v < 0.0 { -d } else { d })).collect();
     ctx.wait_idle().await;
+    // Turn off any compensation transform so Z does not move as we jog (restored at the end).
+    let savect = ctx.with(crate::modules::zprobe::save_and_reset_compensation);
     ctx.with(|b| b.continuous_jog = true);
     loop {
         let stop = ctx.with(|b| b.halted || b.consoles.get(&id).is_none_or(|c| c.stop_request));
@@ -141,6 +143,7 @@ async fn jog(ctx: &Ctx, source: Source, args: &str, reply: &mut Reply) {
     ctx.with(|b| b.continuous_jog = false);
     take_stop(ctx, id);
     ctx.wait_idle().await;
+    ctx.with(|b| b.motion.set_compensation(savect));
 }
 
 fn take_stop(ctx: &Ctx, id: crate::net::ConsoleId) -> bool {

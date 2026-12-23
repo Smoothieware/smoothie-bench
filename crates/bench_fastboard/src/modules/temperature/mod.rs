@@ -18,8 +18,10 @@ use crate::engine::io::Io;
 use crate::engine::{Board, Ctx, Reply};
 use crate::gcode::Gcode;
 
+mod autopid;
 mod control;
 mod gcode;
+mod max31855;
 pub use gcode::f31;
 mod model;
 mod sigma;
@@ -146,13 +148,14 @@ impl Temperatures {
             return;
         }
         let mut count = 0u8;
+        let mut spi = None;
         for (name, keys) in sections {
             if !cfg::boolean(&keys, "enable", false) {
                 continue;
             }
             let adcs: Vec<u8> = self.controls.iter().filter_map(|c| c.sensor.channel()).collect();
             let allocated = |index: u8| is_allocated(io, index);
-            match Control::configure(&name, &keys, &allocated, &adcs, log) {
+            match Control::configure(&name, &keys, &allocated, &adcs, &mut spi, log) {
                 Some(mut c) => {
                     if c.tool_id == 0 {
                         c.active = true;
@@ -163,6 +166,9 @@ impl Temperatures {
                     }
                     if let Some(h) = &c.heater {
                         io.pins.add_output(h.spec.index, h.spec.inverted);
+                    }
+                    if let thermistor::Sensor::Max31855(m) = &c.sensor {
+                        io.pins.add_output(m.cs.index, m.cs.inverted);
                     }
                     count = count.wrapping_add(1);
                     self.controls.push(c);

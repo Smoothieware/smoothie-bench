@@ -59,6 +59,7 @@ pub enum MotionOutput {
 }
 
 mod api;
+mod compensation;
 mod config;
 mod executor;
 mod hold;
@@ -71,3 +72,4 @@ mod tests;
 mod ticks;
 
 pub use api::*;
+pub use compensation::{CartGrid, Compensation};

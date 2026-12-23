@@ -10,12 +10,40 @@ pub fn on_net_event(b: &mut Board, event: NetEvent) {
         NetEvent::Opened { console, output } => {
             b.consoles.insert(
                 console,
-                ConsoleState { output, assembler: LineAssembler::new(), upload: None, stop_request: false },
+                ConsoleState {
+                    output,
+                    assembler: LineAssembler::new(),
+                    editor: None,
+                    capture: None,
+                    upload: None,
+                    stop_request: false,
+                },
             );
         }
         NetEvent::Input { console, bytes } => {
             let Some(state) = b.consoles.get_mut(&console) else { return };
-            let inputs = state.assembler.feed(&bytes);
+            if let Some(queue) = &mut state.capture {
+                // Keep binary data out of the command parser, including real-time commands.
+                if queue.len() + bytes.len() > 2048 {
+                    state.output.close();
+                } else {
+                    queue.extend(bytes);
+                }
+                return;
+            }
+            let inputs = if let Some(editor) = &mut state.editor {
+                if let Some(exit) = bytes.iter().position(|&c| c == 4) {
+                    let mut inputs = editor.feed(&bytes[..exit]);
+                    inputs.push(ConsoleInput::Reply("Exiting line edit mode\n".into()));
+                    state.editor = None;
+                    inputs.extend(state.assembler.feed(&bytes[exit + 1..]));
+                    inputs
+                } else {
+                    editor.feed(&bytes)
+                }
+            } else {
+                state.assembler.feed(&bytes)
+            };
             for input in inputs {
                 on_input(b, console, input);
             }

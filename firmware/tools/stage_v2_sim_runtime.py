@@ -105,7 +105,7 @@ def main():
                     'shared_inputs': shared_inputs}
         output.mkdir()
         for name in ('sim', 'shim'):
-            shutil.copytree(snapshot / name, output / name)
+            (snapshot / name).rename(output / name)
         for name in LICENSE_FILES:
             (output / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(snapshot / name, output / name)

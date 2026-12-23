@@ -6,7 +6,9 @@ use bench_types::resolution::FlowCause;
 use bench_types::snapshot::{CommandError, ControlCommand, Snapshot};
 use bench_types::workpiece::WorkpieceChangeEntry;
 use serde::{Deserialize, Serialize};
+mod inspect;
 mod part;
+pub use inspect::{InspectBaselineReply, InspectQuery};
 pub use part::{MainToRenderer, RendererToMain};
 
 /// First four bytes of every message.
@@ -302,12 +304,21 @@ pub enum SimQuery {
         /// Most recent revision received by the subscriber.
         after_revision: u64,
     },
+    /// Read-only inspection of the stock or of executed motion (plan improve-6).
+    Inspect(InspectQuery),
     /// Retained warning occurrences from the supplied cursor.
     WarningHistory {
         /// Previous simulator generation, if the consumer has a cursor.
         generation: Option<u32>,
         /// First occurrence index to include from that generation.
         from_index: u64,
+    },
+    /// Read-only inspection associated with one workshop client.
+    InspectForClient {
+        /// Client-local scheduling key; it grants no access.
+        client: u32,
+        /// Inspection operation to execute.
+        query: InspectQuery,
     },
 }
 
@@ -381,6 +392,11 @@ pub enum MainToSim {
     Command(ControlCommand),
     /// Read-only query, answered by `QueryReply` with the same request id.
     Query(SimQuery),
+    /// Cancel an abandoned stock inspection request.
+    CancelInspection {
+        /// The request whose caller disconnected or timed out.
+        request_id: u64,
+    },
     /// Freeze the clock for shutdown without saving an operator pause in the recovery journal.
     Quiesce,
     /// Orderly exit.

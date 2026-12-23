@@ -26,7 +26,14 @@ pub fn advance(b: &mut Board, until: u64) {
         match output {
             MotionOutput::Piece { start_us, piece, .. } => {
                 b.io.now_us = b.io.now_us.max(*start_us);
-                b.io.channel.piece(*start_us, piece);
+                // A paired motor follows physical steps, never a second planner coordinate.
+                let mut physical = *piece;
+                for primary in 0..3 {
+                    if let Some(slot) = b.motion.slave_slot(primary) {
+                        physical.deltas[slot] = piece.deltas[primary];
+                    }
+                }
+                b.io.channel.piece(*start_us, &physical);
             }
             MotionOutput::BlockStarted { at_us, .. } => {
                 b.io.now_us = b.io.now_us.max(*at_us);

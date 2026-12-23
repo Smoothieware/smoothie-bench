@@ -78,11 +78,20 @@ fn actuator(fields: &[&str]) -> Option<BenchEventKind> {
         actuator: ActuatorId(u8::try_from(slot).ok()?),
         axis_letter: letter,
         name: fields[2].into(),
-        step_pin: PinIndex::from_name(fields[3])?,
-        dir_pin: PinIndex::from_name(fields[4])?,
+        step_pin: pin_index(fields[3])?,
+        dir_pin: pin_index(fields[4])?,
         dir_inverted,
         steps_per_mm: fields[6].parse().ok().filter(|v: &f64| v.is_finite())?,
     })))
+}
+
+/// `PA0` to `PK15`, or `P<port>.<pin>` (LPC1768 boards), numbered `port * 32 + pin`.
+fn pin_index(text: &str) -> Option<PinIndex> {
+    let Some((port, pin)) = text.strip_prefix('P').and_then(|r| r.split_once('.')) else {
+        return PinIndex::from_name(text);
+    };
+    let (port, pin): (u8, u8) = (port.parse().ok()?, pin.parse().ok()?);
+    (port < 5 && pin < 32).then(|| PinIndex(port * 32 + pin))
 }
 
 fn pin(fields: &[&str]) -> Option<BenchEventKind> {
@@ -123,6 +132,12 @@ mod tests {
         assert!(
             matches!(&d.events[5], BenchEventKind::ThermalChannelDeclared(c) if c.channel == ThermalChannelIndex(1))
         );
+    }
+
+    #[test]
+    fn lpc_pin_names_declare_axes() {
+        let d = parse("A x alpha P1.28 P1.29 0 80\n", &mut 0);
+        assert!(matches!(&d.events[0], BenchEventKind::ActuatorDeclared(a) if a.step_pin == PinIndex(60)));
     }
 
     #[test]

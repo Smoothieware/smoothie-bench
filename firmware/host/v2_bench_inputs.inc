@@ -106,6 +106,18 @@ void read_controls(std::uint64_t now_us)
             if (changed[command.index]) return;
             changed[command.index] = true;
             apply_input(command, now_us);
+        } else if (command.kind == RecEncoder && command.payload.size() == 8 && command.index < pin_count) {
+            const auto* data = reinterpret_cast<const std::uint8_t*>(command.payload.data());
+            spindle_count.store(get32(data) & 0xffff);
+            static std::uint32_t last_turn = 0;
+            const auto turn = get32(data + 4);
+            if (turn != last_turn) {
+                last_turn = turn;
+                spindle_index_us.store(static_cast<std::uint32_t>(command.time_us ? command.time_us : now_us));
+                const auto pin = std::string("P") + char('A' + command.index / 16) + std::to_string(command.index % 16);
+                Pin::set_external_level(pin, true);
+                Pin::set_external_level(pin, false);
+            }
         } else if (command.kind == RecProbe && command.payload.size() == 4) {
             accept_probe_ready(command.index, get32(reinterpret_cast<const std::uint8_t*>(command.payload.data())));
         } else if (command.kind == RecInputDrain && command.index == 0 && command.payload.size() == 10) {

@@ -15,6 +15,7 @@ use std::fmt::Write as _;
 pub(in crate::modules) mod bench;
 mod config;
 mod homing;
+mod slave;
 #[cfg(test)]
 pub(in crate::modules) mod tests;
 
@@ -46,6 +47,7 @@ pub struct Endstops {
     homing: Vec<HomingAxis>,
     common: Common,
     limit_enabled: bool,
+    next_limit_us: Option<u64>,
     status: Status,
     axis_to_home: homing::Axes,
 }
@@ -64,6 +66,7 @@ impl Endstops {
             homing: parsed.homing,
             common: parsed.common,
             limit_enabled: parsed.limit_enabled,
+            next_limit_us: parsed.limit_enabled.then(|| bench::next_tick(io.now_us, LIMIT_PERIOD_US)),
             status: Status::NotHoming,
             axis_to_home: 0,
         })
@@ -183,24 +186,10 @@ async fn g28(ctx: &Ctx, gc: &Gcode, reply: &mut Reply) -> Handled {
             reply.print(text.unwrap_or_default());
             reply.append_nl = true;
         }
-        7 => g28_7(ctx, gc, reply),
+        7 => slave::home(ctx, gc, reply).await,
         _ => return Ok(false),
     }
     Ok(true)
-}
-
-/// G28.7 (home a slaved actuator): slaved actuators are not emulated, so every axis reports no slave.
-fn g28_7(ctx: &Ctx, gc: &Gcode, reply: &mut Reply) {
-    if gc.args.len() != 1 {
-        reply.print("G28.7 requires one axis argument (XYZ)\n");
-        return;
-    }
-    let Some(a) = ['X', 'Y', 'Z'].into_iter().position(|c| gc.has(c)) else {
-        reply.print("axis argument must be one of XYZ\n");
-        return;
-    };
-    ctx.with(|b| b.unsupported("G28.7 slaved axis homing"));
-    reply.print(format!("error: axis {} ({a}) does not have a slaved axis\n", char::from(b"XYZ"[a])));
 }
 
 fn mcode(es: &mut Endstops, b: &mut Board, gc: &Gcode, reply: &mut Reply) -> bool {
@@ -350,47 +339,79 @@ pub fn on_unhalt(b: &mut Board) {
     super::kill::after_unhalt(b);
 }
 
-/// An input changed: hard limits (`check_limits`) evaluated at the edge.
-pub fn on_input(b: &mut Board, pin: u8) {
-    on_board(b, |es, b| check_limits(es, b, pin));
+const LIMIT_PERIOD_US: u64 = 10_000;
+
+/// A new override wakes a sleeping poller. Repeated edges never postpone a sample.
+pub(super) fn on_input(b: &mut Board, pin: u8) {
+    let Some(es) = b.modules.endstops.as_mut() else { return };
+    if es.limit_enabled && es.next_limit_us.is_none()
+        && es.endstops.iter().any(|e| e.limit_enable && e.pin.index == pin)
+    {
+        es.next_limit_us = Some(bench::next_tick(b.io.now_us, LIMIT_PERIOD_US));
+    }
 }
 
-/// `check_limits` at an input edge (the firmware polls every 10 ms; there is no periodic hook for this module).
-fn check_limits(es: &mut Endstops, b: &mut Board, pin: u8) {
-    if !es.limit_enabled || !es.endstops.iter().any(|e| e.limit_enable && e.pin.index == pin) {
-        return;
+pub(super) fn next_tick_us(b: &Board) -> Option<u64> {
+    b.modules.endstops.as_ref()?.next_limit_us
+}
+
+pub(super) fn tick(b: &mut Board) {
+    if next_tick_us(b).is_some_and(|at| at <= b.io.now_us) {
+        on_board(b, |es, b| {
+            check_limits(es, b);
+            // Once all limits are clear and observed, a poll cannot change the
+            // result until another override arrives. Avoid splitting long moves.
+            let needed = es.status == Status::LimitTriggered || es.endstops.iter().any(|e| {
+                e.limit_enable
+                    && (b.io.pins.awaiting_read(e.pin.index)
+                        || b.io.pins.level(e.pin.index) != e.pin.inverted)
+            });
+            es.next_limit_us = needed.then(|| bench::next_tick(b.io.now_us, LIMIT_PERIOD_US));
+        });
     }
+}
+
+/// Endstops::check_limits runs on the 100 Hz slow ticker, including after a halt.
+fn check_limits(es: &mut Endstops, b: &mut Board) {
+    let threshold = es.common.debounce_ms;
     if es.status == Status::LimitTriggered {
-        if es.endstops.iter().all(|e| !e.limit_enable || !b.io.pins.get(&e.pin)) {
+        let mut clear = true;
+        for e in es.endstops.iter_mut().filter(|e| e.limit_enable) {
+            if b.io.pins.get(&e.pin) {
+                e.debounce = 0.0;
+                return;
+            }
+            if e.debounce < threshold {
+                e.debounce += 10.0;
+                clear = false;
+            }
+        }
+        if clear {
             es.status = Status::NotHoming;
             b.broadcast("// NOTICE hard limits are now enabled\n");
         }
         return;
     }
-    if es.status != Status::NotHoming || b.motion.is_idle() {
+    if es.status != Status::NotHoming {
         return;
     }
-    let milestone = b.motion.milestone().to_vec();
-    let executed = b.motion.executed_position();
-    let delta_arm = b.motion.is_delta();
-    for e in &es.endstops {
-        if !e.limit_enable || e.pin.index != pin || !b.io.pins.get(&e.pin) {
+    for e in es.endstops.iter_mut().filter(|e| e.limit_enable) {
+        let Some(negative) = b.motion.motor_negative(e.axis_index) else { continue };
+        // The pinned hard-limit code retains the counter on an inactive sample.
+        if !b.io.pins.get(&e.pin) {
             continue;
         }
-        // Remaining travel of the axis: the sign gives the direction, zero means this axis is not moving.
-        let axis = if delta_arm && e.axis_index < 3 { 2 } else { e.axis_index };
-        let remaining =
-            milestone.get(axis).copied().unwrap_or(0.0) - executed.get(axis).copied().unwrap_or(0.0);
-        if !delta_arm && remaining.abs() < 1e-9 {
+        if e.debounce < threshold {
+            e.debounce += 10.0;
             continue;
         }
-        // `which_direction()` is true for negative steps, printed as '+' (kept as the firmware prints it).
-        let sign = if remaining < 0.0 { '+' } else { '-' };
-        let axis_letter = e.axis;
+        let sign = if negative { '+' } else { '-' };
+        let axis = e.axis;
         b.halt();
-        b.broadcast(&format!("ALARM: Hard limit {sign}{axis_letter} was hit\n"));
+        b.broadcast(&format!("ALARM: Hard limit {sign}{axis} was hit\n"));
         b.broadcast("// WARNING hard limits are disabled until all have been cleared\n");
         es.status = Status::LimitTriggered;
+        e.debounce = 0.0;
         return;
     }
 }

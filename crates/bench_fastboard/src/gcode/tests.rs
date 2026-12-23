@@ -67,6 +67,10 @@ fn probe_code_with_subcode_and_t_code() {
     assert_eq!((g[0].code, g[0].subcode, g[0].name()), (38, 2, "G38.2".to_owned()));
     let t = p("T1");
     assert_eq!((t[0].letter, t[0].code, args(&t[0])), (CommandLetter::M, 6, vec![('T', 1.0)]));
+    // Only the bare word sets the firmware's `has_t()`: `M6 T1` carries T as a plain argument.
+    assert!(t[0].tool_word);
+    let m6 = p("M6 T1");
+    assert_eq!((m6[0].code, args(&m6[0]), m6[0].tool_word), (6, vec![('T', 1.0)], false));
     let m = p("M114.1");
     assert_eq!((m[0].code, m[0].subcode), (114, 1));
 }

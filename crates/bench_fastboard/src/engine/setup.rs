@@ -161,7 +161,11 @@ fn board_from_config(
     let mut declarations = String::new();
     let actuators: BTreeMap<String, cfg::Keys> = cfg.sub_sections("actuator").into_iter().collect();
     let steps = motion.steps_per_mm();
-    for (i, name) in ACTUATOR_NAMES.iter().enumerate().take(motion.axis_count()) {
+    for (i, name) in ACTUATOR_NAMES.iter().enumerate() {
+        let master = (0..3).find(|&a| motion.slave_slot(a) == Some(i));
+        if i >= motion.axis_count() && master.is_none() {
+            continue;
+        }
         let Some(keys) = actuators.get(*name) else { continue };
         let step = PinSpec::parse(&cfg::string(keys, "step_pin", "nc"));
         let dir = PinSpec::parse(&cfg::string(keys, "dir_pin", "nc"));
@@ -181,7 +185,7 @@ fn board_from_config(
             pin_name(step.index),
             pin_name(dir.index),
             u8::from(dir.inverted),
-            crate::cfmt::g(steps[i])
+            crate::cfmt::g(steps[master.unwrap_or(i)])
         );
     }
     let mut log = Vec::new();
@@ -306,6 +310,59 @@ minx.homing_direction = home_to_min\n";
             );
             assert!(rest.is_empty());
             assert!(!b.io.pins.get(&pd0), "the bench's low level is applied");
+        });
+    }
+
+    #[test]
+    fn applying_an_input_is_not_a_firmware_read() {
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        runtime.block_on(async {
+            let (socket, bench) = tokio::net::UnixDatagram::pair().unwrap();
+            let options = Options::parse(["--sd=/nonexistent".to_owned()]).unwrap();
+            use bench_wire::bytes::get64;
+            use bench_wire::record::{parse_records, record_kind};
+            let config = b"[motion control]\narm_solution = cartesian\n[actuator]\nalpha.steps_per_mm = 80\n\
+beta.steps_per_mm = 80\ngamma.steps_per_mm = 80\n";
+            let mut b = super::board_from_config(config, &options, socket).unwrap();
+            let pin = crate::pins::PinSpec::parse("PD0!").unwrap();
+            b.io.pins.add_input(&pin);
+            // Legacy observers receive only first reads, never applications.
+            b.io.channel.support.input_observations = false;
+            let before = b.io.channel.pending_bytes();
+            let edge = Control::Input { pin: pin.index, level: Some(false), requested_at: 20 };
+            b.io.now_us = 22;
+            assert!(super::super::controls::apply(&mut b, vec![edge]).is_empty());
+            let _ = b.io.pins.bitmap();
+            assert_eq!(b.io.channel.pending_bytes(), before, "unread override");
+            // The first edge expires unread. Its replacement is sampled twice.
+            b.io.channel.support.input_observations = true;
+            b.io.now_us = 45;
+            let next = Control::Input { pin: pin.index, level: Some(true), requested_at: 40 };
+            assert!(super::super::controls::apply(&mut b, vec![next]).is_empty());
+            b.io.now_us = 1000;
+            assert!(!b.io.pins.get(&pin));
+            super::super::controls::report_reads(&mut b);
+            b.io.now_us = 2000;
+            assert!(!b.io.pins.get(&pin));
+            super::super::controls::report_reads(&mut b);
+            b.io.channel.socket().writable().await.unwrap();
+            b.io.channel.try_flush();
+            let mut packet = [0; 4096];
+            let length = tokio::time::timeout(std::time::Duration::from_secs(2), bench.recv(&mut packet))
+                .await
+                .unwrap()
+                .unwrap();
+            let records = parse_records(&packet[..length]).unwrap();
+            let reports: Vec<_> = records.iter().filter(|r| r.kind == record_kind::INPUT).collect();
+            assert_eq!(reports.len(), 2);
+            for (record, expected) in reports.iter().zip([45, 1000]) {
+                assert_eq!(record.index, pin.index);
+                assert_eq!(record.payload[0], 1, "electrical high despite logical inversion");
+                assert_eq!(record.payload[1], u8::from(expected == 1000));
+                assert_eq!(get64(&record.payload[2..]), 2);
+                assert_eq!(get64(&record.payload[10..]), 40);
+                assert_eq!(get64(&record.payload[18..]), expected);
+            }
         });
     }
 

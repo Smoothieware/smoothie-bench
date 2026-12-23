@@ -86,10 +86,14 @@ pub struct Console {
 
 impl Console {
     pub fn open(port: u16) -> Self {
+        Self::open_path(port, "/command")
+    }
+
+    pub fn open_path(port: u16, path: &str) -> Self {
         use std::io::{Read, Write};
         let mut stream = std::net::TcpStream::connect(("127.0.0.1", port)).expect("console connects");
         stream
-            .write_all(b"GET /command HTTP/1.1\r\nHost: smoothie\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n")
+            .write_all(format!("GET {path} HTTP/1.1\r\nHost: smoothie\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n").as_bytes())
             .unwrap();
         let mut raw = Vec::new();
         let mut buffer = [0u8; 4096];
@@ -111,14 +115,19 @@ impl Console {
 
     /// `send` that reports a closed connection (a board that exited) instead of panicking.
     pub fn try_send(&mut self, lines: &[&str]) -> std::io::Result<()> {
-        use std::io::Write;
-        self.stream.set_nonblocking(false)?;
         for line in lines {
-            let payload = format!("{line}\n");
-            let mut frame = vec![0x81, 0x80 | u8::try_from(payload.len()).expect("short line"), 1, 2, 3, 4];
-            frame.extend(payload.bytes().enumerate().map(|(i, b)| b ^ [1u8, 2, 3, 4][i % 4]));
-            self.stream.write_all(&frame)?;
+            self.send_frame(1, format!("{line}\n").as_bytes())?;
         }
+        Ok(())
+    }
+
+    pub fn send_frame(&mut self, opcode: u8, payload: &[u8]) -> std::io::Result<()> {
+        use std::io::Write;
+        assert!(payload.len() <= 125);
+        self.stream.set_nonblocking(false)?;
+        let mut frame = vec![0x80 | opcode, 0x80 | u8::try_from(payload.len()).unwrap(), 1, 2, 3, 4];
+        frame.extend(payload.iter().enumerate().map(|(i, b)| b ^ [1u8, 2, 3, 4][i % 4]));
+        self.stream.write_all(&frame)?;
         self.stream.set_nonblocking(true)
     }
 
@@ -172,6 +181,27 @@ pub fn run(
     salt: u64,
     quiet_us: u64,
 ) -> Run {
+    run_observed(emulation, root, program, done, salt, quiet_us, Trial::Motion)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Trial {
+    Motion,
+    ObserveRefusal,
+    ReleaseInvertedKill,
+}
+
+/// A refusal is an observable terminal response only in a dedicated negative trial.
+/// Other programs still have to produce motion.
+pub fn run_observed(
+    emulation: BoardEmulation,
+    root: &std::path::Path,
+    program: &[&str],
+    done: &str,
+    salt: u64,
+    quiet_us: u64,
+    trial: Trial,
+) -> Run {
     let executable = match emulation {
         BoardEmulation::Exact => firmware(),
         BoardEmulation::Fast => fastboard(),
@@ -193,6 +223,16 @@ pub fn run(
         fleet.channels[0].request_hello();
         fleet.follow(100_000, 50);
     }
+    if trial == Trial::ReleaseInvertedKill {
+        let ch = &mut fleet.channels[0];
+        let pin = crate::live::pin_number(&declarations(&ch.log), "PJ8");
+        let now = ch.seen.max_time_us;
+        ch.override_input(pin, bench_wire::request::InputLevel::Low, now);
+        while fleet.channels[0].seen.max_time_us < now + 600_000 {
+            assert!(Instant::now() < deadline, "kill release not sampled");
+            fleet.follow(20_000, 5);
+        }
+    }
     let boot = started.elapsed();
     let start = fleet.channels[0].log.len();
     let sim_start = fleet.channels[0].seen.max_time_us;
@@ -208,6 +248,7 @@ pub fn run(
     };
     let mut seen = motion(&fleet);
     let mut last = fleet.channels[0].seen.max_time_us;
+    let mut complete = false;
     let end = Instant::now() + Duration::from_mins(3);
     while Instant::now() < end {
         fleet.follow(200_000, 2);
@@ -217,7 +258,13 @@ pub fn run(
             seen = motion(&fleet);
             last = now;
         }
-        if console.text.contains(done) && seen > 0 && now.saturating_sub(last) > quiet_us {
+        let refused = trial != Trial::Motion
+            && console
+                .text
+                .lines()
+                .any(|line| matches!(line, "!!" | "error:Alarm lock" | "Error: Must be homed before moving"));
+        if console.text.contains(done) && (seen > 0 || refused) && now.saturating_sub(last) > quiet_us {
+            complete = true;
             break;
         }
     }
@@ -231,6 +278,7 @@ pub fn run(
     let console = fleet.outputs[0].lines().join("\n");
     let log = std::mem::take(&mut fleet.channels[0].log);
     assert!(fleet.stop(), "clean stop of {emulation:?}");
+    assert!(complete, "{emulation:?} timed out before completion: {answers}");
     Run { log, start, answers, boot, program: program_time, sim_us, console, cpu_boot, cpu_program }
 }
 

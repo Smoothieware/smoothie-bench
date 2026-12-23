@@ -6,7 +6,7 @@ std::vector<std::string> unsupported_native_modules(ConfigReader& reader)
 {
     std::vector<std::string> unsupported;
     // Keep aligned with modules intentionally absent from Makefile.v2.
-    for (const char* section : {"lathe", "els", "drillingcycles", "max7219", "st7920", "tm1638"}) {
+    for (const char* section : {"els", "drillingcycles", "max7219", "st7920", "tm1638"}) {
         ConfigReader::section_map_t settings;
         if (reader.get_section(section, settings) && reader.get_bool(settings, "enable", false))
             unsupported.emplace_back(section);

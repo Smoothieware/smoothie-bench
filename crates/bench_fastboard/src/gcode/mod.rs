@@ -32,6 +32,8 @@ pub struct Gcode {
     pub subcode: u16,
     /// Argument words in line order, upper-case letters (X Y Z E F S P ... and any other letter).
     pub args: SmallVec<[(char, f32); 8]>,
+    /// A bare `T<n>` command word (the firmware's `has_t()`): `M6 T1` carries T only as an argument.
+    pub tool_word: bool,
 }
 
 impl Gcode {

@@ -39,6 +39,8 @@ pub struct BenchSupport {
 /// A control from the bench.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Control {
+    /// Absolute quadrature counter and revolution index.
+    Encoder(u32, u32),
     /// New time limit (µs) and supported handshakes.
     Pace {
         /// Simulated time the board may reach.
@@ -87,6 +89,7 @@ fn control_of(record: &Record) -> Option<Control> {
         k::PROBE if p.len() == 4 => Some(Control::ProbeReady { pin: record.index, token: get32(p) }),
         k::INPUT_DRAIN if record.index == 0 && p.len() == 10 => Some(Control::InputDrain(p.clone())),
         k::HELLO => Some(Control::Hello),
+        k::ENCODER if p.len() == 8 => Some(Control::Encoder(get32(p), get32(&p[4..]))),
         k::PACE if p.len() == 8 => Some(Control::Pace {
             limit_us: get64(p),
             support: BenchSupport {
@@ -125,6 +128,8 @@ pub struct StateParts {
 
 /// The outgoing side: batching, counters and pace reporting.
 pub struct Channel {
+    /// Last quadrature measurement (time, count, turn, rpm).
+    pub encoder: Option<(u64, u32, u32, f32)>,
     socket: Rc<UnixDatagram>,
     batch: Vec<u8>,
     generation: u32,
@@ -146,6 +151,7 @@ impl Channel {
     /// Wraps the connected record socket.
     pub fn new(socket: UnixDatagram, generation: u32, build_id: String) -> Self {
         Self {
+            encoder: None,
             socket: Rc::new(socket),
             batch: Vec::with_capacity(FLUSH_BYTES),
             generation,
@@ -257,11 +263,11 @@ impl Channel {
 
     /// A Move record for `piece` starting at `start_us`; updates the counters of the actuators it moves.
     pub fn piece(&mut self, start_us: u64, piece: &MovePiece) {
-        let mut payload = Vec::with_capacity(16);
-        let mask = bench_wire::moves::encode(piece, &mut payload);
-        if mask == 0 {
+        if piece.deltas == [0; 6] {
             return;
         }
+        let mut payload = Vec::with_capacity(16);
+        let mask = bench_wire::moves::encode(piece, &mut payload);
         for (slot, delta) in piece.deltas.iter().enumerate() {
             if let Some(counter) = self.axes[slot].as_mut() {
                 counter.position += i64::from(*delta);

@@ -265,6 +265,7 @@ impl State {
         let profile = &exec.profile;
         let fraction = if end.tau >= profile.duration() { 1.0 } else { profile.fraction(end.tau) };
         let mut deltas = [0_i32; MAX_ACTUATORS];
+        let mut continuing_feed = 0;
         for i in 0..MAX_ACTUATORS {
             if exec.frozen & (1 << i) != 0 {
                 continue;
@@ -272,6 +273,9 @@ impl State {
             let total = profile.steps[i];
             let target = (fraction * total.unsigned_abs() as f64).round() as i64 * total.signum();
             let delta = target - exec.emitted[i];
+            if delta == 0 && total > 0 && self.s.is_extruder[i] {
+                continuing_feed |= 1 << i;
+            }
             exec.emitted[i] = target;
             self.executed_steps[i] += delta;
             self.raw_steps[i] += delta;
@@ -289,6 +293,7 @@ impl State {
         out.push(MotionOutput::Piece {
             start_us: self.clock_us,
             piece: MovePiece {
+                continuing_feed,
                 duration_us: u32::try_from(end.end_us - self.clock_us).unwrap_or(u32::MAX),
                 shape: shape_of(v0, v1),
                 deltas,

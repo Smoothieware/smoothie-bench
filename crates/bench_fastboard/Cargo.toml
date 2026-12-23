@@ -17,12 +17,17 @@ bench_types = { workspace = true }
 bench_wire = { workspace = true }
 bench_config = { workspace = true }
 libc = { workspace = true }
+rustix = { version = "1", features = ["fs"] }
 thiserror = { workspace = true }
 smallvec = { workspace = true }
 tokio = { workspace = true, features = ["rt", "net", "sync", "time", "macros", "io-util"] }
 sha1 = "0.10"
 base64 = "0.22"
 
-[dev-dependencies]
 tempfile = "3"
+
+[build-dependencies]
+cc = "1.11"
+
+[dev-dependencies]
 bench_demo = { workspace = true }

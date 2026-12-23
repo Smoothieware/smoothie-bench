@@ -288,6 +288,10 @@ pub enum BenchEventKind {
 /// One piece of a planned move (record kind 17), see [`crate::moves`].
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct MovePiece {
+    /// Extruders feeding in the planner block whose delta rounded to zero in this piece.
+    /// Only affects segmentation. Older recordings omit these slots.
+    #[serde(default)]
+    pub continuing_feed: u8,
     /// Piece duration, µs (at least 1).
     pub duration_us: u32,
     /// Shape `a = 2 v0 / (v0 + v1)` in `[0, 2]`: 1 is constant speed, 0 starts from rest, 2 ends at rest.

@@ -37,7 +37,7 @@ impl State {
     }
 
     /// Records when the queue became non-empty (start delay).
-    fn note_queue(&mut self) {
+    pub(super) fn note_queue(&mut self) {
         if self.nonempty_since.is_none() && !self.planner.queue.is_empty() {
             self.nonempty_since = Some(self.clock_us);
         }
@@ -88,7 +88,9 @@ impl State {
             return self.append_milestone(target, rate, tag);
         }
         let s = &self.s;
-        let segments: u16 = if !s.segment_z_moves && target[0] == mp[0] && target[1] == mp[1] {
+        let segments: u16 = if self.disable_segmentation
+            || (!s.segment_z_moves && target[0] == mp[0] && target[1] == mp[1])
+        {
             1
         } else if s.delta_segments_per_second > 1.0 {
             let seconds = millimeters_of_travel / rate;
@@ -224,15 +226,19 @@ impl State {
     }
 
     /// `Robot::append_milestone` plus the step part of `Planner::append_block`: returns whether the milestone
-    /// was accepted (it may still produce no steps, like the firmware).
+    /// was accepted (it may still produce no steps, like the firmware). `machine_target` is before the
+    /// compensation transform; deltas, kinematics and the new compensated position use the transformed target.
     #[allow(clippy::float_cmp, reason = "the firmware tests aux deltas with d != 0 exactly")]
     #[allow(clippy::needless_range_loop, reason = "per-actuator arrays, as the firmware")]
     pub fn append_milestone(
         &mut self,
-        target: &[f32; MAX_ACTUATORS],
+        machine_target: &[f32; MAX_ACTUATORS],
         rate_mm_s: f32,
         tag: MoveTag,
     ) -> Result<bool, MoveError> {
+        let mut transformed = *machine_target;
+        self.compensation.apply(&mut transformed, false);
+        let target = &transformed;
         let n = self.s.n;
         let mut deltas = [0.0_f32; MAX_ACTUATORS];
         let mut any = false;
@@ -274,7 +280,12 @@ impl State {
         }
 
         let mut actuator_pos = [0.0_f32; MAX_ACTUATORS];
-        match self.s.arm.inverse([target[0], target[1], target[2]], self.homed) {
+        let ik = if self.disable_arm {
+            Ok([target[0], target[1], target[2]])
+        } else {
+            self.s.arm.inverse([target[0], target[1], target[2]], self.homed)
+        };
+        match ik {
             Ok(a) => actuator_pos[..3].copy_from_slice(&a),
             Err(IkFailure::Halt(message)) => return Err(MoveError::IllegalMove(message.to_owned())),
             Err(IkFailure::Skip) => return Ok(false),

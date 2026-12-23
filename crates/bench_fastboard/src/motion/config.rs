@@ -17,6 +17,8 @@ pub(super) const DEFAULT_STEP_FREQUENCY: u32 = 200_000;
 pub(super) struct Settings {
     /// Actuator count (also the axis count).
     pub n: usize,
+    /// Physical secondary motor slots, indexed by primary XYZ axis.
+    pub slaves: [Option<usize>; 3],
     /// Arm solution.
     pub arm: Arm,
     /// Steps per mm (or per degree) per actuator.
@@ -80,7 +82,30 @@ impl Settings {
     /// Reads the settings from `config`.
     pub fn from_config(config: &ConfigDocument) -> Result<Self, MotionConfigError> {
         let board = BoardConfig::from_document(config);
-        let n = board.actuators.len().min(MAX_ACTUATORS);
+        // Robot::configure_actuators keeps trailing paired drivers out of the planner.
+        let mut n = board.actuators.len().min(MAX_ACTUATORS);
+        let mut slaves = [None; 3];
+        for (i, motor) in board.actuators.iter().enumerate().skip(3) {
+            let Some(name) = &motor.slaved_to else { continue };
+            let driver = motor
+                .driver
+                .as_ref()
+                .map_or(if i < 4 { "tmc2590" } else { "external" }, |v| v.value.as_str());
+            if !matches!(driver, "tmc2590" | "tmc2660") || matches!(name.value.as_str(), "" | "none") {
+                continue;
+            }
+            n = n.min(i);
+            let Some(a) = board.actuators.iter().take(3).position(|m| m.name == name.value) else { break };
+            let primary = &board.actuators[a];
+            if slaves[a].is_some()
+                || primary.driver.as_ref().map_or("tmc2590", |v| v.value.as_str()) != driver
+                || primary.microsteps.as_ref().map_or(32, |v| v.value)
+                    != motor.microsteps.as_ref().map_or(32, |v| v.value)
+            {
+                break;
+            }
+            slaves[a] = Some(i);
+        }
         if n == 0 {
             return Err(MotionConfigError::NoActuator);
         }
@@ -114,6 +139,7 @@ impl Settings {
 
         let mut settings = Self {
             n,
+            slaves,
             arm,
             steps_per_mm,
             max_rate,

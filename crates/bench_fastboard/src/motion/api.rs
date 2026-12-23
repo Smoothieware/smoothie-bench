@@ -1,6 +1,7 @@
 //! Public motion API (contract between the engine and the motion module). Signatures and documented behaviour
 //! are the contract; the work is done by the private submodules (`robot`, `planner`, `executor`, `state`).
 
+use super::compensation::Compensation;
 use super::config::Settings;
 use super::state::State;
 use super::{MotionOutput, MoveTag, MAX_ACTUATORS};
@@ -87,6 +88,11 @@ impl Motion {
     /// Configured actuator count (1..=6); also the axis count (axes 0..3 are X Y Z, then one axis per actuator).
     pub fn axis_count(&self) -> usize {
         self.state.s.n
+    }
+
+    /// Physical motor slot paired to the specified logical axis.
+    pub fn slave_slot(&self, axis: usize) -> Option<usize> {
+        self.state.s.slaves.get(axis).copied().flatten()
     }
 
     /// Steps per mm of each actuator (for `A` declarations and M92).
@@ -237,6 +243,12 @@ impl Motion {
         self.state.homed = homed;
     }
 
+    /// `Robot::disable_arm_solution`: while set, moves send X Y Z to the first three actuators unchanged (SCARA
+    /// homing in actuator space); position resets still use the arm solution.
+    pub fn set_arm_disabled(&mut self, disabled: bool) {
+        self.state.disable_arm = disabled;
+    }
+
     /// Current motion settings for M500/M503 output.
     pub fn settings_report(&self) -> MotionReport {
         let s = &self.state.s;
@@ -273,6 +285,15 @@ impl Motion {
     /// firmware prints NaN there).
     pub fn arm_inverse(&self, cartesian: [f32; 3]) -> Option<[f32; 3]> {
         self.state.s.arm.inverse(cartesian, self.state.homed).ok()
+    }
+
+    /// The halt message `cartesian_to_actuator` raises for `cartesian` (`halt_on_error` and no answer), if any:
+    /// the firmware halts even for a `get ik` query.
+    pub fn arm_inverse_halt(&self, cartesian: [f32; 3]) -> Option<&'static str> {
+        match self.state.s.arm.inverse(cartesian, self.state.homed) {
+            Err(super::kinematics::IkFailure::Halt(message)) => Some(message),
+            _ => None,
+        }
     }
 
     /// The arm is a linear or rotary delta (`must_be_homed` defaults to true on deltas).
@@ -372,6 +393,66 @@ impl Motion {
     /// Sets actuator positions directly (G28.4, delta homing), then derives the machine position.
     pub fn reset_actuator_position(&mut self, actuator_values: &[(usize, f64)]) {
         self.state.reset_actuator_position(actuator_values);
+    }
+
+    /// The active bed compensation transform (`compensationTransform`).
+    pub fn compensation(&self) -> &Compensation {
+        &self.state.compensation
+    }
+
+    /// Sets the transform without moving (`compensationTransform = ...`, also the restore after G28 and G38).
+    pub fn set_compensation(&mut self, compensation: Compensation) {
+        self.state.compensation = compensation;
+    }
+
+    /// Takes the transform out without moving (`compensationTransform = nullptr`, G38).
+    pub fn take_compensation(&mut self) -> Compensation {
+        std::mem::take(&mut self.state.compensation)
+    }
+
+    /// `compensated_machine_position` X Y Z (M114.5).
+    pub fn compensated_xyz(&self) -> [f32; 3] {
+        [self.state.compensated[0], self.state.compensated[1], self.state.compensated[2]]
+    }
+
+    /// `Robot::disable_segmentation`.
+    pub fn set_segmentation_disabled(&mut self, disabled: bool) {
+        self.state.disable_segmentation = disabled;
+    }
+
+    /// `Robot::reset_compensated_machine_position`: when a transform is set, clears it and queues a milestone
+    /// to the uncompensated machine position at `rate_mm_s` (or resets the position when that does not move).
+    /// Does not wait for the move.
+    pub fn reset_compensated_machine_position(
+        &mut self,
+        rate_mm_s: f32,
+        tag: MoveTag,
+    ) -> Result<(), MoveError> {
+        if !self.state.compensation.is_set() {
+            return Ok(());
+        }
+        self.state.compensation = Compensation::None;
+        let target = self.state.machine_f32();
+        let moved = self.state.append_milestone(&target, rate_mm_s, tag);
+        self.state.note_queue();
+        if !moved? {
+            let xyz: Vec<(usize, f64)> =
+                (0..3.min(self.state.s.n)).map(|i| (i, f64::from(target[i]))).collect();
+            self.state.reset_axis_position(&xyz);
+        }
+        Ok(())
+    }
+
+    /// Signed direction of a still-moving motor in the current block.
+    /// Queued destinations can reverse the direction or cancel travel entirely.
+    pub(crate) fn motor_negative(&self, axis: usize) -> Option<bool> {
+        let exec = self.state.exec.as_ref()?;
+        let motor = (0..3).find(|&i| self.slave_slot(i) == Some(axis)).unwrap_or(axis);
+        let steps = *exec.profile.steps.get(motor)?;
+        if exec.frozen & (1 << motor) != 0 || steps == exec.emitted[motor] {
+            return None;
+        }
+        Some(steps < 0)
     }
 
     /// Current nominal speed of the executing block, mm/s (feed hold ramp, `?` `F:` field); 0 when idle.

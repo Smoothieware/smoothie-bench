@@ -53,6 +53,7 @@ pub struct ReturnWriter {
     generation_started: bool,
     inputs: VecDeque<PendingInput>,
     active: BTreeMap<u8, InputLevel>,
+    encoder: Option<(u8, u32, u32)>,
     grant: Option<u64>,
     sent_grant: u64,
     hello: bool,
@@ -71,6 +72,7 @@ impl ReturnWriter {
             generation_started: true,
             inputs: VecDeque::new(),
             active: BTreeMap::new(),
+            encoder: None,
             grant: None,
             sent_grant: 0,
             hello: false,
@@ -147,6 +149,11 @@ impl ReturnWriter {
         self.active.remove(&pin.0);
     }
 
+    /// Attach the spindle sample to the next pace grant, including retries.
+    pub fn encoder(&mut self, pin: u8, count: u32, turn: u32) {
+        self.encoder = Some((pin, count, turn));
+    }
+
     /// Raises the pace ceiling (a lower value is ignored: ceilings are monotonic per generation).
     pub fn grant(&mut self, limit_us: u64) {
         if self.input_drain.is_none() && limit_us > self.grant.unwrap_or(self.sent_grant) {
@@ -172,6 +179,7 @@ impl ReturnWriter {
     pub fn new_generation(&mut self, fd: RawFd) -> RawFd {
         let previous = std::mem::replace(&mut self.fd, fd);
         self.peer_gone = false;
+        self.encoder = None;
         self.grant = None;
         self.sent_grant = 0;
         self.inputs = self
@@ -310,6 +318,7 @@ impl ReturnWriter {
         let drain = self.input_drain.as_ref().filter(|drain| !drain.sent);
         let control_size = 20 * usize::from(self.probe_ready.is_some())
             + 24 * usize::from(self.grant.is_some())
+            + 24 * usize::from(self.encoder.is_some() && self.grant.is_some())
             + 26 * usize::from(drain.is_some());
         let contains_all_inputs = packets.len() < PACKETS_PER_FLUSH;
         if control_size > 0 && contains_all_inputs {
@@ -321,6 +330,9 @@ impl ReturnWriter {
                 current.probe_ready = true;
             }
             if let Some(limit) = self.grant {
+                if let Some((pin, count, turn)) = self.encoder {
+                    bench_wire::request::spindle_encoder(&mut current.bytes, pin, count, turn, self.sent_grant);
+                }
                 observed_input_pace_grant(&mut current.bytes, limit);
                 current.grant = Some(limit);
             }
@@ -352,6 +364,7 @@ impl ReturnWriter {
             }
             if let Some(limit) = packet.grant {
                 self.grant = None;
+                self.encoder = None;
                 self.sent_grant = limit;
             }
         }

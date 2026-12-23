@@ -2,6 +2,8 @@
 //! space of the bench stream (`index = port * 16 + bit`), output levels, natural input levels (pull-up or
 //! pull-down) and the levels the bench forces through Input controls.
 
+use std::cell::{Cell, RefCell};
+
 /// Pins in the bench index space (ports A to K, 16 bits each).
 pub const PIN_COUNT: usize = 176;
 
@@ -91,26 +93,28 @@ pub enum PinDirection {
     Output,
 }
 
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Default)]
 struct PinSlot {
     direction: Option<PinDirection>,
     /// Electrical level: driven level for outputs, natural level (pull) for inputs.
     level: bool,
     /// Level forced by the bench (`Some` while forced).
     forced: Option<bool>,
+    awaiting_read: Cell<bool>,
 }
 
 /// The pin table of one board.
 #[derive(Debug, Clone)]
 pub struct PinTable {
     slots: Vec<PinSlot>,
+    reads: RefCell<Vec<u8>>,
     /// Pins allocated since the last [`PinTable::take_new_declarations`].
     new: Vec<u8>,
 }
 
 impl Default for PinTable {
     fn default() -> Self {
-        Self { slots: vec![PinSlot::default(); PIN_COUNT], new: Vec::new() }
+        Self { slots: vec![PinSlot::default(); PIN_COUNT], reads: RefCell::default(), new: Vec::new() }
     }
 }
 
@@ -161,6 +165,7 @@ impl PinTable {
     pub fn force(&mut self, index: u8, level: Option<bool>) {
         if let Some(slot) = self.slots.get_mut(usize::from(index)) {
             slot.forced = level;
+            slot.awaiting_read.set(level.is_some());
         }
     }
 
@@ -180,9 +185,26 @@ impl PinTable {
         self.slots[usize::from(index)].forced.is_some()
     }
 
+    /// Scheduling must not consume the first firmware read of a forced input.
+    pub(crate) fn awaiting_read(&self, index: u8) -> bool {
+        self.slots[usize::from(index)].awaiting_read.get()
+    }
+
     /// The logical value of `spec` (`level ^ inverted`), what `Pin::get()` returns.
     pub fn get(&self, spec: &PinSpec) -> bool {
+        // Only a module read consumes the override. State bitmaps inspect
+        // electrical levels without sampling the input on firmware's behalf.
+        let slot = &self.slots[usize::from(spec.index)];
+        if slot.direction == Some(PinDirection::Input) && slot.awaiting_read.replace(false) {
+            self.reads.borrow_mut().push(spec.index);
+        }
         self.level(spec.index) ^ spec.inverted
+    }
+
+    /// Drain before changing the clock or replacing any override.
+    pub(crate) fn first_reads(&mut self) -> impl Iterator<Item = (u8, bool)> + '_ {
+        let slots = &self.slots;
+        self.reads.get_mut().drain(..).map(|pin| (pin, slots[usize::from(pin)].forced.unwrap_or(false)))
     }
 
     /// The 22-byte level bitmap of declared pins for State records.

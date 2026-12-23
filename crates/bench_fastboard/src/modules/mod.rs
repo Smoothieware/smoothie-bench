@@ -16,6 +16,7 @@ pub mod endstops;
 pub mod extruder;
 pub mod kill;
 pub mod laser;
+mod sigma_delta;
 pub mod switch;
 pub mod temperature;
 pub mod zprobe;
@@ -97,21 +98,32 @@ pub fn on_motion(b: &mut Board, output: &MotionOutput) {
     laser::on_motion(b, output);
 }
 
-/// An input pin's level changed (forced by the bench): hard limits, kill button, switch inputs.
+/// Switches respond directly. Hard limits sample at the next slow-ticker boundary.
 pub fn on_input(b: &mut Board, pin: u8) {
     endstops::on_input(b, pin);
-    kill::on_input(b, pin);
     switch::on_input(b, pin);
 }
 
 /// Earliest simulated time a module needs [`tick`] (thermal and PID cadence), `None` when never.
 pub fn next_tick_us(b: &Board) -> Option<u64> {
-    b.modules.temperatures.next_tick_us(b.io.now_us)
+    b.modules
+        .temperatures
+        .next_tick_us(b.io.now_us)
+        .into_iter()
+        .chain(b.modules.switches.next_tick_us())
+        .chain(kill::next_tick_us(b))
+        .chain(endstops::next_tick_us(b))
+        .min()
 }
 
 /// Periodic work at the current simulated time (thermal model, PID, runaway checks, Temp records).
 pub fn tick(b: &mut Board) {
-    temperature::tick(b);
+    kill::tick(b);
+    endstops::tick(b);
+    b.modules.switches.tick(&mut b.io);
+    if b.modules.temperatures.next_tick_us(b.io.now_us).is_some_and(|t| t <= b.io.now_us) {
+        temperature::tick(b);
+    }
 }
 
 /// Declaration lines of modules (`C <sensor channel> <heater pin>` per thermal binding).

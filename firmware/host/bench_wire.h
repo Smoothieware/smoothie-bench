@@ -394,6 +394,7 @@ enum RecordKind : std::uint8_t { RecStep = 1, RecPin = 2, RecTemp = 3, RecDiff =
                               RecHello = 13,   // both directions: request (empty) or firmware announcement
                               RecProbe = 14,   // pin index, u32 cycle token, u32 feed (µm/s) on arm only
                               RecInputDrain = 15, // zero index, u64 token / u16 release count echoed after earlier input writes
+                              RecEncoder = 18, // absolute quadrature count and revolution number, u32 each
                               RecHoming = 16 }; // zero index, u32 token, followed on arm by u32 feed, u8 axes, u8 backoff
 constexpr std::uint8_t route_bench = 1, route_log = 2;
 constexpr std::uint8_t pace_supports_probe = 1;

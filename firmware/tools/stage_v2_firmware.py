@@ -181,7 +181,11 @@ def main():
         # Publish the manifest last: an interrupted copy cannot appear complete.
         output.mkdir()
         for name in ('src', 'Hal', 'RTOS'):
-            shutil.copytree(source / name, output / name)
+            # The bundled stager made independent copies. External stagers may use hard links.
+            if stager == Path(__file__).resolve().with_name('stage_v2.py'):
+                (source / name).rename(output / name)
+            else:
+                shutil.copytree(source / name, output / name)
         (output / 'host-stage-manifest.json').write_text(
             json.dumps(manifest, indent=2, sort_keys=True) + '\n')
 

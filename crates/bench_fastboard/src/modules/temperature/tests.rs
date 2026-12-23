@@ -317,3 +317,50 @@ fn m109_waits_until_reached_then_m105_and_halt() {
     assert!((c.target - UNDEFINED).abs() < f32::EPSILON);
     assert!(!b.io.pins.level(PinSpec::parse("PE0").unwrap().index));
 }
+
+#[test]
+fn m303_autotune_oscillates_then_loads_factors() {
+    use crate::modules::endstops::tests::{board, run_line};
+    let config = format!(
+        "[temperature control]\nhotend.enable = true\nhotend.heater_pin = PE0\nhotend.thermistor_pin = ADC1_1\n{THERMAL}"
+    );
+    let (mut rig, _log) = board(&config);
+    let usage = run_line(&mut rig, "M303");
+    assert!(usage.starts_with("To run autopid for (T) hotend, select tool id with P0"), "{usage}");
+    let before = rig.board.borrow().modules.temperatures.controls[0].p;
+    let text = run_line(&mut rig, "M303 P0 S100 L1");
+    assert!(
+        text.starts_with("// Running autopid on (T) hotend, toolid 0, control X to abort\nTarget: 100.0\n"),
+        "{text}"
+    );
+    assert!(text.contains("T: Starting PID Autotune, 8 max cycles, control X aborts\n"), "{text}");
+    assert!(text.contains("// Autopid Status - "), "{text}");
+    assert!(text.contains("\tKu: ") && text.contains("\tTrying:\n\tKp: "), "{text}");
+    assert!(text.contains("PID Autotune Complete!"), "{text}");
+    let b = rig.board.borrow();
+    let c = &b.modules.temperatures.controls[0];
+    assert!((c.p - before).abs() > 1e-3, "Kp not loaded: {}", c.p);
+    assert!(c.target.abs() < f32::EPSILON, "target left at {}", c.target);
+    assert!(!b.io.pins.level(PinSpec::parse("PE0").unwrap().index), "heater left on");
+}
+
+#[test]
+fn max31855_reads_zero_then_infinity_and_checks_its_bus() {
+    let cfg = "[temperature control]\nhotend.enable = true\nhotend.sensor = max31855\nhotend.spi_channel = 0\n\
+hotend.spi_select_pin = PD1\nbed.enable = true\nbed.sensor = max31855\nbed.spi_channel = 1\nbed.spi_select_pin = PD2\n";
+    let mut r = rig(cfg);
+    // Sections load in name order: the bed sets up bus 1, the hot end then asks for bus 0.
+    assert!(r.log.contains(&"DEBUG: configure-MAX31855: spi cs pin: PD2\n".to_owned()), "{:?}", r.log);
+    assert!(r
+        .log
+        .contains(&"ERROR: MAX31855 must use the same SPI channel for all max31855 sensors\n".to_owned()));
+    assert_eq!(r.t.controls.len(), 1);
+    let c = &mut r.t.controls[0];
+    let reads: Vec<f32> = (0..5).map(|_| c.sensor.read(0)).collect();
+    assert_eq!(reads[..3], [0.0; 3]);
+    assert!(reads[3].is_infinite() && reads[4].is_infinite());
+    assert_eq!(c.sensor.raw_text(0), "error reading from spi\n");
+    let bad = rig("[temperature control]\nhotend.enable = true\nhotend.sensor = max31855\n");
+    assert!(bad.log.contains(&"ERROR: MAX31855 illegal SPI channel -1\n".to_owned()));
+    assert!(bad.t.controls.is_empty());
+}

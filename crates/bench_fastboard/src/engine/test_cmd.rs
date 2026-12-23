@@ -29,7 +29,13 @@ fn strtol(s: &str) -> i64 {
 
 /// One G-code through the dispatcher with its output discarded (`THEDISPATCHER->dispatch(nullos, ...)`).
 async fn g(ctx: &Ctx, code: u16, args: &[(char, f32)]) {
-    let mut gc = Gcode { letter: CommandLetter::G, code, subcode: 0, args: smallvec::SmallVec::new() };
+    let mut gc = Gcode {
+        letter: CommandLetter::G,
+        code,
+        subcode: 0,
+        args: smallvec::SmallVec::new(),
+        tool_word: false,
+    };
     gc.args.extend(args.iter().copied());
     let mut null = Reply::new(Sink::Null);
     Box::pin(dispatch::dispatch_gcode(ctx, Source::Internal, &gc, &mut null, false)).await;

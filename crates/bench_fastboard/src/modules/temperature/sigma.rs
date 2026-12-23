@@ -21,44 +21,18 @@ use super::control::Drive;
 use super::Temperatures;
 
 /// FastTicker base period with the 2 kHz sigma-delta attached, µs.
-pub const SD_TICK_US: u64 = 500;
+pub const SD_TICK_US: u64 = crate::modules::sigma_delta::PERIOD_US;
 /// ADC refresh period of the host build's thermal feedback task, µs.
 pub const REFRESH_US: u64 = 10_000;
 /// Offset of that refresh grid from the 50 ms read ticks, µs (calibration, see the module comment).
 pub const REFRESH_PHASE_US: u64 = 4_000;
 
-/// Sigma-delta state of one heater (`_sd_accumulator`, `_sd_direction`) and the pin's logical level.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct SdState {
-    acc: i32,
-    dir: bool,
-    /// Logical level of the heater pin as the firmware drives it.
-    pub out: bool,
-}
+pub(super) use crate::modules::sigma_delta::SdState;
 
 impl SdState {
-    /// `SigmaDeltaPwm::on_tick` for `drive`.
     fn tick(&mut self, drive: Drive) {
-        match drive {
-            Drive::Level(_) => {}
-            Drive::Pwm(p) if !(0..256).contains(&p) => {}
-            Drive::Pwm(0) => self.out = false,
-            Drive::Pwm(255) => self.out = true,
-            Drive::Pwm(p) => {
-                self.acc = self.acc.clamp(-256, 512);
-                if self.dir {
-                    self.acc -= 256 - p;
-                    if self.acc <= 0 {
-                        self.dir = false;
-                    }
-                } else {
-                    self.acc += p;
-                    if self.acc >= 128 {
-                        self.dir = true;
-                    }
-                }
-                self.out = self.dir;
-            }
+        if let Drive::Pwm(value) = drive {
+            self.advance(value, 1);
         }
     }
 

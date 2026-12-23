@@ -17,7 +17,11 @@ pub fn position(b: &Board, subcode: u16, ignore_extruders: bool) -> String {
             format!("C: X:{:.4} Y:{:.4} Z:{:.4}", r.from_mm(w[0]), r.from_mm(w[1]), r.from_mm(w[2]))
         }
         4 => format!("MP: X:{:.4} Y:{:.4} Z:{:.4}", mp[0], mp[1], mp[2]),
-        5 => format!("CMP: X:{:.4} Y:{:.4} Z:{:.4}", mp[0], mp[1], mp[2]),
+        5 => {
+            // compensated_machine_position: the target after the leveling transform.
+            let c = b.motion.compensated_xyz();
+            format!("CMP: X:{:.4} Y:{:.4} Z:{:.4}", c[0], c[1], c[2])
+        }
         1 => {
             let w = r.mcs_to_wcs(b.realtime_xyz());
             format!("WCS: X:{:.4} Y:{:.4} Z:{:.4}", r.from_mm(w[0]), r.from_mm(w[1]), r.from_mm(w[2]))

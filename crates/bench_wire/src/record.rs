@@ -30,6 +30,8 @@ pub mod record_kind {
     /// Fast board: one piece of a planned move (header time = start, index = actuator mask; payload `u32`
     /// duration µs, `u16` shape, one zigzag varint step delta per set mask bit). See [`crate::moves`].
     pub const MOVE: u8 = 17;
+    /// Return channel only, absolute quadrature count and revolution number.
+    pub const ENCODER: u8 = 18;
 }
 /// Reserved index of a homing ready reply, outside the electrical pin table.
 pub const HOMING_READY_INDEX: u8 = u8::MAX;

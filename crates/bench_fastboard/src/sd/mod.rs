@@ -2,9 +2,8 @@
 //! file commands. Path rules and error texts follow the bench firmware host build
 //! (`firmware/host/storage/`), which is what the firmware this crate imitates actually runs on.
 //!
-//! Divergences from the firmware: `ls` lists in name order (the host lists in `readdir` order), the free space
-//! of the long listing is a fixed value ([`SdCard::set_free_bytes`]), and the 5 second delay of `cat -d` is not
-//! modelled (the frames are the same; the engine may wait [`CAT_DELAY_MS`] after the first frame).
+//! `ls` lists in `readdir` order and reports the host volume's free space like the host build. Divergence from
+//! the firmware: the 5 second delay of `cat -d` is not modelled (the frames are the same; the engine may wait [`CAT_DELAY_MS`] after the first frame).
 use std::path::{Path, PathBuf};
 
 mod demo;
@@ -43,7 +42,8 @@ pub struct SdCard {
     root: PathBuf,
     /// Working directory relative to the root (`.` for the root), like the host's `working_directory`.
     cwd: String,
-    free_bytes: u64,
+    /// Fixed free space for the long `ls` listing (tests); `None` asks the host volume like the firmware.
+    free_bytes: Option<u64>,
     /// The read-only `/demo` volume, when the bench passed it.
     demo: Option<Demo>,
 }
@@ -51,7 +51,7 @@ pub struct SdCard {
 impl SdCard {
     /// The SD folder at `root` (the process's view of `/sd`); the shell's working directory starts at `/sd`.
     pub fn new(root: PathBuf) -> Self {
-        Self { root, cwd: ".".to_owned(), free_bytes: 1 << 30, demo: None }
+        Self { root, cwd: ".".to_owned(), free_bytes: None, demo: None }
     }
 
     /// Adds the bench's read-only `/demo` volume.
@@ -66,7 +66,19 @@ impl SdCard {
 
     /// Sets the free space the long `ls` listing reports.
     pub fn set_free_bytes(&mut self, bytes: u64) {
-        self.free_bytes = bytes;
+        self.free_bytes = Some(bytes);
+    }
+
+    /// `f_getfree` of the host build: the host volume's available space in 512-byte sectors (capped at
+    /// `u32::MAX`), times `csize` 1 and 512 in the firmware's 32-bit `DWORD` arithmetic (it wraps).
+    pub(super) fn free_bytes(&self) -> u64 {
+        if let Some(bytes) = self.free_bytes {
+            return bytes;
+        }
+        let Ok(info) = rustix::fs::statvfs(&self.root) else { return 0 };
+        let sectors = u128::from(info.f_bavail) * u128::from(info.f_frsize) / 512;
+        let sectors = u32::try_from(sectors).unwrap_or(u32::MAX);
+        u64::from(sectors.wrapping_mul(512))
     }
 
     /// Maps a firmware path (absolute `/sd/...`, or relative to the shell's working directory) to a host path

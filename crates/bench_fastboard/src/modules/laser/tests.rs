@@ -39,7 +39,7 @@ fn setup(extra: &str) -> (Rig, Option<Laser>, Vec<String>) {
 fn piece(ratio: (f32, f32)) -> MotionOutput {
     MotionOutput::Piece {
         start_us: 0,
-        piece: MovePiece { duration_us: 1000, shape: 1.0, deltas: [10, 0, 0, 0, 0, 0] },
+        piece: MovePiece { continuing_feed: 0, duration_us: 1000, shape: 1.0, deltas: [10, 0, 0, 0, 0, 0] },
         tag: 1,
         speed_ratio: ratio,
     }

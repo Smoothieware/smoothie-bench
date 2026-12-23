@@ -20,7 +20,9 @@ pub async fn command_loop(ctx: Ctx) {
         })
         .await;
         if ctx.with(|b| b.inbox.is_empty() && b.player.suspend_pending()) {
-            crate::player::suspend_part2(&ctx).await;
+            if idle_pass(&ctx).await {
+                crate::player::suspend_part2(&ctx).await;
+            }
             continue;
         }
         let next = ctx.with(|b| {
@@ -48,8 +50,31 @@ pub async fn command_loop(ctx: Ctx) {
         }
         let mut reply = Reply::new(ctx.with(|b| b.sink(source)));
         dispatch_line(&ctx, source, &line, &mut reply).await;
+        if let Source::Console(id) = source {
+            if ctx.with(|b| b.consoles.get(&id).is_some_and(|c| c.editor.is_some())) {
+                reply.raw("cmd> ");
+            }
+        }
         ctx.with(super::status::answer_queries);
     }
+}
+
+/// `receive_message_queue` timing out after 100 ms without a line: one idle `in_command_ctx` pass. Returns true
+/// when that pass completes a pending suspend; false when a line arrived first (not an idle pass).
+async fn idle_pass(ctx: &Ctx) -> bool {
+    const RECEIVE_TIMEOUT_US: u64 = 100_000;
+    let until = ctx.with(|b| {
+        let until = b.io.now_us.saturating_add(RECEIVE_TIMEOUT_US);
+        b.wake_at = Some(b.wake_at.map_or(until, |w| w.min(until)));
+        until
+    });
+    ctx.wait_until(|b| b.io.now_us >= until || !b.inbox.is_empty() || !b.player.suspend_pending()).await;
+    ctx.with(|b| {
+        if b.wake_at.is_some_and(|w| w <= b.io.now_us || w == until) {
+            b.wake_at = None;
+        }
+        b.inbox.is_empty() && b.io.now_us >= until && b.player.idle_pass()
+    })
 }
 
 fn is_uploading(b: &Board, source: Source) -> bool {

@@ -9,6 +9,7 @@ use crate::channel::HomingArm;
 use crate::engine::dispatch::dispatch_gcode;
 use crate::engine::{Board, Ctx, Reply, Sink, Source};
 use crate::gcode::{CommandLetter, Gcode};
+use crate::modules::zprobe;
 use crate::motion::LineRequest;
 use crate::robot::TagInfo;
 use smallvec::smallvec;
@@ -168,13 +169,17 @@ fn set_status(ctx: &Ctx, status: Status) {
 
 /// `home(axes)`: fast approach, endstop check, retract, slow approach, position re-sync.
 async fn home(ctx: &Ctx, axes: Axes) {
-    let Some(home_z_first) = with_es(ctx, |es, _| {
+    let Some(home_z_first) = with_es(ctx, |es, b| {
         for e in &mut es.endstops {
             e.debounce = 0.0;
             e.triggered = false;
         }
         es.axis_to_home = axes;
         es.status = Status::Fast;
+        if es.common.scara {
+            // Polar bots home in actuator space.
+            b.motion.set_arm_disabled(true);
+        }
         es.common.home_z_first
     }) else {
         return;
@@ -209,6 +214,7 @@ async fn home(ctx: &Ctx, axes: Axes) {
     let ok = with_es(ctx, |es, b| {
         if b.halted {
             es.status = Status::NotHoming;
+            b.motion.set_arm_disabled(false);
             return false;
         }
         let triggered = |i: usize| es.homing[i].pin_info.is_some_and(|p| es.endstops[p].triggered);
@@ -219,10 +225,14 @@ async fn home(ctx: &Ctx, axes: Axes) {
         if failed {
             es.status = Status::NotHoming;
             b.halt();
+            b.motion.set_arm_disabled(false);
             return false;
         }
-        // reset_position_from_current_actuator_position
-        b.motion.stop_now();
+        if !es.common.scara {
+            // reset_position_from_current_actuator_position (not for polar bots: they keep the axis-space
+            // milestones until the end of the cycle)
+            b.motion.stop_now();
+        }
         true
     })
     .unwrap_or(false);
@@ -253,26 +263,38 @@ async fn home(ctx: &Ctx, axes: Axes) {
     homing_move(ctx, &toward, rate, false).await;
     with_es(ctx, |es, b| {
         b.motion.stop_now();
+        b.motion.set_arm_disabled(false);
         es.status = Status::NotHoming;
     });
+}
+
+impl Endstops {
+    /// `request("set_trim")`: the delta endstop trims (Z-probe delta calibration).
+    pub(in crate::modules) fn set_trim(&mut self, trim: [f32; 3]) {
+        self.common.trim = trim;
+    }
 }
 
 /// `process_home_command` (G28 in Smoothie mode, G28.2 / `$H` in grbl mode).
 pub(super) async fn process_home_command(ctx: &Ctx, gc: &Gcode, reply: &mut Reply) {
     ctx.wait_idle().await;
-    let Some((haxis, z_only, scara)) = with_es(ctx, |es, b| select_axes(es, b, gc)) else { return };
-    if haxis == 0 {
-        ctx.with(|b| b.log("WARNING: Nothing to home\n"));
+    // Turn off any compensation transform so Z does not move as XY home (restored after the homing moves).
+    let savect = ctx.with(zprobe::save_and_reset_compensation);
+    let Some((haxis, z_only, scara)) = with_es(ctx, |es, b| select_axes(es, b, gc)) else {
+        ctx.with(|b| b.motion.set_compensation(savect));
         return;
-    }
-    if scara {
-        ctx.with(|b| b.unsupported("SCARA homing (scara_homing)"));
+    };
+    if haxis == 0 {
+        ctx.with(|b| {
+            b.log("WARNING: Nothing to home\n");
+            b.motion.set_compensation(savect);
+        });
         return;
     }
     let (order, corexy, count) =
         with_es(ctx, |es, _| (es.common.homing_order, es.common.corexy, es.homing.len()))
             .unwrap_or((0, false, 0));
-    if order != 0 {
+    if order != 0 && !scara {
         let mut m = order;
         while m != 0 {
             let a = (m & 7) as usize;
@@ -296,6 +318,7 @@ pub(super) async fn process_home_command(ctx: &Ctx, gc: &Gcode, reply: &mut Repl
     } else {
         home(ctx, haxis).await;
     }
+    ctx.with(|b| b.motion.set_compensation(savect));
     let failed = with_es(ctx, |es, b| {
         if b.halted {
             for h in &mut es.homing {
@@ -304,7 +327,7 @@ pub(super) async fn process_home_command(ctx: &Ctx, gc: &Gcode, reply: &mut Repl
             b.motion.set_homed(false);
             return true;
         }
-        set_home_positions(es, b, haxis, z_only);
+        set_home_positions(es, b, haxis, z_only || scara);
         b.motion.set_homed(es.is_homed());
         false
     })
@@ -362,7 +385,10 @@ fn select_axes(es: &mut Endstops, b: &mut Board, gc: &Gcode) -> (Axes, bool, boo
             }
             haxis |= bit(h.axis_index);
             h.homed = false;
-            if !es.common.scara {
+            if es.common.scara {
+                // Plausible minimum arm angles, set into axis space for homing.
+                b.motion.reset_axis_position(&[(0, -30.0), (1, 30.0), (2, 0.0)]);
+            } else {
                 b.motion.reset_axis_position(&[(h.axis_index, 0.0)]);
             }
         }
@@ -370,12 +396,25 @@ fn select_axes(es: &mut Endstops, b: &mut Board, gc: &Gcode) -> (Axes, bool, boo
     (haxis, z_only, es.common.scara)
 }
 
-/// Positions after a successful cycle (homing position plus offset, delta trim, rotary delta actuator angles).
+/// Positions after a successful cycle (homing position plus offset, delta and SCARA trim, rotary delta actuator
+/// angles); `z_only` is the firmware's `home_in_z_only || is_scara` branch (X Y Z all marked homed).
 fn set_home_positions(es: &mut Endstops, b: &mut Board, haxis: Axes, z_only: bool) {
     let target = |h: &super::config::HomingAxis| f64::from(h.homing_position + h.home_offset);
     if z_only {
         let ideal: [f64; 3] = std::array::from_fn(|i| target(&es.homing[i]));
-        if es.common.delta {
+        if es.common.scara {
+            // Endstop trim through the arm solution: IK of the ideal position, minus trim, FK.
+            #[allow(clippy::cast_possible_truncation, reason = "the firmware's float positions")]
+            let ideal32 = ideal.map(|v| v as f32);
+            let trim = es.common.trim;
+            let real = b
+                .motion
+                .arm_inverse(ideal32)
+                .and_then(|a| b.motion.arm_forward([a[0] - trim[0], a[1] - trim[1], a[2] - trim[2]]))
+                .unwrap_or(ideal32);
+            let real = real.map(f64::from);
+            b.motion.reset_axis_position(&[(0, real[0]), (1, real[1]), (2, real[2])]);
+        } else if es.common.delta {
             b.motion.reset_axis_position(&[(0, ideal[0]), (1, ideal[1]), (2, ideal[2])]);
             let trim = es.common.trim;
             if trim.iter().any(|t| *t != 0.0) {
@@ -477,6 +516,7 @@ async fn move_to_origin(ctx: &Ctx, haxis: Axes) {
         code: 0,
         subcode: 0,
         args: smallvec![('X', 0.0), ('Y', 0.0), ('F', f)],
+        tool_word: false,
     };
     let mut null = Reply::new(Sink::Null);
     Box::pin(dispatch_gcode(ctx, Source::Internal, &gc, &mut null, true)).await;

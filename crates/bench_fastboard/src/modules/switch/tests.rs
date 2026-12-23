@@ -57,13 +57,11 @@ fn pin(name: &str) -> PinSpec {
     PinSpec::parse(name).expect("pin")
 }
 
-fn apply(rig: &mut Rig, switches: &mut Switches, line: &str) -> bool {
+fn apply(rig: &mut Rig, switches: &mut Switches, line: &str) {
     let gc = gcode(line);
-    let mut approx = false;
     for (i, action) in switches.matching(&gc) {
-        approx |= switches.list[i].apply(&mut rig.io, &gc, action);
+        switches.list[i].apply(&mut rig.io, &gc, action);
     }
-    approx
 }
 
 #[test]
@@ -85,7 +83,7 @@ fn configures_every_type_and_logs_like_the_firmware() {
 #[test]
 fn list_and_info_texts() {
     let (mut rig, mut switches, _) = setup(CONFIG);
-    let (text, _) = switches.command(&mut rig.io, "");
+    let text = switches.command(&mut rig.io, "");
     assert_eq!(
         text,
         "button:\n INPUT:PB3,momentary,OUTPUT_ON_COMMAND:M106 S255,OUTPUT_OFF_COMMAND:M107,\n\
@@ -97,35 +95,41 @@ fn list_and_info_texts() {
     );
     let (mut rig2, mut none, log) = setup("[general]\ngrbl_mode = false\n");
     assert_eq!(log, ["DEBUG: configure switches\n", "INFO: configure-switch: no switch section found\n"]);
-    assert_eq!(none.command(&mut rig2.io, "").0, "No switches found\n");
+    assert_eq!(none.command(&mut rig2.io, ""), "No switches found\n");
 }
 
 #[test]
 fn get_and_set_texts() {
     let (mut rig, mut switches, _) = setup(CONFIG);
-    assert_eq!(switches.command(&mut rig.io, "nope").0, "no such switch: nope\n");
-    assert_eq!(switches.command(&mut rig.io, "spindle").0, "switch spindle is 0\n");
-    assert_eq!(switches.command(&mut rig.io, "spindle on").0, "switch spindle set to: on\n");
+    assert_eq!(switches.command(&mut rig.io, "nope"), "no such switch: nope\n");
+    assert_eq!(switches.command(&mut rig.io, "spindle"), "switch spindle is 0\n");
+    assert_eq!(switches.command(&mut rig.io, "spindle on"), "switch spindle set to: on\n");
     assert!(switches.spindle_on());
     assert!(!rig.io.pins.level(pin("PI4").index), "inverted pin driven low when on");
-    assert_eq!(switches.command(&mut rig.io, "spindle 0").0, "switch spindle set to: 0\n");
+    assert_eq!(switches.command(&mut rig.io, "spindle 0"), "switch spindle set to: 0\n");
     assert!(!switches.spindle_on());
-    assert_eq!(switches.command(&mut rig.io, "button on").0, "unknown command set-state.\n");
-    assert_eq!(switches.command(&mut rig.io, "button 1").0, "unknown command set-value.\n");
-    assert_eq!(switches.command(&mut rig.io, "pwm 55").0, "switch pwm set to: 55\n");
+    assert_eq!(switches.command(&mut rig.io, "button on"), "unknown command set-state.\n");
+    assert_eq!(switches.command(&mut rig.io, "button 1"), "unknown command set-value.\n");
+    assert_eq!(switches.command(&mut rig.io, "pwm 55"), "switch pwm set to: 55\n");
     assert!((rig.io.pwm.duty[1] - 0.55).abs() < 1e-6);
     assert_eq!(
-        switches.command(&mut rig.io, "pwm").0,
+        switches.command(&mut rig.io, "pwm"),
         "switch pwm is 0\n",
         "hwpwm set-value quirk: state false"
     );
-    assert_eq!(switches.command(&mut rig.io, "pwm on").0, "switch pwm set to: on\n");
+    assert_eq!(switches.command(&mut rig.io, "pwm on"), "switch pwm set to: on\n");
     assert!((rig.io.pwm.duty[1] - 0.8).abs() < 1e-6, "default_on_value");
-    assert_eq!(switches.command(&mut rig.io, "pwm off").0, "switch pwm set to: off\n");
+    assert_eq!(switches.command(&mut rig.io, "pwm off"), "switch pwm set to: off\n");
     assert!((rig.io.pwm.duty[1] - 0.55).abs() < 1e-6, "off level is the switch value");
-    let (_, approx) = switches.command(&mut rig.io, "fan 64");
-    assert!(approx, "partial sigma-delta duty is approximated");
+    switches.command(&mut rig.io, "fan 64");
+    assert_eq!(switches.next_tick_us(), Some(1000));
+    rig.io.now_us = 1000;
+    switches.tick(&mut rig.io);
     assert!(rig.io.pins.get(&pin("PE1")));
+    assert_eq!(switches.next_tick_us(), Some(1500));
+    rig.io.now_us = 1500;
+    switches.tick(&mut rig.io);
+    assert!(!rig.io.pins.get(&pin("PE1")));
 }
 
 #[test]
@@ -156,7 +160,7 @@ fn matching_follows_letter_code_and_subcode() {
 #[test]
 fn gcode_actions_set_levels() {
     let (mut rig, mut switches, _) = setup(CONFIG);
-    assert!(apply(&mut rig, &mut switches, "M106 S255"), "S255 * 128 / 255 = 128 is a partial duty");
+    apply(&mut rig, &mut switches, "M106 S255");
     let fan = &switches.list[2];
     assert!(fan.state);
     let Kind::Output(o) = &fan.kind else { panic!("output") };
@@ -164,7 +168,7 @@ fn gcode_actions_set_levels() {
     assert_eq!(sd.pwm, 128);
     assert!(!switches.list[2].needs_wait(&gcode("M106 S255"), Action::On), "same value: no wait");
     assert!(switches.list[2].needs_wait(&gcode("M106 S100"), Action::On));
-    assert!(!apply(&mut rig, &mut switches, "M106 S0"));
+    apply(&mut rig, &mut switches, "M106 S0");
     assert!(!switches.list[2].state);
     assert!(!rig.io.pins.get(&pin("PE1")));
     apply(&mut rig, &mut switches, "M107");
@@ -255,4 +259,46 @@ fn configuration_errors() {
     let (_rig, switches, log) = setup(dup);
     assert_eq!(switches.list.len(), 1, "a PWM channel is allocated once");
     assert!(log.contains(&"ERROR: switch-config - Selected HWPWM output pin is not valid\n".to_owned()));
+}
+
+#[test]
+fn scheduled_edges_match_the_firmware_ticks_across_duty_changes() {
+    // Change the requested duty between ticks and before some pending edges.
+    // The accumulator and direction survive both PWM changes and direct pin writes.
+    let config = CONFIG.replace("fan.max_pwm = 128", "fan.max_pwm = 255");
+    let (mut rig, mut switches, _) = setup(&config);
+    let pin = pin("PE1");
+    let (mut accumulator, mut direction) = (0_i32, false);
+    for value in (0..256).map(|i| (i * 73) % 256) {
+        rig.io.now_us += 125;
+        switches.command(&mut rig.io, &format!("fan {value}"));
+        for _ in 0..19 {
+            let time = (rig.io.now_us / 500 + 1) * 500;
+            if switches.next_tick_us() == Some(time) {
+                rig.io.now_us = time;
+                switches.tick(&mut rig.io);
+            }
+            rig.io.now_us = time;
+            let output = match value {
+                0 => false,
+                255 => true,
+                _ => {
+                    if direction {
+                        accumulator -= 256 - value;
+                        direction = accumulator > 0;
+                    } else {
+                        accumulator += value;
+                        direction = accumulator >= 128;
+                    }
+                    direction
+                }
+            };
+            assert_eq!(rig.io.pins.get(&pin), output, "fan duty {value} at {time} us");
+        }
+        if value % 23 == 0 {
+            apply(&mut rig, &mut switches, "M107");
+            assert_eq!(switches.next_tick_us(), None);
+            assert!(!rig.io.pins.get(&pin));
+        }
+    }
 }

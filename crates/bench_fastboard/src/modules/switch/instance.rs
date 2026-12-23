@@ -5,8 +5,7 @@ use crate::gcode::{CommandLetter, Gcode};
 use crate::pins::{pwm_channel, PinSpec};
 use std::fmt::Write as _;
 
-/// Unsupported-feature name reported when a sigma-delta output is set to a partial value.
-pub(super) const SIGMA_DELTA_PARTIAL: &str = "sigmadeltapwm switch duty between 0 and 255 (pin held on)";
+use crate::modules::sigma_delta::{SdState, PERIOD_US};
 
 /// `ROUND2DP`: value times 100, rounded to an integer.
 pub(super) fn round2dp(value: f32) -> i32 {
@@ -35,31 +34,37 @@ pub(super) struct SigmaDelta {
     pub(super) pin: PinSpec,
     pub(super) max: i32,
     pub(super) pwm: i32,
+    wave: SdState,
+    last_tick: u64,
 }
 
 impl SigmaDelta {
-    /// `pwm(n)`; returns `true` when the level is approximated (partial duty).
-    pub(super) fn set_pwm(&mut self, io: &mut Io, value: i32) -> bool {
-        self.pwm = value.clamp(0, self.max);
-        match self.pwm {
-            0 => {
-                io.set_logical(&self.pin, false);
-                false
-            }
-            255 => {
-                io.set_logical(&self.pin, true);
-                false
-            }
-            _ => {
-                io.set_logical(&self.pin, true);
-                true
-            }
-        }
+    pub(super) fn deadline(&self) -> Option<u64> {
+        let ticks = self.wave.ticks_to_change(self.pwm)?;
+        self.last_tick.checked_add(ticks as u64)?.checked_mul(PERIOD_US)
     }
 
-    /// `set(bool)`.
-    pub(super) fn set(&mut self, io: &mut Io, value: bool) {
+    /// Called at the scheduled edge, or just before a command changes the duty mid-cycle.
+    pub(super) fn sync(&mut self, io: &mut Io) {
+        let now = io.now_us / PERIOD_US;
+        let elapsed = now - self.last_tick;
+        if elapsed > 0 && self.wave.ticks_to_change(self.pwm).is_some() {
+            // The engine stops at each deadline. In between, the accumulator changes linearly.
+            self.wave.advance(self.pwm, i32::try_from(elapsed).expect("sigma-delta edge interval"));
+            io.set_logical(&self.pin, self.wave.out);
+        }
+        self.last_tick = now;
+    }
+
+    fn set_pwm(&mut self, io: &mut Io, value: i32) {
+        self.sync(io);
+        self.pwm = value.clamp(0, self.max);
+    }
+
+    fn set(&mut self, io: &mut Io, value: bool) {
+        self.sync(io);
         self.pwm = -1;
+        self.wave.out = value;
         io.set_logical(&self.pin, value);
     }
 }
@@ -173,15 +178,16 @@ impl Switch {
                 };
                 io.pins.add_output(pin.index, pin.inverted);
                 let max = (cfg::int(keys, "max_pwm", 255).clamp(0, 255)) as i32;
-                let mut sd = SigmaDelta { pin, max, pwm: -1 };
+                let mut sd = SigmaDelta {
+                    pin,
+                    max,
+                    pwm: -1,
+                    wave: SdState::default(),
+                    last_tick: io.now_us / PERIOD_US,
+                };
                 value = cfg::int(keys, "startup_value", i64::from(max)) as f32;
                 if state {
-                    if sd.set_pwm(io, value as i32) {
-                        log.push(format!(
-                            "WARNING: {}: {SIGMA_DELTA_PARTIAL} is not emulated in fast mode\n",
-                            crate::engine::UNSUPPORTED
-                        ));
-                    }
+                    sd.set_pwm(io, value as i32);
                 } else {
                     sd.set(io, false);
                 }
@@ -285,30 +291,28 @@ impl Switch {
         s
     }
 
-    /// `request("set-state")`: `(accepted, approximated)`.
-    pub(super) fn set_state(&mut self, io: &mut Io, on: bool) -> (bool, bool) {
-        let Kind::Output(o) = &mut self.kind else { return (false, false) };
+    /// Whether the switch accepted a state change.
+    pub(super) fn set_state(&mut self, io: &mut Io, on: bool) -> bool {
+        let Kind::Output(o) = &mut self.kind else { return false };
         self.state = on;
-        let mut approx = false;
         match &mut o.output {
-            Output::SigmaDelta(sd) if on => approx = sd.set_pwm(io, o.value as i32),
+            Output::SigmaDelta(sd) if on => sd.set_pwm(io, o.value as i32),
             Output::SigmaDelta(sd) => sd.set(io, false),
             Output::Hwpwm { channel, .. } => {
                 io.set_duty(*channel, if on { o.default_on } else { o.value } / 100.0);
             }
             Output::Digital(pin) => io.set_logical(pin, on),
         }
-        (true, approx)
+        true
     }
 
-    /// `request("set-value")`: `(accepted, approximated)`.
-    pub(super) fn set_value(&mut self, io: &mut Io, value: f32) -> (bool, bool) {
-        let Kind::Output(o) = &mut self.kind else { return (false, false) };
+    /// Whether the switch accepted a value change.
+    pub(super) fn set_value(&mut self, io: &mut Io, value: f32) -> bool {
+        let Kind::Output(o) = &mut self.kind else { return false };
         o.value = value;
-        let mut approx = false;
         match &mut o.output {
             Output::SigmaDelta(sd) => {
-                approx = sd.set_pwm(io, value as i32);
+                sd.set_pwm(io, value as i32);
                 self.state = value > 0.0;
             }
             Output::Hwpwm { channel, .. } => {
@@ -321,7 +325,7 @@ impl Switch {
                 io.set_logical(pin, self.state);
             }
         }
-        (true, approx)
+        true
     }
 
     /// `on_halt(true)`.
@@ -352,20 +356,19 @@ impl Switch {
         }
     }
 
-    /// Applies a matched on/off G-code (after the wait); returns `true` when a level is approximated.
-    pub(super) fn apply(&mut self, io: &mut Io, gc: &Gcode, action: Action) -> bool {
-        let Kind::Output(o) = &mut self.kind else { return false };
-        let mut approx = false;
+    /// Applies a matched on/off G-code after the wait.
+    pub(super) fn apply(&mut self, io: &mut Io, gc: &Gcode, action: Action) {
+        let Kind::Output(o) = &mut self.kind else { return };
         match (action, &mut o.output) {
             (Action::On, Output::SigmaDelta(sd)) => {
                 if let Some(s) = gc.arg('S') {
                     let v = sigma_value(sd, s);
                     if v != sd.pwm {
-                        approx = sd.set_pwm(io, v);
+                        sd.set_pwm(io, v);
                         self.state = v > 0;
                     }
                 } else {
-                    approx = sd.set_pwm(io, o.value as i32);
+                    sd.set_pwm(io, o.value as i32);
                     self.state = o.value > 0.0;
                 }
             }
@@ -400,7 +403,6 @@ impl Switch {
                 }
             }
         }
-        approx
     }
 }
 

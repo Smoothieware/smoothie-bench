@@ -1,6 +1,6 @@
 //! HTTP/1.1 request parsing and static-file replies, byte-for-byte as the firmware's server writes them.
 
-use std::path::{Component, Path, PathBuf};
+use std::path::{Path, PathBuf};
 
 /// A parsed request head.
 #[derive(Debug)]
@@ -159,19 +159,21 @@ pub fn content_type(url: &str) -> &'static str {
     }
 }
 
-/// Maps a URL to a file under `sd_root/www`. Divergence from the firmware: `..` components (and NUL) are
-/// rejected so nothing outside the web root can be read.
+/// Maps a URL to a file under `sd_root/www` like the host build's `resolve_fatfs_path` on `/sd/www<url>`: `/`
+/// and `\` separate components, `.` is skipped, and `..` (always after `www`), `:` or a control character
+/// make the open fail (404).
 pub fn resolve(url: &str, sd_root: &Path) -> Option<PathBuf> {
     let url = if url == "/" { "/index.html" } else { url };
-    if !url.starts_with('/') || url.contains('\0') {
+    if !url.starts_with('/') {
         return None;
     }
     let mut path = sd_root.join("www");
-    for comp in Path::new(&url[1..]).components() {
-        match comp {
-            Component::Normal(c) => path.push(c),
-            Component::CurDir => {}
-            _ => return None,
+    for part in url.split(['/', '\\']).filter(|p| !p.is_empty()) {
+        if part.bytes().any(|c| c < b' ' || c == b':') || part == ".." {
+            return None;
+        }
+        if part != "." {
+            path.push(part);
         }
     }
     Some(path)

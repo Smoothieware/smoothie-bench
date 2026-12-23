@@ -119,6 +119,7 @@ third_party/SmoothieV2/Firmware/Hal/sdmmc/fatfs/ff.h
 third_party/SmoothieV2/Firmware/Hal/sdmmc/fatfs/ffconf.h
 third_party/SmoothieV2/Firmware/Hal/sdmmc/fatfs/integer.h
 third_party/SmoothieV2/Firmware/Hal/src/Adc3.h
+third_party/SmoothieV2/Firmware/Hal/src/QuadEncoder.h
 third_party/SmoothieV2/Firmware/Hal/src/Uart.h
 third_party/SmoothieV2/Firmware/Hal/src/leds.cpp
 third_party/SmoothieV2/Firmware/Hal/src/leds.h
@@ -180,6 +181,8 @@ third_party/SmoothieV2/Firmware/src/modules/tools/filamentdetector/FilamentDetec
 third_party/SmoothieV2/Firmware/src/modules/tools/filamentdetector/FilamentDetector.h
 third_party/SmoothieV2/Firmware/src/modules/tools/laser/Laser.cpp
 third_party/SmoothieV2/Firmware/src/modules/tools/laser/Laser.h
+third_party/SmoothieV2/Firmware/src/modules/tools/lathe/Lathe.cpp
+third_party/SmoothieV2/Firmware/src/modules/tools/lathe/Lathe.h
 third_party/SmoothieV2/Firmware/src/modules/tools/switch/Switch.cpp
 third_party/SmoothieV2/Firmware/src/modules/tools/switch/Switch.h
 third_party/SmoothieV2/Firmware/src/modules/tools/temperaturecontrol/PID_Autotuner.cpp

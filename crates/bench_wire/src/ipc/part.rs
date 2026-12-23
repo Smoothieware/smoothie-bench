@@ -44,6 +44,7 @@ impl Message for MainToSim {
             Self::DetachBoard { .. } => 3,
             Self::Command(_) => 4,
             Self::Query(_) => 5,
+            Self::CancelInspection { .. } => 7,
             Self::Quiesce => 6,
             Self::Shutdown { .. } => 9,
         }
@@ -57,6 +58,7 @@ impl Message for MainToSim {
             Self::DetachBoard { board_id } => to_body(board_id),
             Self::Command(command) => to_body(command),
             Self::Query(query) => to_body(query),
+            Self::CancelInspection { request_id } => to_body(request_id),
             Self::Quiesce => to_body(&()),
             Self::Shutdown { deadline_ms } => to_body(deadline_ms),
         }
@@ -75,6 +77,7 @@ impl Message for MainToSim {
                 from_body::<()>(body)?;
                 Self::Quiesce
             }
+            7 => Self::CancelInspection { request_id: from_body(body)? },
             9 => Self::Shutdown { deadline_ms: from_body(body)? },
             other => return Err(IpcError::UnknownKind(other)),
         })

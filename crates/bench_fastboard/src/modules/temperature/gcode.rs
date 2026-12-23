@@ -149,6 +149,8 @@ pub fn get_temp(t: &Temperatures, args: &str) -> String {
 enum Step {
     Done(bool),
     SetTemperature,
+    /// M303 for this control: run the autotuner (blocks the command thread until it ends).
+    Autopid,
 }
 
 fn handle_sync(b: &mut Board, index: usize, gc: &Gcode, reply: &mut Reply) -> Step {
@@ -163,7 +165,7 @@ fn handle_sync(b: &mut Board, index: usize, gc: &Gcode, reply: &mut Reply) -> St
         return Step::Done(false);
     }
     if code == 6 {
-        let Some(tool) = int_arg(gc, 'T') else { return Step::Done(false) };
+        let Some(tool) = int_arg(gc, 'T').filter(|_| gc.tool_word) else { return Step::Done(false) };
         if c.tool_id < 250 {
             c.active = tool == i32::from(c.tool_id);
         }
@@ -173,12 +175,10 @@ fn handle_sync(b: &mut Board, index: usize, gc: &Gcode, reply: &mut Reply) -> St
         let (designator, name, tool_id) = (c.designator.clone(), c.name.clone(), c.tool_id);
         return match int_arg(gc, 'P') {
             Some(p) if p == i32::from(tool_id) => {
-                // The autotuner (minutes of relay control on the command thread) is not emulated.
                 reply.print(format!(
                     "// Running autopid on ({designator}) {name}, toolid {tool_id}, control X to abort\n"
                 ));
-                b.unsupported("M303 PID autotune");
-                Step::Done(true)
+                Step::Autopid
             }
             Some(_) => Step::Done(false),
             None => {
@@ -296,6 +296,10 @@ pub async fn handle(ctx: &Ctx, gc: &Gcode, reply: &mut Reply) -> Handled {
                 set_temperature(ctx, index, gc, reply).await;
                 handled = true;
             }
+            Step::Autopid => {
+                super::autopid::run(ctx, index, gc, reply).await;
+                handled = true;
+            }
         }
     }
     Ok(handled)
@@ -329,6 +333,7 @@ async fn set_temperature(ctx: &Ctx, index: usize, gc: &Gcode, reply: &mut Reply)
         let adc = c.sensor.channel().map_or(0, |ch| t.adc_of(ch));
         let fresh = match &c.sensor {
             super::thermistor::Sensor::Thermistor(th) => th.adc_to_temperature(adc),
+            super::thermistor::Sensor::Max31855(m) => m.last(),
             super::thermistor::Sensor::Dummy => -1.0,
         };
         c.last_reading.is_infinite() && fresh.is_infinite()

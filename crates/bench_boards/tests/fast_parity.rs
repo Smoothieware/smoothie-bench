@@ -12,10 +12,16 @@ mod live;
 
 mod fast_common;
 
+mod fast_parity_zprobe;
+
+mod fast_parity_compare;
+
 use bench_boards::harness::FleetRunner;
 use bench_types::firmware::BoardEmulation;
 use fast_common::{fastboard, start_one, Console};
+use fast_parity_compare::{autotune_close, normalise};
 use live::{card_root, declarations, definition, firmware, generated_card};
+use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
 /// Commands every machine answers; `{` lines are sent as-is.
@@ -180,15 +186,45 @@ const COMMON: &[&str] = &[
     "nonsense_command",
 ];
 
+thread_local! {
+    /// A subroutine definition is open on the console (see `exchange`).
+    static DEFINING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
 /// One exchange: sends `line`, then the unknown command `parity_end_<n>` as a marker, grants time and reads until
 /// the marker's error line arrived; returns what came before it (a slow reply can never slip into the next one).
 fn exchange(fleet: &mut FleetRunner, console: &mut Console, line: &str, n: usize) -> String {
     let marker = format!("parity_end_{n}");
     let before = console.text.len();
+    // While a subroutine is being defined (`o N sub` .. `o N endsub`) every non-`o` line, a marker included, is
+    // stored as a line of the subroutine: send the line alone and read for a second instead.
+    let defining = DEFINING.with(std::cell::Cell::get);
+    let words: Vec<&str> = line.split_whitespace().collect();
+    if words.first() == Some(&"o") && words.len() == 3 {
+        if words[2] == "sub" && !defining {
+            DEFINING.with(|d| d.set(true));
+        } else if words[2] == "endsub" {
+            DEFINING.with(|d| d.set(false));
+        }
+    }
+    if defining || DEFINING.with(std::cell::Cell::get) {
+        if let Err(e) = console.try_send(&[line]) {
+            return format!("<console closed: {}>\n{}", e.kind(), post_mortem(fleet));
+        }
+        let until = Instant::now() + Duration::from_secs(1);
+        while Instant::now() < until {
+            fleet.follow(100_000, 20);
+            console.read();
+        }
+        return console.text[before..].to_string();
+    }
+    // A suspend finishes (`suspend_part2`) after two idle passes of the command thread (100 ms without a line
+    // each): let the board idle before the marker, as a host waiting for the pause would.
+    let settle = line == "M600" || line == "suspend";
     // Instant queries are answered when the command thread goes idle (`handle_query`), so a line sent in the same
     // write would overtake the answer: send them alone and let the board idle before the marker.
     let query = line == "?" || line.starts_with("$I") || line.starts_with("$S");
-    let sent = if query {
+    let sent = if query || settle {
         console.try_send(&[line]).and_then(|()| {
             let idle = Instant::now() + Duration::from_millis(500);
             while Instant::now() < idle {
@@ -203,7 +239,11 @@ fn exchange(fleet: &mut FleetRunner, console: &mut Console, line: &str, n: usize
     if let Err(e) = sent {
         return format!("<console closed: {}>\n{}", e.kind(), post_mortem(fleet));
     }
-    let deadline = Instant::now() + Duration::from_secs(120);
+    // An autotune (minutes of simulated heating) or a probing calibration runs on the firmware in real time, or slower
+    // on a loaded host.
+    let long = ["M303", "G29", "G31", "G32"].iter().any(|code| line.starts_with(code));
+    let wait = if long { Duration::from_mins(10) } else { Duration::from_mins(2) };
+    let deadline = Instant::now() + wait;
     while Instant::now() < deadline {
         fleet.follow(100_000, 20);
         console.read();
@@ -237,7 +277,7 @@ fn sweep(emulation: BoardEmulation, root: &std::path::Path, lines: &[&str], salt
     let mut fleet = start_one(&executable, root, emulation, salt);
     let deadline = Instant::now() + Duration::from_secs(90);
     while !fleet.wait_http_all(Duration::from_millis(200)) {
-        assert!(Instant::now() < deadline, "{emulation:?} never answered HTTP");
+        assert!(Instant::now() < deadline, "{emulation:?} never answered HTTP {}", post_mortem(&mut fleet));
         fleet.follow(200_000, 20);
     }
     for _ in 0..50 {
@@ -247,24 +287,18 @@ fn sweep(emulation: BoardEmulation, root: &std::path::Path, lines: &[&str], salt
         fleet.channels[0].request_hello();
         fleet.follow(100_000, 50);
     }
+    DEFINING.with(|d| d.set(false));
     let mut console = Console::open(fleet.ws[0]);
     exchange(&mut fleet, &mut console, "", 0);
     let replies =
         lines.iter().enumerate().map(|(n, l)| exchange(&mut fleet, &mut console, l, n + 1)).collect();
-    fleet.stop();
+    // PARITY_BOOT_LOG=<prefix> keeps what the board printed on its terminal (boot messages included).
+    if let Ok(prefix) = std::env::var("PARITY_BOOT_LOG") {
+        fleet.outputs[0].drain();
+        let _ = std::fs::write(format!("{prefix}-{emulation:?}.txt"), fleet.outputs[0].lines().join("\n"));
+    }
+    assert!(fleet.stop(), "clean stop of {emulation:?}");
     replies
-}
-
-/// Text that differs between two runs of the same board: free memory, the clock, the build.
-fn normalise(line: &str, reply: &str) -> String {
-    let volatile = |l: &str| {
-        (line == "mem" && !l.trim().is_empty())
-            || (line == "date")
-            || l.starts_with("Build version")
-            || l.contains("FIRMWARE_VERSION_URL")
-            || l.starts_with("Build date")
-    };
-    reply.lines().filter(|l| !volatile(l)).map(str::trim_end).collect::<Vec<_>>().join("\n")
 }
 
 fn parity(template: &str, extra: &[&str], salt: u64) {
@@ -272,36 +306,69 @@ fn parity(template: &str, extra: &[&str], salt: u64) {
 }
 
 fn parity_with(template: &str, base: &[&str], extra: &[&str], salt: u64) {
+    let kind = if std::ptr::eq(base, COMMON) { "" } else { "-args" };
+    parity_cfg(&format!("{template}{kind}"), template, base, extra, salt, &|c: String| c, &[]);
+}
+
+/// `parity_with` on a card whose `config.ini` is passed through `edit`, with `seed` files (SD-relative path,
+/// bytes) written to both cards; the report is `<label>.txt`.
+fn parity_cfg(
+    label: &str,
+    template: &str,
+    base: &[&str],
+    extra: &[&str],
+    salt: u64,
+    edit: &dyn Fn(String) -> String,
+    seed: &[(&str, &[u8])],
+) {
     // PARITY_ONLY="cmd1;cmd2" replaces the command list (to reproduce one difference quickly).
     let only = std::env::var("PARITY_ONLY").ok();
     let lines: Vec<&str> = match &only {
         Some(list) => list.split(';').collect(),
         None => base.iter().chain(extra).copied().collect(),
     };
-    let files = generated_card(&definition(template), &|c: String| c);
-    let exact_root = card_root(&format!("parity-exact-{template}"), &files);
-    let fast_root = card_root(&format!("parity-fast-{template}"), &files);
+    let files = generated_card(&definition(template), edit);
+    let exact_root = card_root(&format!("parity-exact-{label}"), &files);
+    let fast_root = card_root(&format!("parity-fast-{label}"), &files);
+    for (path, bytes) in seed {
+        for root in [&exact_root, &fast_root] {
+            std::fs::write(root.join("board0").join("sd").join(path), bytes).unwrap();
+        }
+    }
     let exact = sweep(BoardEmulation::Exact, &exact_root, &lines, salt);
     let fast = sweep(BoardEmulation::Fast, &fast_root, &lines, salt ^ 0xfa57);
+    assert_eq!(exact.len(), lines.len(), "{label}: missing native replies");
+    assert_eq!(fast.len(), lines.len(), "{label}: missing Fast replies");
     let _ = std::fs::remove_dir_all(&exact_root);
     let _ = std::fs::remove_dir_all(&fast_root);
     let mut report = String::new();
     let mut differ = Vec::new();
+    let mut tuned = false;
     for ((line, e), f) in lines.iter().zip(&exact).zip(&fast) {
-        let same = normalise(line, e) == normalise(line, f);
+        let tunes = line.starts_with("M303") && e.contains("Starting PID Autotune");
+        tuned |= tunes;
+        let same = if tunes || (tuned && line.starts_with("M301")) {
+            autotune_close(&normalise(line, e), &normalise(line, f))
+        } else {
+            normalise(line, e) == normalise(line, f)
+        };
         if !same {
             differ.push(*line);
         }
         let mark = if same { "same" } else { "DIFF" };
-        report.push_str(&format!("=== {mark} {line}\n--- exact\n{e}--- fast\n{f}\n"));
+        let observation = serde_json::json!({
+            "type": "result", "suite": label, "input": line, "native": e, "fast": f,
+            "raw_equal": e == f, "accepted": same,
+        });
+        println!("{observation}");
+        let _ = write!(report, "=== {mark} {line}\n--- exact\n{e}--- fast\n{f}\n");
     }
     if let Ok(out) = std::env::var("PARITY_OUT") {
-        let kind = if std::ptr::eq(base, COMMON) { String::new() } else { "-args".to_owned() };
-        let path = std::path::Path::new(&out).join(format!("{template}{kind}.txt"));
+        let path = std::path::Path::new(&out).join(format!("{label}.txt"));
         std::fs::write(&path, &report).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     }
     println!(
-        "PARITY {template} ({} base lines): {} of {} commands differ: {differ:?}",
+        "PARITY {label} ({} base lines): {} of {} commands differ: {differ:?}",
         base.len(),
         differ.len(),
         lines.len()
@@ -309,13 +376,111 @@ fn parity_with(template: &str, base: &[&str], extra: &[&str], salt: u64) {
     for block in report.split("=== ").filter(|b| b.starts_with("DIFF")) {
         println!("=== {block}");
     }
-    assert!(differ.is_empty(), "{template}: {} commands answer differently: {differ:?}", differ.len());
+    if label.starts_with("slave-") && only.is_none() {
+        let expected = match label {
+            "slave-limit" => "limit must not be enabled",
+            "slave-open" => "was not triggered",
+            "slave-closed" => "already triggered",
+            _ => unreachable!(),
+        };
+        assert!(exact[1].contains(expected), "{exact:?}");
+        assert_eq!(fast, exact);
+    }
+    if label == "slaved-axis" && only.is_none() {
+        assert!(exact[0].contains("has not been homed"), "{exact:?}");
+        assert!(exact[3].contains("has no assigned endstop"), "{exact:?}");
+        assert_eq!(fast, exact);
+    }
+    assert!(differ.is_empty(), "{label}: {} commands answer differently: {differ:?}", differ.len());
 }
 
 #[test]
 #[ignore = "needs the staged firmware and the fast board binary"]
 fn parity_mill() {
     parity("mill_3axis_300", &["G28", "M114", "G30", "G38.2 Z-200 F100", "M114"], 0x9a1);
+}
+
+#[test]
+#[ignore = "needs the staged firmware and the fast board binary"]
+fn parity_slaved_axis() {
+    let commands = ["G28.7 X0", "G28.7 Y0", "G28.3 X0", "G28.7 X1", "G28.5 X0", "G28.7 X0", "M114"];
+    parity_cfg("slaved-axis", "mill_3axis_300", &[], &commands, 0x9bf, &paired_motor, &[]);
+}
+
+fn paired_motor(c: String) -> String {
+    let mut config = c
+        .lines()
+        .map(
+            |line| {
+                if line.trim_start().starts_with("alpha.driver") {
+                    "alpha.driver = tmc2590"
+                } else {
+                    line
+                }
+            },
+        )
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(config.contains("alpha.driver = tmc2590"));
+    config = config.replace("[actuator]", "[actuator]\ndelta.slaved_to = alpha\ndelta.driver = tmc2590\ndelta.step_pin = PE2\ndelta.dir_pin = PE3");
+    assert!(config.contains("delta.slaved_to"));
+    config.push_str("\n[tmc2590]\nalpha.step_interpolation = false\ndelta.step_interpolation = false\n");
+    config
+}
+
+#[test]
+#[ignore = "needs the staged firmware and the fast board binary"]
+fn parity_slaved_axis_switches() {
+    check_secondary_switch("slave-open", "PF4!", false, 0x9c1);
+}
+
+#[test]
+#[ignore = "needs the staged firmware and the fast board binary"]
+fn parity_secondary_triggered() {
+    check_secondary_switch("slave-closed", "PF4", false, 0x9c2);
+}
+
+#[test]
+#[ignore = "native firmware exits with signal 11 on startup with a secondary limit"]
+fn parity_secondary_limit() {
+    check_secondary_switch("slave-limit", "PF4!", true, 0x9c0);
+}
+
+fn check_secondary_switch(label: &str, pin: &str, limit: bool, salt: u64) {
+    parity_cfg(
+        label,
+        "mill_3axis_300",
+        &[],
+        &["G28.3 X0", "G28.7 X0", "M114"],
+        salt,
+        &|c| {
+            paired_motor(c).replace("[endstops]", &format!(
+                "[endstops]\naux.enable = true\naux.axis = A\naux.pin = {pin}\naux.limit_enable = {limit}\nminx.slow_rate = 20"
+            ))
+        },
+        &[],
+    );
+}
+
+#[test]
+#[ignore = "needs the staged firmware and the fast board binary"]
+fn parity_transfer_refusals() {
+    let commands = [
+        "dl",
+        "dl /sd/test.bin",
+        "dl /sd/test.bin 20",
+        "ed",
+        "ed a a",
+        "ed /sd/a /sd/config.ini",
+        "M104 S40",
+        "dl /sd/test.bin 20",
+        "ed",
+        "ry",
+        "M104 S0",
+        "dl /sd/test.bin 20",
+        "M114",
+    ];
+    parity_cfg("transfer-refusals", "corexy_printer_250", &[], &commands, 0x9be, &|c| c, &[]);
 }
 
 #[test]
@@ -452,6 +617,18 @@ const ARGS: &[&str] = &[
     "M114",
     "suspend",
     "resume",
+    "help -h",
+    "get -h",
+    "$J -h",
+    "o -h",
+    "play -h",
+    "modules -h",
+    "setregs -h",
+    "net -h",
+    "version -h",
+    "config-get -h",
+    "mem -h",
+    "echo -h",
     "M30",
 ];
 
@@ -459,4 +636,63 @@ const ARGS: &[&str] = &[
 #[ignore = "needs the staged firmware and the fast board binary"]
 fn parity_mill_args() {
     parity_with("mill_3axis_300", ARGS, &[], 0x9a5);
+}
+
+/// Printer-only commands with arguments on a board that is not halted: PID autotune of the hotend and bed
+/// (short look-back so each run ends in well under the 120 s reply deadline), then the loaded factors.
+const PRINTER_ARGS: &[&str] =
+    &["M303", "M303 P5", "M303 P0 S100 L1", "M301", "M303 P254 S60 L1 C9", "M301", "M105", "M114"];
+
+#[test]
+#[ignore = "needs the staged firmware and the fast board binary"]
+fn parity_printer_args() {
+    parity_with("corexy_printer_250", PRINTER_ARGS, &[], 0x9a6);
+}
+
+#[test]
+#[ignore = "staged boards, three independent boots per mode"]
+fn saved_override_survives_restart_and_deletion() {
+    use BoardEmulation::{Exact, Fast};
+
+    let files = generated_card(&definition("mill_3axis_300"), &|c| c);
+    let phases: [&[&str]; 3] = [
+        &["M92", "M92 X200", "M92", "M500", "M503"],
+        &["M92", "M501", "M92", "M502", "M92"],
+        &["M92", "M501", "M92"],
+    ];
+    let mut runs = Vec::new();
+    for mode in [Exact, Fast] {
+        let root = card_root(&format!("persistence-{mode:?}"), &files);
+        let sd = root.join("board0/sd");
+        let mut history = Vec::new();
+        for (i, commands) in phases.iter().enumerate() {
+            let replies = sweep(mode, &root, commands, 34000 + i as u64 + 3 * u64::from(mode == Fast));
+            let saved = match std::fs::read_to_string(sd.join("config-override")) {
+                Ok(text) => Some(text),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                Err(e) => panic!("{e}"),
+            };
+            for (file, contents) in &files {
+                assert_eq!(std::fs::read(sd.join(file)).unwrap(), contents.as_bytes());
+            }
+            let row = serde_json::json!({"type":"result","case":"persistence","mode":mode,
+                "boot":i,"commands":commands,"replies":replies,"override":saved});
+            println!("{row}");
+            history.push((replies, saved));
+        }
+        std::fs::remove_dir_all(&root).unwrap();
+        runs.push(history);
+    }
+    for history in &runs {
+        assert!(history[0].1.as_ref().unwrap().contains("M92 X200."));
+        assert!(history[1].1.is_none() && history[2].1.is_none());
+        for (boot, index) in [(0, 0), (1, 0), (2, 0), (2, 2)] {
+            assert!(history[boot].0[index].contains("X:400."));
+        }
+        for (boot, index) in [(0, 2), (1, 2), (1, 4)] {
+            assert!(history[boot].0[index].contains("X:200."));
+        }
+        assert!(history[2].0[1].contains("failed to load"));
+    }
+    assert_eq!(runs[0], runs[1], "replies and saved override bytes");
 }

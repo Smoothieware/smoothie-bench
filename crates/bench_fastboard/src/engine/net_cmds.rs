@@ -41,12 +41,36 @@ pub fn net(ctx: &Ctx, args: &str, reply: &mut Reply) {
     }
     if netstat {
         reply.print("\nNetstat...\n");
-        ctx.with(|b| b.unsupported("net -n socket table (FreeRTOS+TCP internals)"));
+        reply.print(ctx.with(|b| socket_table(b.consoles.len(), b.io.now_us)));
     }
     if kill {
         ABORTED.store(true, Ordering::Relaxed);
         ctx.with(|b| b.unsupported("net -k (the fast board keeps its HTTP and WebSocket ports open)"));
     }
+}
+
+/// `netstat` (`Hal/network/src/netstat.cpp`) as the exact board shows it: the HTTP listener on port 80 (its
+/// keep-alive age is the time since boot, in ms ticks) and one established connection per open WebSocket
+/// console (the consoles share port 80 through the HTTP upgrade). The bench's NAT picks the remote ports,
+/// which the fast board does not see: they print as 0.
+fn socket_table(consoles: usize, now_us: u64) -> String {
+    use std::fmt::Write as _;
+    let age = (now_us / 1000).min(999_999);
+    let mut text = String::from("Prot Port IP-Remote         : Port R/T Status        Alive   tmout Child\n");
+    let _ = writeln!(
+        text,
+        "TCP {:5} {:<16}ip:{:5} {}/{} {:<13.13} {:6} {:6} {}/12",
+        80, "0.0.0.0", 0, 0, 0, "eTCP_LISTEN", age, 0, consoles
+    );
+    for _ in 0..consoles {
+        let _ = writeln!(
+            text,
+            "TCP {:5} {:<16}ip:{:5} {}/{} {:<13.13} {:6} {:6}",
+            80, "10.0.2.2", 0, 1, 1, "eESTABLISHED", 0, 100
+        );
+    }
+    let _ = writeln!(text, "Total: {} sockets", consoles + 1);
+    text
 }
 
 /// `ntp`: the lookup of `pool.ntp.org` fails behind the bench's network.

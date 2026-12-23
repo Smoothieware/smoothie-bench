@@ -19,6 +19,35 @@ pub async fn handle(ctx: &Ctx, gc: &Gcode, reply: &mut Reply) -> Handled {
 async fn handle_g(ctx: &Ctx, gc: &Gcode, reply: &mut Reply) -> Handled {
     match gc.code {
         0..=3 => motion_command(ctx, gc).await,
+        33 if ctx.with(|b| b.io.channel.encoder.is_some()) => {
+            if gc.subcode != 0 { return Err("Use Exact emulation for encoder-following G33.1".into()); }
+            let pitch = gc.arg('K').ok_or("K argument required")?.abs();
+            let z = gc.arg('Z').ok_or("Z axis required")?;
+            if !pitch.is_finite() || pitch == 0.0 { return Err("K argument cannot be 0".into()); }
+            ctx.wait_idle().await;
+            let (_, _, turn, rpm) = ctx.with(|b| b.io.channel.encoder).ok_or("No spindle encoder")?;
+            if rpm <= 0.0 { return Err("Spindle must be running".into()); }
+            let limits = ctx.with(|b| b.motion.settings_report());
+            let feed = f64::from(rpm * pitch) / 60.0;
+            if [limits.axis_max_speed[2], limits.max_speed, limits.actuator_max_rate.get(2).copied().unwrap_or_default()]
+                .into_iter().any(|limit| limit > 0.0 && feed > limit) {
+                return Err("Current spindle speed and pitch exceed the Z feed limit".into());
+            }
+            ctx.wait_until(|b| b.halted || b.io.channel.encoder.is_none_or(|(_, _, n, speed)|
+                n.wrapping_sub(turn) >= 2 || speed <= 0.0)).await;
+            let speed = ctx.with(|b| b.io.channel.encoder.map_or(0.0, |sample| sample.3));
+            if ctx.with(|b| b.halted) || (speed - rpm).abs() > rpm * 0.05 {
+                return Err("Spindle speed stability was not within 5% tolerance".into());
+            }
+            let mut line = gc.clone();
+            line.code = 1;
+            line.args.clear();
+            line.args.push(('Z', z));
+            line.args.push(('F', rpm * pitch));
+            let result = motion_command(ctx, &line).await;
+            ctx.wait_idle().await;
+            result
+        }
         4 => {
             dwell(ctx, gc).await;
             Ok(true)

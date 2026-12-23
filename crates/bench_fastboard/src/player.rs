@@ -21,10 +21,6 @@ const MAX_LINE: usize = 129;
 struct Suspended {
     /// `suspend_part2` has run (until then only `suspended` is set).
     saved: bool,
-    /// X Y Z in the WCS (`saved_position`).
-    position: [f32; 3],
-    /// Extruder actuator, E position and selection (`save_state`).
-    extruders: Vec<(usize, f64, bool)>,
     /// Temperature controls switched off by the suspend and their targets (`saved_temperatures`).
     temperatures: Vec<(usize, f32)>,
     /// An SD print was playing (`was_playing_file`).
@@ -49,10 +45,13 @@ pub struct Player {
     done: Option<ConsoleId>,
     done_timed: bool,
     suspended: Option<Suspended>,
-    /// `suspend_part2` waits for the command thread to be idle (`suspend_loops`).
-    suspend_pending: bool,
+    /// `suspend_loops`: idle command-loop passes (100 ms without a line each) left before `suspend_part2`.
+    suspend_loops: u8,
     /// `[player] leave_heaters_on_suspend`.
     leave_heaters_on: bool,
+    /// X Y Z in the WCS saved by the last completed suspend (`saved_position`, zero until then).
+    saved_position: [f32; 3],
+
     /// `[player] after_suspend_gcode` (`_` replaced by spaces).
     after_suspend_gcode: String,
     /// `[player] before_resume_gcode`.
@@ -73,7 +72,16 @@ impl Player {
 
     /// A suspend waits for the command loop to be idle to finish (`in_command_ctx(idle)`).
     pub fn suspend_pending(&self) -> bool {
-        self.suspend_pending
+        self.suspended.is_some() && self.suspend_loops > 0
+    }
+
+    /// One idle pass of the command loop (`in_command_ctx(true)`): true when `suspend_part2` is due.
+    pub fn idle_pass(&mut self) -> bool {
+        if !self.suspend_pending() {
+            return false;
+        }
+        self.suspend_loops -= 1;
+        self.suspend_loops == 0
     }
 
     /// The command loop should take a line (or deliver `Done printing file`).
@@ -346,13 +354,11 @@ fn suspend(ctx: &Ctx, args: &str, reply: &mut Reply) {
         }
         b.player.suspended = Some(Suspended {
             saved: false,
-            position: [0.0; 3],
-            extruders: Vec::new(),
             temperatures: Vec::new(),
             was_playing,
             leave_heaters_on: args == "l" || args == "h",
         });
-        b.player.suspend_pending = true;
+        b.player.suspend_loops = 2;
     });
 }
 
@@ -361,7 +367,7 @@ fn suspend(ctx: &Ctx, args: &str, reply: &mut Reply) {
 /// `after_suspend_gcode`.
 pub async fn suspend_part2(ctx: &Ctx) {
     ctx.with(|b| {
-        b.player.suspend_pending = false;
+        b.player.suspend_loops = 0;
         b.broadcast("// Waiting for queue to empty (Host must stop sending)...\n");
     });
     ctx.wait_idle().await;
@@ -376,15 +382,14 @@ pub async fn suspend_part2(ctx: &Ctx) {
         #[allow(clippy::cast_possible_truncation)]
         let mcs = [m[0] as f32, m[1] as f32, m[2] as f32];
         let position = b.robot.mcs_to_wcs(mcs);
-        let extruders = b.modules.extruders.save_state(&b.motion);
+        b.modules.extruders.save_state(&b.motion);
+        b.player.saved_position = position;
         b.robot.push_state();
         let keep =
             b.player.leave_heaters_on || b.player.suspended.as_ref().is_some_and(|s| s.leave_heaters_on);
         let temperatures = if keep { Vec::new() } else { b.modules.temperatures.suspend_heaters(&mut b.io) };
         if let Some(s) = b.player.suspended.as_mut() {
             s.saved = true;
-            s.position = position;
-            s.extruders = extruders;
             s.temperatures = temperatures;
         }
         Some(b.player.after_suspend_gcode.clone())
@@ -477,14 +482,21 @@ async fn resume(ctx: &Ctx, reply: &mut Reply) {
         b.robot.absolute = true;
         abs_mode
     });
-    let mut gc = Gcode { letter: CommandLetter::G, code: 0, subcode: 0, args: smallvec::SmallVec::new() };
-    gc.args.extend([('X', saved.position[0]), ('Y', saved.position[1]), ('Z', saved.position[2])]);
+    let mut gc = Gcode {
+        letter: CommandLetter::G,
+        code: 0,
+        subcode: 0,
+        args: smallvec::SmallVec::new(),
+        tool_word: false,
+    };
+    let p = ctx.with(|b| b.player.saved_position);
+    gc.args.extend([('X', p[0]), ('Y', p[1]), ('Z', p[2])]);
     let mut null = Reply::new(crate::engine::Sink::Null);
     Box::pin(crate::engine::dispatch::dispatch_gcode(ctx, Source::Internal, &gc, &mut null, false)).await;
     ctx.wait_idle().await;
     ctx.with(|b| {
         b.robot.absolute = abs_mode;
-        b.modules.extruders.restore_state(&mut b.motion, &saved.extruders);
+        b.modules.extruders.restore_state(&mut b.motion);
         if b.halted {
             reply.print("Resume aborted by kill\n");
             return;

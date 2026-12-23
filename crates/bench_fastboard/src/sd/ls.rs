@@ -63,14 +63,13 @@ pub(super) fn ls(card: &SdCard, params: &mut String, out: &mut CommandOutput) {
         Err(e) => return fail(out, e.fresult()),
     };
     let Ok(read) = std::fs::read_dir(&host) else { return fail(out, 5) };
-    let mut entries: Vec<(String, Metadata)> = read
+    let entries: Vec<(String, Metadata)> = read
         .flatten()
         .filter_map(|e| {
             let meta = std::fs::symlink_metadata(e.path()).ok()?;
             (meta.is_dir() || meta.is_file()).then(|| (e.file_name().to_string_lossy().into_owned(), meta))
         })
         .collect();
-    entries.sort_by(|a, b| a.0.cmp(&b.0));
     let (mut files, mut bytes, mut dirs) = (0_u64, 0_u64, 0_u64);
     for (name, meta) in &entries {
         if simple {
@@ -94,7 +93,9 @@ pub(super) fn ls(card: &SdCard, params: &mut String, out: &mut CommandOutput) {
     }
     out.ok = simple;
     if !simple {
+        // `DWORD p1` sums the sizes in 32 bits.
+        let bytes = bytes % (1 << 32);
         out.say(&format!("{files:>4} File(s),{bytes:>10} bytes total\n{dirs:>4} Dir(s)"));
-        out.say(&format!(", {:>10} bytes free\n", card.free_bytes));
+        out.say(&format!(", {:>10} bytes free\n", card.free_bytes()));
     }
 }

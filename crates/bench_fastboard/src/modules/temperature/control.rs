@@ -1,6 +1,7 @@
 //! One `[temperature control.<name>]` (`TemperatureControl.cpp`): configuration with the Prime defaults, the
 //! sigma-delta heater output, the 20 Hz sensor tick with PID or bang-bang control, `set_desired_temperature` and
 //! the 1 Hz runaway check with its exact messages.
+use super::max31855::Max31855;
 use super::thermistor::{Sensor, Thermistor};
 use crate::cfg::{self, Keys};
 use crate::pins::PinSpec;
@@ -166,13 +167,15 @@ fn defaults(name: &str) -> (&'static str, &'static str, &'static str, i64) {
 }
 
 impl Control {
-    /// `TemperatureControl::configure`. `allocated(index)` tells whether a pin is already taken; `adcs` lists
+    /// `TemperatureControl::configure`. `allocated(index)` tells whether a pin is already taken; `spi` is the
+    /// channel of the shared MAX31855 bus once one sensor set it up; `adcs` lists
     /// ADC channels already used. `None` when the sensor fails (the caller prints the failure line).
     pub fn configure(
         name: &str,
         keys: &Keys,
         allocated: &dyn Fn(u8) -> bool,
         adcs: &[u8],
+        spi: &mut Option<i64>,
         log: &mut Vec<String>,
     ) -> Option<Self> {
         let (def_heater, def_adc, def_desig, def_id) = defaults(name);
@@ -209,11 +212,13 @@ impl Control {
                 Sensor::Thermistor(Box::new(t))
             }
             "max31855" => {
-                log.push(format!(
-                    "WARNING: {}: max31855 sensor is not emulated in fast mode\n",
-                    crate::engine::UNSUPPORTED
-                ));
-                Sensor::Dummy
+                let Some(m) = Max31855::configure(keys, allocated, spi, log) else {
+                    log.push(format!(
+                        "ERROR: configure-temperature: {name} sensor {sensor_type} failed to configure\n"
+                    ));
+                    return None;
+                };
+                Sensor::Max31855(m)
             }
             _ => Sensor::Dummy,
         };

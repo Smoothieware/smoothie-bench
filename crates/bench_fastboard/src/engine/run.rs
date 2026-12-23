@@ -75,6 +75,7 @@ pub async fn run(options: setup::Options) -> Result<(), String> {
         }
         settle(&board, &wake, &command).await;
         status::answer_queries(&mut board.borrow_mut());
+        controls::report_reads(&mut board.borrow_mut());
         let limit = time_limit(&board.borrow(), &options, started);
         let can_advance = {
             let b = board.borrow();

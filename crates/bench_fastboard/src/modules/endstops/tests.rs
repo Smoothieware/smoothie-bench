@@ -47,7 +47,12 @@ pub(in crate::modules) struct Rig {
 
 /// Builds a board from `MACHINE` plus `extra` config text; returns the rig and the boot log of the modules.
 pub(in crate::modules) fn board(extra: &str) -> (Rig, Vec<String>) {
-    let cfg = Cfg::parse(format!("{MACHINE}{extra}").as_bytes());
+    board_text(&format!("{MACHINE}{extra}"))
+}
+
+/// Builds a board from the whole config text.
+pub(in crate::modules) fn board_text(text: &str) -> (Rig, Vec<String>) {
+    let cfg = Cfg::parse(text.as_bytes());
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().expect("runtime");
     let guard = rt.enter();
     let (ours, peer) = tokio::net::UnixDatagram::pair().expect("socket pair");
@@ -404,8 +409,59 @@ fn hard_limit_halts_a_move_and_rearms_when_cleared() {
     rig.force_at(later, z, Some(true));
     assert_eq!(
         rig.board.borrow().modules.endstops.as_ref().expect("endstops").status,
+        super::Status::LimitTriggered
+    );
+    rig.force_at(later + 10_000, z, Some(true));
+    assert_eq!(
+        rig.board.borrow().modules.endstops.as_ref().expect("endstops").status,
         super::Status::NotHoming
     );
+}
+
+#[test]
+fn held_limit_uses_the_moving_motor_even_when_the_queue_returns_home() {
+    let (mut rig, _) = board(ENDSTOPS);
+    let z = pin("PF3");
+    rig.force_at(0, z, Some(false));
+    rig.run_line("G1 X1 F600");
+    rig.run_line("M400");
+    assert!(!rig.board.borrow().halted, "Z is stationary");
+    rig.run_line("G1 Z10 F600");
+    rig.run_line("G1 Z0 F600");
+    rig.run_line("M400");
+    let b = rig.board.borrow();
+    assert!(b.halted);
+    assert!(b.machine_xyz()[2] < 0.2);
+}
+
+#[test]
+fn hard_limit_pulse_between_samples_does_not_halt() {
+    let (mut rig, _) = board(ENDSTOPS);
+    let z = pin("PF3");
+    rig.model(move |b| vec![(z, !(501_000..505_000).contains(&b.io.now_us))]);
+    rig.run_line("G1 Z10 F600");
+    rig.run_line("M400");
+    let b = rig.board.borrow();
+    assert!(!b.halted);
+    assert!((b.machine_xyz()[2] - 10.0).abs() < 1e-6);
+}
+
+#[test]
+fn observed_clear_limit_sleeps_until_the_next_override() {
+    let (mut rig, _) = board(ENDSTOPS);
+    let z = pin("PF3");
+    rig.force_at(0, z, Some(true));
+    rig.force_at(15_000, z, Some(true));
+    assert_eq!(super::next_tick_us(&rig.board.borrow()), Some(20_000));
+    rig.run_line("G1 Z1 F600");
+    rig.run_line("M400");
+    assert_eq!(super::next_tick_us(&rig.board.borrow()), None);
+    let now = rig.board.borrow().io.now_us;
+    rig.force_at(now, z, Some(false));
+    assert_eq!(super::next_tick_us(&rig.board.borrow()), Some(super::bench::next_tick(now, 10_000)));
+    rig.run_line("G1 Z2 F600");
+    rig.run_line("M400");
+    assert!(rig.board.borrow().halted);
 }
 
 /// M114 through the whole dispatcher: the Robot prints the axes and only the extruder module appends ` E:`
@@ -416,4 +472,55 @@ fn m114_prints_the_extruder_once() {
         board("delta.steps_per_mm = 140\n[extruder]\nhotend.enable = true\nhotend.tool_id = 0\n");
     assert_eq!(rig.run_line("G92 E2.5"), "ok\n");
     assert_eq!(rig.run_line("M114"), "ok C: X:0.0000 Y:0.0000 Z:0.0000 E:2.5000 \n");
+}
+
+/// SCARA homing: X and Y home in actuator space (arm solution disabled) from the -30/30 start, Z normally; the
+/// positions end at the homing positions through the arm solution.
+#[test]
+fn scara_homes_in_actuator_space() {
+    let machine = "[motion control]\narm_solution = morgan\nz_axis_max_speed = 60000\n[actuator]\n\
+alpha.steps_per_mm = 80\nbeta.steps_per_mm = 80\ngamma.steps_per_mm = 80\n";
+    let endstops =
+        ENDSTOPS.replace("common.debounce_ms = 0\n", "common.debounce_ms = 0\ncommon.scara_homing = true\n");
+    let (mut rig, _) = board_text(&format!("{machine}{endstops}"));
+    switches(&mut rig, 12.0, 7.0, 5.0);
+    let reply = rig.run_line("G28");
+    assert_eq!(reply, "ok\n");
+    let b = rig.board.borrow();
+    let es = b.modules.endstops.as_ref().expect("endstops");
+    assert!(es.is_homed() && !es.is_homing(), "not homed");
+    assert!(b.warned.is_empty(), "{:?}", b.warned);
+    let pos = b.machine_xyz();
+    // X Y at their homing positions (0, 0) through IK/FK; Z homed to 100 then backed off its 1 mm limit retract.
+    assert!(pos[0].abs() < 1e-2 && pos[1].abs() < 1e-2, "{pos:?}");
+    assert!((pos[2] - 99.0).abs() < 1e-3, "{pos:?}");
+}
+
+#[test]
+fn secondary_motor_tracks_then_homes_independently() {
+    let (mut rig, _) = board(&format!(
+        "delta.slaved_to = alpha\n{ENDSTOPS}aux.enable = true\naux.axis = A\naux.pin = PF4\n"
+    ));
+    {
+        let mut b = rig.board.borrow_mut();
+        assert_eq!(b.motion.axis_count(), 3);
+        for slot in [0, 3] {
+            b.io.channel.axes[slot] = Some(crate::channel::AxisCounter::default());
+        }
+    }
+    let switch = pin("PF4");
+    rig.model(move |b| vec![(switch, b.io.channel.axes[3].as_ref().unwrap().position <= -8)]);
+    assert_eq!(rig.run_line("G28.3 X0"), "ok\n");
+    assert_eq!(rig.run_line("G1 X1 F300"), "ok\n");
+    rig.run_line("M400");
+    let position =
+        |rig: &Rig, slot: usize| rig.board.borrow().io.channel.axes[slot].as_ref().unwrap().position;
+    assert_eq!((position(&rig, 0), position(&rig, 3)), (80, 80));
+    let text = rig.run_line("G28.7 X0");
+    assert!(text.contains("moved 88 steps, 1.1000 mm"), "{text}");
+    assert_eq!((position(&rig, 0), position(&rig, 3)), (80, 80));
+    rig.run_line("M666 X0.25");
+    let text = rig.run_line("G28.7 X1");
+    assert!(text.contains("adjusted 20 steps, 0.2500 mm"), "{text}");
+    assert_eq!((position(&rig, 0), position(&rig, 3)), (80, 12));
 }

@@ -79,7 +79,10 @@ fn ls_simple_and_errors() {
     std::fs::write(dir.path().join("a.txt"), "x").unwrap();
     std::fs::create_dir(dir.path().join("sub")).unwrap();
     let out = run(&mut sd, "ls -1 /sd");
-    assert_eq!(out.frames, [b"a.txt\n".to_vec(), b"b.gcode\n".to_vec(), b"sub/\n".to_vec()]);
+    // `readdir` order, like the host build.
+    let mut frames = out.frames.clone();
+    frames.sort();
+    assert_eq!(frames, [b"a.txt\n".to_vec(), b"b.gcode\n".to_vec(), b"sub/\n".to_vec()]);
     assert!(out.ok);
     let out = run(&mut sd, "ls -1 /sd/nope");
     assert_eq!(text(&out), "Could not open directory /sd/nope (5)\n");
@@ -98,8 +101,12 @@ fn ls_long_listing_format() {
     let out = run(&mut sd, "ls /sd");
     assert!(!out.ok);
     let t = text(&out);
-    let lines: Vec<&str> = t.lines().collect();
+    let mut lines: Vec<&str> = t.lines().collect();
     assert_eq!(lines.len(), 4);
+    // `readdir` order: put the file entry first.
+    if lines[0].starts_with('D') {
+        lines.swap(0, 1);
+    }
     assert!(lines[0].starts_with("----- 20") && lines[0].ends_with("        5  a.g"), "{}", lines[0]);
     assert!(lines[1].starts_with("D---- 20") && lines[1].ends_with("        0  sub"), "{}", lines[1]);
     assert_eq!(lines[2], "   1 File(s),         5 bytes total");
@@ -126,7 +133,11 @@ fn cd_and_relative_paths() {
     std::fs::write(dir.path().join("gcodes/a.g"), "G1 X1\n").unwrap();
     let out = run(&mut sd, "cd /sd/gcodes");
     assert!(out.frames.is_empty() && out.ok);
-    assert_eq!(text(&run(&mut sd, "ls -1 .")), "a.g\ndeep/\n");
+    // `readdir` order, like the host build.
+    let listing = text(&run(&mut sd, "ls -1 ."));
+    let mut names: Vec<&str> = listing.lines().collect();
+    names.sort_unstable();
+    assert_eq!(names, ["a.g", "deep/"]);
     assert_eq!(text(&run(&mut sd, "cat a.g")), "G1 X1\n");
     assert_eq!(text(&run(&mut sd, "cd deep")), "");
     assert_eq!(text(&run(&mut sd, "cd /nothing")), "failed to change to directory\n");
@@ -237,7 +248,11 @@ fn m20_listing_frames() {
     std::fs::write(dir.path().join("a.g"), "").unwrap();
     std::fs::create_dir(dir.path().join("d")).unwrap();
     let out = sd.m20_listing();
-    assert_eq!(text(&out), "Begin file list\na.g\nd/\nEnd file list\n");
+    let t = text(&out);
+    assert!(
+        t == "Begin file list\na.g\nd/\nEnd file list\n" || t == "Begin file list\nd/\na.g\nEnd file list\n",
+        "{t}"
+    );
     assert_eq!(out.frames.len(), 4);
     assert!(out.ok);
 }

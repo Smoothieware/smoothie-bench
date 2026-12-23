@@ -5,6 +5,10 @@
 use bench_fastboard::engine::{run, setup};
 
 fn main() {
+    // Run each session before creating the board runtime. ECCE has process-global state.
+    if std::env::args_os().nth(1).is_some_and(|arg| arg == "--ecce-worker") {
+        std::process::exit(bench_fastboard::engine::file_editor::worker());
+    }
     let options = match setup::Options::parse(std::env::args().skip(1)) {
         Ok(options) => options,
         Err(error) => {

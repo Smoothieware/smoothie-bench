@@ -1,27 +1,39 @@
 //! Z probe (`ZProbe.cpp`): `[zprobe]` configuration, G30 (also the grbl form when `nist_G30` is off or P is
-//! given), G38.2-G38.5, M48, M119 probe line, M670, M500. Leveling and calibration strategies (G29, G31, G32)
-//! are not emulated and are reported as unsupported.
+//! given), G38.2-G38.5, M48, M119 probe line, M670, M500, and the leveling and calibration strategies
+//! (`ThreePointStrategy`, `CartGridStrategy`, `DeltaGridStrategy`, `DeltaCalibrationStrategy`) with their G29, G31,
+//! G32 and M-codes.
 //!
 //! Each probe move uses the exact-mode bench handshake (a Probe record with the feed, the ProbeReady
 //! acknowledgement, disarm afterwards). Contact is detected like `read_probe`: a 1 kHz poll on the simulated
 //! time grid while the axes move, with the `debounce_ms` counter; on contact every actuator stops at once.
-use super::endstops::bench::{self, Kind};
+//!
+//! The bench's staged firmware (`firmware/tools/stage_v2_patch.py`) makes an unknown or failing strategy fail the
+//! whole `ZProbe::configure`; a leveling strategy that loaded before that keeps its M-codes (the firmware never
+//! deletes it), which an inactive [`ZProbe`] keeps serving.
+//!
+//! The firmware's strategies install `Robot::compensationTransform` closures over their live data; here they hand
+//! motion a [`Compensation`] snapshot, refreshed after every strategy command that may have changed that data.
 use super::Handled;
 use crate::cfg::{self, Cfg};
-use crate::engine::dispatch::dispatch_gcode;
 use crate::engine::io::Io;
-use crate::engine::{Board, Ctx, Reply, Sink, Source, UNSUPPORTED};
+use crate::engine::{Board, Ctx, Reply};
 use crate::gcode::{CommandLetter, Gcode};
-use crate::motion::LineRequest;
+use crate::motion::Compensation;
 use crate::pins::PinSpec;
 use crate::robot::TagInfo;
-use smallvec::smallvec;
+
+mod cart_grid;
+mod delta_cal;
+mod delta_grid;
+mod probe;
+mod three_point;
 
 #[cfg(test)]
 mod tests;
-
-/// `read_probe` period, µs (FastTicker at 1 kHz).
-const POLL_US: u64 = 1_000;
+#[cfg(test)]
+mod tests_grid;
+#[cfg(test)]
+mod tests_strategies;
 
 /// Z probe state.
 #[allow(clippy::struct_excessive_bools, reason = "mirrors the firmware's ZProbe fields")]
@@ -37,17 +49,67 @@ pub struct ZProbe {
     reverse_z: bool,
     max_travel: f32,
     dwell_before_probing: f32,
-    /// A leveling or calibration strategy is configured (not emulated).
-    leveling: bool,
-    calibration: bool,
+    /// `ZProbe::configure` succeeded; when false only the leveling strategy's M-codes remain.
+    active: bool,
+    /// `leveling_strategy` (`None`: none configured or an unknown name).
+    leveling: Option<Leveling>,
+    /// `calibration_strategy`.
+    calibration: Option<delta_cal::DeltaCalibration>,
+}
+
+/// The configured leveling strategy.
+#[derive(Debug, Clone)]
+enum Leveling {
+    /// `three point`.
+    ThreePoint(three_point::ThreePoint),
+    /// `cartesian grid`.
+    CartGrid(cart_grid::CartGridStrategy),
+    /// `delta grid`.
+    DeltaGrid(delta_grid::DeltaGrid),
+}
+
+impl Leveling {
+    /// Its M-codes were registered (`configure` succeeded).
+    fn registered(&self) -> bool {
+        match self {
+            Self::ThreePoint(s) => s.registered,
+            Self::CartGrid(s) => s.registered,
+            Self::DeltaGrid(s) => s.registered,
+        }
+    }
+
+    /// The transform its `setAdjustFunction(true)` installs, from its current data.
+    fn snapshot(&self) -> Option<Compensation> {
+        match self {
+            Self::ThreePoint(s) => s.snapshot(),
+            Self::CartGrid(s) => Some(s.snapshot()),
+            Self::DeltaGrid(s) => Some(s.snapshot()),
+        }
+    }
+
+    /// Whether `c` is this strategy's kind of transform (so it reads this strategy's data).
+    fn owns(&self, c: &Compensation) -> bool {
+        matches!(
+            (self, c),
+            (Self::ThreePoint(_), Compensation::Plane { .. })
+                | (Self::CartGrid(_), Compensation::CartGrid(_))
+                | (Self::DeltaGrid(_), Compensation::DeltaGrid { .. })
+        )
+    }
 }
 
 impl ZProbe {
+    /// Whether the Z-probe module itself survived configuration (an inactive one only serves its leveling
+    /// strategy's M-codes and is not listed by `modules`).
+    pub fn is_active(&self) -> bool {
+        self.active
+    }
+
     /// `None` when disabled.
     pub fn configure(cfg: &Cfg, io: &mut Io, log: &mut Vec<String>) -> Option<Self> {
         log.push("DEBUG: configure zprobe\n".to_owned());
         let probe = Self::from_config(cfg, io, log);
-        if probe.is_none() {
+        if probe.as_ref().is_none_or(|p| !p.active) {
             log.push("INFO: No ZProbe configured\n".to_owned());
         }
         probe
@@ -68,26 +130,58 @@ impl ZProbe {
         };
         io.pins.add_input(&pin);
         log.push(format!("INFO: config-zprobe: Probe pin: {}\n", pin.host_name()));
-        let strategy = |key: &str, known: &[&str], log: &mut Vec<String>| {
-            let name = cfg::string(&keys, key, "");
-            if name.is_empty() {
-                return false;
-            }
-            if known.contains(&name.as_str()) {
-                log.push(format!(
-                    "WARNING: {UNSUPPORTED}: zprobe {key} strategy {name} is not emulated in fast mode\n"
-                ));
+        let debounce_ms = cfg::float(&keys, "debounce_ms", 0.0);
+        let loaded = |ok: bool, kind: &str, name: &str, log: &mut Vec<String>| {
+            log.push(if ok {
+                format!("INFO: config-zprobe: loaded {name} {kind} strategy\n")
             } else {
-                log.push(format!("ERROR: config-zprobe: Unknown {key} stratagy: {name}"));
-            }
-            true
+                format!("ERROR: config-zprobe: failed to load {name} {kind} strategy\n")
+            });
         };
-        let leveling = strategy("leveling", &["three point", "delta grid", "cartesian grid"], log);
-        let calibration = strategy("calibration", &["delta"], log);
+        let name = cfg::string(&keys, "leveling", "");
+        let leveling = if name.is_empty() {
+            None
+        } else {
+            let strategy = match name.as_str() {
+                "three point" => Some(Leveling::ThreePoint(three_point::ThreePoint::configure(cfg, log))),
+                "delta grid" => Some(Leveling::DeltaGrid(delta_grid::DeltaGrid::configure(cfg, log))),
+                "cartesian grid" => {
+                    Some(Leveling::CartGrid(cart_grid::CartGridStrategy::configure(cfg, log)))
+                }
+                _ => {
+                    log.push(format!("ERROR: config-zprobe: Unknown leveling stratagy: {name}"));
+                    return None;
+                }
+            };
+            if let Some(s) = &strategy {
+                loaded(s.registered(), "leveling", &name, log);
+                if !s.registered() {
+                    return None;
+                }
+            }
+            strategy
+        };
+        let name = cfg::string(&keys, "calibration", "");
+        let mut active = true;
+        let calibration = if name.is_empty() {
+            None
+        } else if name == "delta" {
+            let (strategy, ok) = delta_cal::DeltaCalibration::configure(cfg, log);
+            loaded(ok, "calibration", &name, log);
+            active = ok;
+            Some(strategy)
+        } else {
+            log.push(format!("ERROR: config-zprobe: Unknown calibration stratagy: {name}"));
+            active = false;
+            None
+        };
+        if !active && leveling.is_none() {
+            return None;
+        }
         Some(Self {
             pin,
             invert_override: false,
-            debounce_ms: cfg::float(&keys, "debounce_ms", 0.0),
+            debounce_ms,
             probe_height: cfg::float(&keys, "probe_height", 5.0),
             slow_feedrate: cfg::float(&keys, "slow_feedrate", 5.0),
             fast_feedrate: cfg::float(&keys, "fast_feedrate", 100.0),
@@ -95,43 +189,128 @@ impl ZProbe {
             reverse_z: cfg::boolean(&keys, "reverse_z", false),
             max_travel: cfg::float(&keys, "max_travel", 200.0),
             dwell_before_probing: cfg::float(&keys, "dwell_before_probing", 0.0),
+            active,
             leveling,
-            calibration,
+            calibration: calibration.filter(|_| active),
         })
     }
 }
 
 /// Runs `f` on the probe (taken out meanwhile); `None` without the module.
 fn with_zp<R>(ctx: &Ctx, f: impl FnOnce(&mut ZProbe, &mut Board) -> R) -> Option<R> {
-    ctx.with(|b| {
-        let mut zp = b.modules.zprobe.take()?;
-        let result = f(&mut zp, b);
-        b.modules.zprobe = Some(zp);
-        Some(result)
-    })
+    ctx.with(|b| on_board(b, f))
+}
+
+fn on_board<R>(b: &mut Board, f: impl FnOnce(&mut ZProbe, &mut Board) -> R) -> Option<R> {
+    let mut zp = b.modules.zprobe.take()?;
+    let result = f(&mut zp, b);
+    b.modules.zprobe = Some(zp);
+    Some(result)
 }
 
 fn triggered(ctx: &Ctx) -> bool {
     with_zp(ctx, |zp, b| b.io.pins.get(&zp.pin)).unwrap_or(false)
 }
 
+/// `(int)value` of a float G-code argument (`get_int_arg`, x86 `cvttss2si`: NaN and out-of-range values give
+/// `INT_MIN`).
+fn c_int(value: f32) -> i32 {
+    if value.is_nan() || !(-2_147_483_648.0..2_147_483_648.0).contains(&value) {
+        i32::MIN
+    } else {
+        value as i32
+    }
+}
+
+/// A float converted to `uint8_t` (`(int)` truncation, then the low 8 bits).
+fn c_u8(value: f32) -> u8 {
+    c_int(value) as u8
+}
+
+/// `std::minmax({a, b, c})`.
+fn minmax3(v: [f32; 3]) -> (f32, f32) {
+    let mut lo = v[0];
+    let mut hi = v[0];
+    for &x in &v[1..] {
+        if x < lo {
+            lo = x;
+        }
+        // `!(x < hi)`: the last of equal maxima, and NaN replaces the maximum.
+        if hi <= x || x.is_nan() || hi.is_nan() {
+            hi = x;
+        }
+    }
+    (lo, hi)
+}
+
+/// `Robot::reset_compensated_machine_position` at the seek rate (null stream); returns the transform it removed
+/// (Endstops' `savect`).
+pub(crate) fn save_and_reset_compensation(b: &mut Board) -> Compensation {
+    let saved = b.motion.compensation().clone();
+    let rate = b.robot.seek_rate / 60.0;
+    let tag = b.robot.tag(TagInfo { s_value: b.robot.s_value, seek: true });
+    if let Err(e) = b.motion.reset_compensated_machine_position(rate, tag) {
+        b.log(&format!("{e}\n"));
+        b.halt();
+    }
+    saved
+}
+
+/// After a strategy command: the transform still installed from this strategy reads its current data.
+fn refresh_compensation(zp: &ZProbe, b: &mut Board) {
+    let Some(leveling) = &zp.leveling else { return };
+    if leveling.owns(b.motion.compensation()) {
+        if let Some(c) = leveling.snapshot() {
+            b.motion.set_compensation(c);
+        }
+    }
+}
+
 /// G-code handler.
 pub async fn handle_gcode(ctx: &Ctx, gc: &Gcode, reply: &mut Reply) -> Handled {
-    if ctx.with(|b| b.modules.zprobe.is_none()) {
-        return Ok(false);
+    match ctx.with(|b| b.modules.zprobe.as_ref().map(|zp| zp.active)) {
+        None => return Ok(false),
+        // Only the orphaned leveling strategy's M-codes are registered.
+        Some(false) => {
+            let mcode =
+                gc.letter == CommandLetter::M && matches!(gc.code, 370 | 374 | 375 | 500 | 557 | 561 | 565);
+            return Ok(mcode && strategy_mcode(ctx, gc, reply));
+        }
+        Some(true) => {}
     }
     match (gc.letter, gc.code) {
         (CommandLetter::G, 29..=32) => g29_g32(ctx, gc, reply).await,
-        (CommandLetter::G, 38) => Ok(g38(ctx, gc, reply).await),
+        (CommandLetter::G, 38) => Ok(probe::g38(ctx, gc, reply).await),
         (CommandLetter::M, 48) => {
-            m48(ctx, gc, reply).await;
+            probe::m48(ctx, gc, reply).await;
             Ok(true)
         }
         (CommandLetter::M, 119 | 670 | 500) => {
-            Ok(with_zp(ctx, |zp, _| mcode(zp, gc, reply)).unwrap_or(false))
+            let strategy = if gc.code == 500 { strategy_mcode(ctx, gc, reply) } else { false };
+            let own = with_zp(ctx, |zp, _| mcode(zp, gc, reply)).unwrap_or(false);
+            Ok(strategy || own)
         }
+        (CommandLetter::M, 370 | 374 | 375 | 557 | 561 | 565) => Ok(strategy_mcode(ctx, gc, reply)),
         _ => Ok(false),
     }
+}
+
+/// The registered leveling strategy's M-code handler.
+fn strategy_mcode(ctx: &Ctx, gc: &Gcode, reply: &mut Reply) -> bool {
+    with_zp(ctx, |zp, b| {
+        let handled = match zp.leveling.as_mut() {
+            Some(Leveling::ThreePoint(s)) if s.registered => {
+                // Registered twice for M565: both handlers run (the second one changes nothing).
+                s.handle_mcode(b, gc, reply)
+            }
+            Some(Leveling::CartGrid(s)) if s.registered => s.handle_mcode(b, gc, reply),
+            Some(Leveling::DeltaGrid(s)) if s.registered => s.handle_mcode(b, gc, reply),
+            _ => false,
+        };
+        refresh_compensation(zp, b);
+        handled
+    })
+    .unwrap_or(false)
 }
 
 fn mcode(zp: &mut ZProbe, gc: &Gcode, reply: &mut Reply) -> bool {
@@ -177,6 +356,13 @@ fn mcode(zp: &mut ZProbe, gc: &Gcode, reply: &mut Reply) -> bool {
     true
 }
 
+/// Which strategy a G29/G31/G32 goes to.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Slot {
+    Leveling,
+    Calibration,
+}
+
 async fn g29_g32(ctx: &Ctx, gc: &Gcode, reply: &mut Reply) -> Handled {
     let (grbl, nist) = ctx.with(|b| (b.grbl, b.robot.nist_g30));
     if gc.code == 30 && grbl && nist && !gc.has('P') {
@@ -188,280 +374,63 @@ async fn g29_g32(ctx: &Ctx, gc: &Gcode, reply: &mut Reply) -> Handled {
         return Ok(true);
     }
     if gc.code == 30 {
-        return g30(ctx, gc, reply).await;
+        return probe::g30(ctx, gc, reply).await;
     }
-    let (leveling, calibration) =
-        with_zp(ctx, |zp, _| (zp.leveling, zp.calibration)).unwrap_or((false, false));
-    let unsupported = |ctx: &Ctx, reply: &mut Reply| {
-        let what = format!("G{} with a zprobe strategy", gc.code);
-        reply.print(format!("WARNING: {UNSUPPORTED}: {what} is not emulated in fast mode\n"));
-        ctx.with(|b| b.unsupported(&what));
-    };
+    let (has_leveling, has_calibration) =
+        with_zp(ctx, |zp, _| (zp.leveling.is_some(), zp.calibration.is_some())).unwrap_or((false, false));
     match gc.arg('P') {
-        None if leveling || calibration => unsupported(ctx, reply),
-        None => reply.print(format!("No strategy found to handle G{}\n", gc.code)),
-        Some(p) => {
-            let p = p as u16;
-            if p > 1 {
-                reply.print("Only P0 and P1 supported\n");
-            } else if (p == 0 && leveling) || (p == 1 && calibration) {
-                unsupported(ctx, reply);
-            } else {
-                reply.print(format!("strategy #{p} did not handle G{}\n", gc.code));
+        None => {
+            // The firmware calls a missing strategy through a null pointer (undefined); treated as not handling.
+            if has_leveling && run_strategy(ctx, Slot::Leveling, gc, reply).await {
+                return Ok(true);
             }
+            if has_calibration && run_strategy(ctx, Slot::Calibration, gc, reply).await {
+                return Ok(true);
+            }
+            reply.print(format!("No strategy found to handle G{}\n", gc.code));
+        }
+        Some(p) => {
+            // `uint16_t i = gcode.get_arg('P')`.
+            let i = c_int(p) as u16;
+            let slot = match i {
+                0 => Slot::Leveling,
+                1 => Slot::Calibration,
+                _ => {
+                    reply.print("Only P0 and P1 supported\n");
+                    return Ok(false);
+                }
+            };
+            let present = if slot == Slot::Leveling { has_leveling } else { has_calibration };
+            if present && run_strategy(ctx, slot, gc, reply).await {
+                return Ok(true);
+            }
+            reply.print(format!("strategy #{i} did not handle G{}\n", gc.code));
         }
     }
     Ok(false)
 }
 
-async fn g30(ctx: &Ctx, gc: &Gcode, reply: &mut Reply) -> Handled {
-    if gc.subcode != 0 {
-        return Ok(false);
-    }
-    let set_z = gc.arg('Z');
-    let reverse = gc.arg('R').is_some_and(|r| r != 0.0);
-    let rate = match gc.arg('F') {
-        Some(f) => f / 60.0,
-        None => with_zp(ctx, |zp, _| zp.slow_feedrate).unwrap_or(0.0),
+/// Runs a strategy's `handle_gcode` on a copy of it (the probing awaits the board), then stores the copy back
+/// and refreshes the installed transform.
+async fn run_strategy(ctx: &Ctx, slot: Slot, gc: &Gcode, reply: &mut Reply) -> bool {
+    let handled = match slot {
+        Slot::Leveling => {
+            let Some(mut s) = with_zp(ctx, |zp, _| zp.leveling.clone()).flatten() else { return false };
+            let handled = match &mut s {
+                Leveling::ThreePoint(t) => t.handle_gcode(ctx, gc, reply).await,
+                Leveling::CartGrid(c) => c.handle_gcode(ctx, gc, reply).await,
+                Leveling::DeltaGrid(d) => d.handle_gcode(ctx, gc, reply).await,
+            };
+            with_zp(ctx, |zp, _| zp.leveling = Some(s));
+            handled
+        }
+        Slot::Calibration => {
+            let Some(mut s) = with_zp(ctx, |zp, _| zp.calibration.clone()).flatten() else { return false };
+            let handled = s.handle_gcode(ctx, gc, reply).await;
+            with_zp(ctx, |zp, _| zp.calibration = Some(s));
+            handled
+        }
     };
-    let (ok, mm) = if set_z.is_some() || gc.has('L') {
-        run_probe(ctx, rate, None, reverse).await
-    } else {
-        run_probe_return(ctx, rate, None, reverse).await
-    };
-    if ok {
-        reply.print(format!("Z:{:.4}\n", f64::from(mm)));
-        if let Some(z) = set_z {
-            let g92 = Gcode { letter: CommandLetter::G, code: 92, subcode: 0, args: smallvec![('Z', z)] };
-            Box::pin(dispatch_gcode(ctx, Source::Internal, &g92, reply, true)).await;
-        }
-    } else {
-        reply.print("ZProbe not triggered\n");
-    }
-    Ok(true)
-}
-
-/// Queues a relative probe move of X Y Z (`None`: axis not moved) at `rate_mm_s` as a single unsegmented block
-/// and watches the probe until the motion is idle; `true` when the probe triggered.
-async fn probe_move(ctx: &Ctx, delta: [Option<f64>; 3], rate_mm_s: f64, seek: bool) -> bool {
-    let Some((pin, debounce_ms)) = with_zp(ctx, |zp, _| (zp.pin, zp.debounce_ms)) else { return false };
-    let cycle =
-        bench::arm(ctx, Kind::Probe { pin: pin.index, feed_um_s: bench::feed_um_s(rate_mm_s as f32) }).await;
-    let mut detected = false;
-    if cycle.ready && rate_mm_s > 0.0 {
-        let queued = ctx.with(|b| {
-            let mut target = b.motion.milestone().to_vec();
-            for (t, d) in target.iter_mut().zip(delta) {
-                *t += d.unwrap_or(0.0);
-            }
-            let tag = b.robot.tag(TagInfo { s_value: b.robot.s_value, seek });
-            let request = LineRequest { target, rate_mm_s, seek, no_segmentation: true, tag };
-            let result = b.motion.append_line(&request);
-            b.motion.force_start();
-            result
-        });
-        if queued.is_err() {
-            // The firmware's G1 error goes to a null stream, then the dispatcher halts.
-            ctx.with(Board::halt);
-        }
-        let mut debounce = 0.0f32;
-        loop {
-            let next = ctx.with(|b| bench::next_tick(b.io.now_us, POLL_US));
-            bench::wait_until_or(ctx, next, |b| b.halted || b.motion.is_idle()).await;
-            if ctx.with(|b| b.halted || b.motion.is_idle()) {
-                break;
-            }
-            if detected {
-                continue;
-            }
-            ctx.with(|b| {
-                if b.io.pins.get(&pin) {
-                    if debounce < debounce_ms {
-                        debounce += 1.0;
-                    } else {
-                        b.motion.stop_actuators(u8::MAX);
-                        detected = true;
-                    }
-                } else {
-                    debounce = 0.0;
-                }
-            });
-        }
-    }
-    ctx.with(|b| bench::disarm(b, &cycle));
-    detected
-}
-
-/// `run_probe`: Z move until contact (at most `max_dist`, default `max_travel`); `(detected, mm moved)`.
-async fn run_probe(ctx: &Ctx, feedrate: f32, max_dist: Option<f32>, reverse: bool) -> (bool, f32) {
-    let Some((pressed, maxz, dwell, down)) = with_zp(ctx, |zp, b| {
-        // `(!reverse_z) XOR reverse`: probe downwards.
-        let down = zp.reverse_z == reverse;
-        (b.io.pins.get(&zp.pin), max_dist.unwrap_or(zp.max_travel), zp.dwell_before_probing, down)
-    }) else {
-        return (false, 0.0);
-    };
-    if pressed {
-        return (false, 0.0);
-    }
-    let z_start = ctx.with(|b| b.motion.executed_actuator_position()[2] as f32);
-    if dwell > 0.0001 {
-        ctx.sleep_us((f64::from(dwell) * 1_000_000.0) as u64, false).await;
-    }
-    let dz = f64::from(if down { -maxz } else { maxz });
-    // `delta_move`: a G0 in machine coordinates without segmentation.
-    let detected = probe_move(ctx, [None, None, Some(dz)], f64::from(feedrate), true).await;
-    ctx.with(|b| {
-        if b.halted {
-            return (false, 0.0);
-        }
-        let mm = z_start - b.motion.executed_actuator_position()[2] as f32;
-        b.robot.last_probe = ([0.0, 0.0, mm], detected);
-        if detected {
-            // reset_position_from_current_actuator_position
-            b.motion.stop_now();
-        }
-        (detected, mm)
-    })
-}
-
-/// `run_probe_return`: probe, then go back to the starting Z.
-async fn run_probe_return(ctx: &Ctx, feedrate: f32, max_dist: Option<f32>, reverse: bool) -> (bool, f32) {
-    let save_z = ctx.with(|b| b.machine_xyz()[2]);
-    let result = run_probe(ctx, feedrate, max_dist, reverse).await;
-    let fr = with_zp(ctx, |zp, _| {
-        if zp.return_feedrate == 0.0 {
-            (zp.slow_feedrate * 2.0).min(zp.fast_feedrate)
-        } else {
-            zp.return_feedrate
-        }
-    })
-    .unwrap_or(0.0);
-    move_z_absolute(ctx, save_z, fr).await;
-    result
-}
-
-/// `move_z(z, feedrate, false)`: G1 Z in machine coordinates through the dispatcher (null stream).
-async fn move_z_absolute(ctx: &Ctx, z: f32, feedrate: f32) {
-    ctx.with(|b| {
-        b.robot.push_state();
-        b.robot.absolute = true;
-        b.robot.next_mcs = true;
-    });
-    let gc = Gcode {
-        letter: CommandLetter::G,
-        code: 1,
-        subcode: 0,
-        args: smallvec![('Z', z), ('F', feedrate * 60.0)],
-    };
-    let mut null = Reply::new(Sink::Null);
-    Box::pin(dispatch_gcode(ctx, Source::Internal, &gc, &mut null, true)).await;
-    ctx.wait_idle().await;
-    ctx.with(|b| b.robot.pop_state());
-}
-
-/// Toggles the probe inversion as G38.4 / G38.5 do (before and after the probe).
-fn toggle_inversion(ctx: &Ctx, before: bool) {
-    with_zp(ctx, |zp, _| {
-        if before {
-            zp.invert_override = !zp.invert_override;
-            zp.pin.inverted ^= zp.invert_override;
-        } else {
-            zp.pin.inverted ^= zp.invert_override;
-            zp.invert_override = !zp.invert_override;
-        }
-    });
-}
-
-/// G38.2-G38.5; returns whether the code was handled.
-async fn g38(ctx: &Ctx, gc: &Gcode, reply: &mut Reply) -> bool {
-    if !(2..=5).contains(&gc.subcode) {
-        reply.print("error:Only G38.2 to G38.5 are supported\n");
-        return false;
-    }
-    let invert = gc.subcode >= 4;
-    if invert {
-        toggle_inversion(ctx, true);
-    }
-    let mask = u8::from(gc.has('X')) | u8::from(gc.has('Y')) << 1 | u8::from(gc.has('Z')) << 2;
-    if mask == 0 {
-        reply.print("error:at least one of X Y or Z must be specified\n");
-        return true;
-    }
-    if mask > 4 {
-        reply.print("error:Z cannot be probed at the same time as X or Y\n");
-        return true;
-    }
-    probe_xyz(ctx, gc, reply).await;
-    if invert {
-        toggle_inversion(ctx, false);
-    }
-    true
-}
-
-/// `probe_XYZ`: relative G1 (no segmentation) until contact, `[PRB:...]`, `ALARM: Probe fail` for G38.2/.4.
-async fn probe_xyz(ctx: &Ctx, gc: &Gcode, reply: &mut Reply) {
-    ctx.wait_idle().await;
-    if triggered(ctx) {
-        reply.print("error:ZProbe triggered before move, aborting command.\n");
-        return;
-    }
-    let rate = match gc.arg('F') {
-        Some(f) => f / 60.0,
-        None => with_zp(ctx, |zp, _| zp.slow_feedrate).unwrap_or(0.0),
-    };
-    // The firmware dispatches `G1 <axis> F<rate*60>` relative under push/pop state: the homed gate, the unit
-    // conversion and the feed override apply.
-    let homed_ok = ctx.with(|b| !b.robot.must_be_homed || super::is_homed(b));
-    let detected = if homed_ok {
-        let (delta, rate_mm_s) = ctx.with(|b| {
-            let r = &b.robot;
-            let delta = ['X', 'Y', 'Z'].map(|c| gc.arg(c).map(|v| f64::from(r.to_mm(v))));
-            (delta, f64::from(r.to_mm(rate * 60.0) / r.seconds_per_minute))
-        });
-        probe_move(ctx, delta, rate_mm_s, false).await
-    } else {
-        ctx.with(Board::halt);
-        false
-    };
-    if ctx.with(|b| b.halted) {
-        return;
-    }
-    let pos = ctx.with(|b| {
-        b.motion.stop_now();
-        let pos = b.machine_xyz();
-        b.robot.last_probe = (pos, detected);
-        pos
-    });
-    let p = pos.map(f64::from);
-    reply.print(format!("[PRB:{:.3},{:.3},{:.3}:{}]\n", p[0], p[1], p[2], u8::from(detected)));
-    if !detected && (gc.subcode == 2 || gc.subcode == 4) {
-        reply.print("ALARM: Probe fail\n");
-        ctx.with(Board::halt);
-    }
-}
-
-/// M48: probe repeatability (`P` runs, 20 mm at most each).
-async fn m48(ctx: &Ctx, gc: &Gcode, reply: &mut Reply) {
-    let n = gc.arg('P').map_or(10, |p| p as i32);
-    let rate = match gc.arg('F') {
-        Some(f) => f / 60.0,
-        None => with_zp(ctx, |zp, _| zp.slow_feedrate).unwrap_or(0.0),
-    };
-    let (mut maxz, mut minz) = (-1e6f32, 1e6f32);
-    for _ in 0..n {
-        let (ok, mm) = run_probe_return(ctx, rate, Some(20.0), false).await;
-        if ctx.with(|b| b.halted) {
-            break;
-        }
-        if ok {
-            reply.print(format!("Z:{:.4}\n", f64::from(mm)));
-            minz = minz.min(mm);
-            maxz = maxz.max(mm);
-        } else {
-            reply.print("ZProbe not triggered, place probe less than 20mm from bed\n");
-            break;
-        }
-    }
-    reply.print(format!("Delta: {:.4}\n", f64::from((maxz - minz).abs())));
+    with_zp(ctx, |zp, b| refresh_compensation(zp, b));
+    handled
 }

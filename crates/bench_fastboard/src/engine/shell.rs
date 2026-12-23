@@ -13,8 +13,8 @@ pub const BUILD_DATE: &str = "Jan  1 1970 00:00:00";
 pub const MCU: &str = "Smoothie V2 native simulator (synthetic identity)";
 
 /// Commands that only make sense on the hardware board.
-const HARDWARE: [&str; 13] =
-    ["break", "dfu", "flash", "qspi", "msc", "reset", "le", "ed", "ry", "dl", "update", "rpm", "thermistors"];
+const HARDWARE: [&str; 11] =
+    ["break", "dfu", "flash", "qspi", "msc", "reset", "ed", "ry", "update", "rpm", "thermistors"];
 
 /// Shell commands every board registers (`help` adds the module ones), in `std::map` order.
 const COMMANDS: [&str; 52] = [
@@ -80,10 +80,111 @@ pub fn split_command(line: &str) -> (&str, &str) {
     }
 }
 
+/// `HELP(m)`: the text a registered command prints for `cmd -h` before doing anything else (the SD, switch,
+/// temperature and laser commands answer it in their own modules; the staged refusals ignore it).
+fn help_text(cmd: &str) -> Option<&'static str> {
+    Some(match cmd {
+        "help" => "Show available commands\n",
+        "load" => "load named config override file\n",
+        "mem" => "show memory allocation and threads\n",
+        "gpio" => "set and get gpio pins: use PA1 o[ut]/i[n] [on/off | 1/0] [timeout]\n",
+        "modules" => "List all registered modules\n\n",
+        "get" => "get pos|wcs|state|status|temp|volts|fk|ik\n",
+        "$#" => "show grbl $ command\n",
+        "$J" => "instant jog: $J [-c] [-r] X0.01 [Y1] [Z1] [S0.5|F300] - axis can be XYZABCE, optional speed (Snnn) is scale of max_rate. -c turns on continuous jog mode, -r returns ok when done\n",
+        "version" => "version - print version\n",
+        "config-get" => "config-get \"section name\"\n",
+        "config-set" => "config-set \"section name\" key [=] [value]\n",
+        "dl" => "dl filename size - fast streaming binary download over USB serial\n",
+        "ry" => "ymodem recieve\n",
+        "echo" => "echo to consoles: [-n] don't send NL [-1] only send to Aux Uart, everything else gets sent\n",
+        "date" => "date [YYMMDDhhmmss] - set or get current date/time\n",
+        "ed" => "ed infile outfile - the ecce line editor\n",
+        "o" => "manage subroutines - o 100 [sub|endsub|call|list|save]\n",
+        "le" => "Enter line editor mode, exit with control-D (turn local echo off)\n",
+        "setregs" => "setregs 0 00204,981C0,A0000,C000E,E0060\n",
+        "net" => "net - show network status, -n also shows netstat, -k shuts down network\n",
+        "wget" => "wget url [outfn] - fetch a url and save to outfn or print the contents\n",
+        "ntp" => "ntp - set current date/time from NTP\n",
+        "m23" => "M23 - select file\n",
+        "m32" => "M32 - select file and start print\n",
+        "play" => "play file [-v] [-p] [-t]\n",
+        "progress" => "Display progress of sdcard print\n",
+        "abort" => "abort playing file\n",
+        "suspend" => "suspend operation l parameter will leave heaters on\n",
+        "resume" => "Resume a suspended operation\n",
+        _ => return None,
+    })
+}
+
+/// CommandShell checks these conditions before capturing input. The bench console never has USB transport.
+fn transfer_refusal(b: &Board, source: Source, cmd: &str, args: &str) -> Option<&'static str> {
+    let mut words = args.split_ascii_whitespace();
+    let input = words.next();
+    let output = words.next();
+    let busy = !b.motion.is_idle() || b.modules.temperatures.heaters_on();
+    let editing = matches!(source, Source::Console(id) if b.consoles.get(&id).is_some_and(|c| c.editor.is_some()));
+    match cmd {
+        "dl" if output.is_none() => Some("FAIL - Usage dl filename size\n"),
+        "dl" if busy => Some("FAIL - download not allowed while printing or heaters are on\n"),
+        "dl" => Some("FAIL - download only allowed over USB\n"),
+        "ry" if busy => Some("FAIL - ymodem not allowed while printing or heaters are on\n"),
+        "ed" if busy => Some("FAIL - ed not allowed while printing or heaters are on\n"),
+        "ry" if editing => Some("Something is already capturing input, exiting ymodem\n"),
+        "ed" if editing => Some("Something is already capturing input exiting ed\n"),
+        "ed" if output.is_none() || input == output => Some("Need unique input file and output file\n"),
+        "ed" if output.and_then(|path| b.sd.resolve(path)).is_some_and(|path| path.exists()) => {
+            Some("destination file already exists\n")
+        }
+        _ => None,
+    }
+}
+
 /// `Dispatcher::dispatch(line, os)`: `true` when a handler took it.
 pub async fn dispatch_command(ctx: &Ctx, source: Source, line: &str, reply: &mut Reply) -> bool {
     let (cmd, args) = split_command(line);
+    if args == "-h" {
+        if let Some(text) = help_text(cmd) {
+            reply.print(text);
+            return true;
+        }
+    }
     match cmd {
+        "rpm" if ctx.with(|b| b.io.channel.encoder.is_some()) => {
+            let rpm = ctx.with(|b| b.io.channel.encoder.map_or(0.0, |sample| sample.3));
+            reply.print(format!("{rpm:.1}\n"));
+            true
+        }
+        "le" => {
+            let Source::Console(id) = source else { return false };
+            ctx.with(|b| {
+                let Some(state) = b.consoles.get_mut(&id) else { return false };
+                if state.editor.is_some() {
+                    reply.print("Something is already capturing input, exiting line edit mode\n");
+                } else {
+                    state.editor = Some(Default::default());
+                    reply.print("Entering line edit mode, control-D to exit\n");
+                }
+                true
+            })
+        }
+        "dl" | "ed" | "ry" => {
+            if let Some(reason) = ctx.with(|b| transfer_refusal(b, source, cmd, args)) {
+                reply.no_response = cmd != "ry";
+                reply.print(reason);
+                return true;
+            }
+            if let ("ed", Source::Console(id)) = (cmd, source) {
+                reply.no_response = true;
+                super::file_editor::edit(ctx, id, args, reply).await;
+                return true;
+            }
+            if let ("ry", Source::Console(id)) = (cmd, source) {
+                super::ymodem::receive(ctx, id, args.is_empty(), reply).await;
+                return true;
+            }
+            other(ctx, source, cmd, args, reply).await
+        }
         // The bench's firmware staging replaces these embedded-only commands (and `update`) with a refusal that
         // ignores its arguments, `-h` included (`stage_v2_command_safety.py`, `stage_v2_network.py`).
         "break" | "reset" | "flash" | "dfu" | "qspi" | "msc" => {
@@ -259,6 +360,7 @@ fn synthetic_gcode(code: u16, subcode: u16) -> crate::gcode::Gcode {
         code,
         subcode,
         args: smallvec::SmallVec::new(),
+        tool_word: false,
     }
 }
 
@@ -278,7 +380,7 @@ fn module_names(b: &Board) -> String {
         vec![("conveyor", vec![]), ("network", vec![]), ("player", vec![]), ("robot", vec![])];
     let single = [
         ("endstops", m.endstops.is_some()),
-        ("zprobe", m.zprobe.is_some()),
+        ("zprobe", m.zprobe.as_ref().is_some_and(crate::modules::zprobe::ZProbe::is_active)),
         ("laser", m.laser.is_some()),
         ("killbutton", m.kill.is_some()),
     ];
@@ -390,7 +492,15 @@ async fn get_kinematics(ctx: &Ctx, source: Source, forward: bool, rest: &str, re
         reply.print(format!("cartesian= X {}, Y {}, Z {}\n", fmt(pos[0]), fmt(pos[1]), fmt(pos[2])));
         target = pos;
     } else {
-        let act = ctx.with(|b| b.motion.arm_inverse([x, y, z])).unwrap_or([f32::NAN; 3]);
+        let act = ctx.with(|b| {
+            // `LinearDeltaSolution::cartesian_to_actuator` halts on an unreachable point, query or not.
+            if let Some(message) = b.motion.arm_inverse_halt([x, y, z]) {
+                b.halt();
+                b.broadcast(&format!("{message}\n"));
+            }
+            b.motion.arm_inverse([x, y, z])
+        });
+        let act = act.unwrap_or([f32::NAN; 3]);
         reply.print(format!("actuator= X {}, Y {}, Z {}\n", fmt(act[0]), fmt(act[1]), fmt(act[2])));
     }
     if moving {

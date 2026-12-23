@@ -4,6 +4,7 @@
 //! duration in µs (at least 1), `u16` shape `round(a * 32767)` with `a = 2 v0 / (v0 + v1)` in `[0, 2]`, then one
 //! zigzag varint step delta per set mask bit, lowest bit first. Within a piece every actuator moves in one direction
 //! and the fraction of its steps done after the fraction τ of the duration is `a τ + (1 - a) τ²`.
+//! An explicit zero delta preserves ongoing positive extrusion between pulses. An omitted slot is idle.
 use crate::bytes::{get16, get32, get_varint, put16, put32, put_svarint, unzigzag};
 use crate::event::MovePiece;
 
@@ -29,7 +30,7 @@ pub fn encode(piece: &MovePiece, out: &mut Vec<u8>) -> u8 {
     let shape = (piece.shape.clamp(0.0, 2.0) * SHAPE_SCALE).round() as u16;
     put16(out, shape);
     for (slot, delta) in piece.deltas.iter().enumerate() {
-        if *delta != 0 {
+        if *delta != 0 || piece.continuing_feed & (1 << slot) != 0 {
             mask |= 1 << slot;
             put_svarint(out, i64::from(*delta));
         }
@@ -53,6 +54,7 @@ pub fn decode(mask: u8, payload: &[u8]) -> Option<MovePiece> {
         return None;
     }
     let mut deltas = [0i32; 6];
+    let mut continuing_feed = 0;
     let mut at = 6;
     for (slot, delta) in deltas.iter_mut().enumerate() {
         if mask & (1 << slot) == 0 {
@@ -61,8 +63,11 @@ pub fn decode(mask: u8, payload: &[u8]) -> Option<MovePiece> {
         let (raw, used) = get_varint(&payload[at..])?;
         at += used;
         *delta = i32::try_from(unzigzag(raw)).ok()?;
+        if *delta == 0 {
+            continuing_feed |= 1 << slot;
+        }
     }
-    (at == payload.len()).then_some(MovePiece { duration_us, shape, deltas })
+    (at == payload.len()).then_some(MovePiece { continuing_feed, duration_us, shape, deltas })
 }
 
 #[cfg(test)]
@@ -71,12 +76,24 @@ mod tests {
 
     #[test]
     fn round_trips_and_rejects_bad_payloads() {
-        let piece = MovePiece { duration_us: 1234, shape: 0.5, deltas: [10, 0, -3, 0, 0, 70_000] };
+        let piece = MovePiece {
+            continuing_feed: 0,
+            duration_us: 1234,
+            shape: 0.5,
+            deltas: [10, 0, -3, 0, 0, 70_000],
+        };
         let mut bytes = Vec::new();
         let mask = encode(&piece, &mut bytes);
         assert_eq!(mask, 0b10_0101);
         let back = decode(mask, &bytes).expect("decodes");
         assert_eq!(back.deltas, piece.deltas);
+        assert_eq!(back.continuing_feed, 0);
+        let mut feeding = Vec::new();
+        let with_feed = encode(&MovePiece { continuing_feed: 8, ..piece }, &mut feeding);
+        assert_eq!(with_feed, mask | 8);
+        let decoded = decode(with_feed, &feeding).unwrap();
+        assert_eq!(decoded.continuing_feed, 8);
+        assert_eq!(decoded.deltas, piece.deltas);
         assert_eq!(back.duration_us, 1234);
         assert!((back.shape - 0.5).abs() < 1e-4);
         assert!(decode(mask, &bytes[..bytes.len() - 1]).is_none(), "short");
@@ -91,7 +108,7 @@ mod tests {
         assert!((shape_of(0.0, 10.0) - 0.0).abs() < 1e-6, "from rest");
         assert!((shape_of(10.0, 0.0) - 2.0).abs() < 1e-6, "to rest");
         assert!((shape_of(5.0, 5.0) - 1.0).abs() < 1e-6, "cruise");
-        let accel = MovePiece { duration_us: 10, shape: 0.0, deltas: [0; 6] };
+        let accel = MovePiece { continuing_feed: 0, duration_us: 10, shape: 0.0, deltas: [0; 6] };
         assert!((accel.fraction(0.5) - 0.25).abs() < 1e-9);
         let decel = MovePiece { shape: 2.0, ..accel };
         assert!((decel.fraction(0.5) - 0.75).abs() < 1e-9);

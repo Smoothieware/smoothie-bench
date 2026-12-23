@@ -20,6 +20,7 @@ pub mod console;
 pub mod controls;
 pub mod ctx;
 pub mod dispatch;
+pub mod file_editor;
 pub mod io;
 pub mod jog;
 pub mod net_cmds;
@@ -29,6 +30,7 @@ pub mod shell;
 pub mod status;
 pub mod subroutines;
 pub mod test_cmd;
+mod ymodem;
 
 pub use ctx::{Ctx, Reply, Sink};
 use io::Io;
@@ -54,6 +56,8 @@ pub struct ConsoleState {
     pub output: ConsoleOutput,
     /// Line assembly state.
     pub assembler: LineAssembler,
+    pub(crate) editor: Option<crate::console::editor::Editor>,
+    pub(crate) capture: Option<VecDeque<u8>>,
     /// `M28` upload in progress: firmware path and collected text.
     pub upload: Option<(String, std::fs::File)>,
     /// ^Y stop request (aborts `cat`, `$J -c`).

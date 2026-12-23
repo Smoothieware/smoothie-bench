@@ -39,6 +39,16 @@
 extern "C" double sim_v2_timer_now_us();
 
 // Send bench_wire records over the private record socket with timestamps in simulated microseconds since boot.
+// The simulator supplies absolute encoder counts, so a coalesced grant cannot lose steps.
+static std::atomic<std::uint32_t> spindle_count{0};
+// Index capture latches the crossing time, independent of host scheduling latency.
+static std::atomic<std::uint32_t> spindle_index_us{0};
+std::uint32_t bench_index_us() { return spindle_index_us.load(); }
+bool setup_quadrature_encoder(bool) { return true; }
+std::uint32_t read_quadrature_encoder() { return spindle_count.load(); }
+std::uint32_t get_quadrature_encoder_max_count() { return 65535; }
+std::uint32_t get_quadrature_encoder_div() { return 4; }
+
 namespace {
 using namespace smoothie::server::bench;
 constexpr int pin_count = 176;
