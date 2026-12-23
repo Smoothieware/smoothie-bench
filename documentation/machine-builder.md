@@ -51,6 +51,12 @@ On a guided machine, **Overview** shows the saved catalogue, tools with no simul
 | Compatibility | Board file differences and saved wizard findings |
 | Import and export | Definition files, bundles, templates |
 
+## Tool changer
+
+Start with the generic six-fork mill to test a host sequence. Under **Tool changer**, check which spindle the rack serves and which slots contain tools. Two pockets can hold cutters of the same type. Check the loaded pocket after each clamp, since the requested number alone cannot tell you which cutter moved.
+
+The [fork coordinates and drawbar commands](tool-changes.md) apply to the table-mounted rack. Keep the rack on the moving table when changing the machine tree. A pocket layout in the designer does not guarantee a working exchange. The carousel, drawer, chain, turret and threaded collet mechanisms still need physical cycle tests.
+
 ## Board configuration
 
 The compatibility check compares the definition with the files on the board's card. A finding can propose an edit of `config.ini`; it is shown before it is applied, the previous file is kept as a backup, and the board has to be restarted to load the change.

@@ -2,6 +2,7 @@
 //! The `smoothie-bench-cli` command line tool (firmware subcommands arrive with AB-04).
 mod catalogue;
 mod lockcheck;
+mod package;
 mod record;
 mod sd;
 mod types_export;
@@ -18,6 +19,11 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Convert and verify machine definition documents offline.
+    Package {
+        #[command(subcommand)]
+        command: package::Command,
+    },
     /// Validate the machine-design component catalogue.
     Catalogue {
         #[command(subcommand)]
@@ -253,6 +259,7 @@ fn firmware_command(command: &Command) -> Result<(), String> {
         | Command::Convert { .. }
         | Command::ExportTypes { .. }
         | Command::Catalogue { .. }
+        | Command::Package { .. }
         | Command::Sd { .. } => {}
         #[cfg(feature = "render-benchmark")]
         Command::BenchRender { .. } => {}
@@ -272,6 +279,16 @@ fn main() {
         if let Err(message) = bench_cli::render_benchmark::run(renderer, backend, *samples) {
             println!("{}", serde_json::json!({"type":"error", "message":message}));
             std::process::exit(1);
+        }
+        return;
+    }
+    if let Command::Package { command } = cli.command {
+        match package::run(command) {
+            Ok(report) => println!("{report}"),
+            Err(error) => {
+                println!("{}", serde_json::json!({"type":"error","message":error.to_string()}));
+                std::process::exit(1);
+            }
         }
         return;
     }

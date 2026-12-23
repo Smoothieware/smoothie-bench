@@ -91,13 +91,15 @@ pub(super) fn install(
         .collect();
     cutters.sort_by(|a, b| a.as_str().cmp(b.as_str()));
     let mut stored = cutters.into_iter();
-    let slots = layout
+    let slots: Vec<ToolSlot> = layout
         .slots
         .iter()
         .enumerate()
         .map(|(index, proposal)| {
             let tool_id = if index == 0 { None } else { stored.next().cloned() };
             ToolSlot {
+                assembly_id: None,
+                workshop_item_id: None,
                 slot_id: format!("slot_{}", index + 1),
                 position_mm: proposal.position_mm,
                 occupied: tool_id.is_some(),
@@ -117,11 +119,17 @@ pub(super) fn install(
         name: changer.name.clone(),
         attached_to: Some(link),
         kind: changer.kind,
+        selection: Some(bench_config::definition::ToolSelection {
+            numbers: slots.iter().zip(1_i16..).map(|(slot, n)| (slot.slot_id.clone(), n)).collect(),
+            unload: 0,
+        }),
         slots,
         drawbar_pin: None,
         tool_present_input: None,
+        drawbar_motor: None,
         spindle: spindle.tool.choice.tool_instance_id.clone(),
         sequence_hint: ToolChangeSequence::ToolChangeRecord,
+        fork: None,
         slot_tolerance_mm: None,
         release_move_tolerance_mm: None,
         tool_present_timeout_s: None,

@@ -107,6 +107,7 @@ definition_codes! {
     DEF_INPUT_UNREFERENCED = "def.input_unreferenced", Warning;
     DEF_THERMAL_PARAMS = "def.thermal_params", Error;
     DEF_EXTRUDER_PARAMS = "def.extruder_params", Error;
+    DEF_CHANGER_PARAMS = "def.changer_params", Error;
     DEF_GRIPPER_PARAMS = "def.gripper_params", Error;
     DEF_MILLING_PARAMS = "def.milling_params", Error;
     DEF_PLOT_SHEET = "def.plot_sheet", Error;

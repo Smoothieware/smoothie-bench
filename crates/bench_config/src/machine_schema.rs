@@ -24,6 +24,9 @@ const fn row(
 }
 
 const ROWS: &[Row] = &[
+    row("controller", None, Limit::Any, Some("smoothieboard_v2"), "Firmware family and factory machine model."),
+    row("peripherals/*/drawbar_motor/actuator", None, Limit::NotNegative, None, "Actuator driving the tool clamp."),
+    row("peripherals/*/drawbar_motor/released_below", Some("mm"), Limit::Any, None, "Motor travel below which the clamp opens."),
     row("name", None, Limit::Any, None, "Name shown in the machine list."),
     row("description", None, Limit::Any, Some(r#""""#), "Free text about the machine."),
     row(

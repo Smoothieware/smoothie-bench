@@ -16,7 +16,9 @@ pub mod ini_io;
 pub mod machine_api;
 pub mod machine_schema;
 pub mod machine_templates;
+pub mod package;
 pub mod pin_syntax;
+pub mod rack_upgrade;
 mod rotary_delta;
 pub mod simulation_ini;
 pub mod slot_layout;
@@ -26,7 +28,7 @@ pub mod tool_library;
 pub mod validate;
 
 pub use board::{BoardDefinition, PortMap, PortRedirect, SdBacking, SimulatorSetup};
-pub use definition::{KinematicTreeDefinition, MachineDefinition, CURRENT_SCHEMA_VERSION};
+pub use definition::{Controller, KinematicTreeDefinition, MachineDefinition, CURRENT_SCHEMA_VERSION};
 pub use finding::{DefinitionFinding, DefinitionValidation, FindingSeverity};
 pub use machine_templates::{machine_template, MachineTemplate, MACHINE_TEMPLATES};
 pub use toml_io::{load_definition, parse_definition, save_definition, to_toml, DefinitionIoError};

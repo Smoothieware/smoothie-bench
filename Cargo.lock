@@ -221,14 +221,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench_cad"
+version = "0.0.1"
+dependencies = [
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
 name = "bench_cli"
 version = "0.0.1"
 dependencies = [
  "bench_boards",
+ "bench_cad",
  "bench_config",
  "bench_design",
  "bench_fat32",
  "bench_ingest",
+ "bench_machine",
  "bench_types",
  "bench_wire",
  "bench_workpiece",
@@ -287,7 +299,9 @@ dependencies = [
  "bench_demo",
  "bench_types",
  "bench_wire",
+ "cc",
  "libc",
+ "rustix",
  "sha1",
  "smallvec",
  "tempfile",
@@ -412,6 +426,7 @@ dependencies = [
  "hyper-util",
  "libc",
  "png",
+ "rustix",
  "serde",
  "serde_json",
  "sha2",
@@ -432,6 +447,7 @@ name = "bench_simulator"
 version = "0.0.1"
 dependencies = [
  "axum",
+ "base64",
  "bench_boards",
  "bench_config",
  "bench_ingest",

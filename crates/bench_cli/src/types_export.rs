@@ -7,9 +7,10 @@ use bench_design::{
     DesignPreset, DesignRequest, SavedDesignAdvice,
 };
 use bench_types::snapshot::{BoardDeclarationsView, DeclaredMotorView};
-use std::collections::BTreeMap;
+use std::any::TypeId;
+use std::collections::{BTreeMap, HashSet};
 use std::fmt::Write as _;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use bench_config::board_api::{
     BoardNetwork, BoardState, BoardStatus, BoardUrl, BoardView, CreateBoardRequest, FirmwareLogLine,
@@ -61,16 +62,49 @@ use bench_workshop::catalogue::ShopEntry;
 use bench_workshop::command::{Command as WorkshopCommand, CommandBatch, CommandOutcome};
 use bench_workshop::model::Workshop;
 use bench_workshop::{Refusal, RefusalCode};
-use ts_rs::TS;
+use ts_rs::{TypeVisitor, TS};
 
-/// ts-rs `export_to` paths are `../../../shared-types/generated/`, so exports go three levels below a
-/// scratch root and land in `<root>/shared-types/generated/`.
-fn export_into(root: &Path) -> Result<PathBuf, String> {
-    let base = root.join("a").join("b").join("c");
-    std::fs::create_dir_all(&base).map_err(|e| format!("create {}: {e}", base.display()))?;
+/// All roots share one dependency traversal. Different generic instantiations
+/// may emit the same declaration but still depend on different types.
+#[derive(Default)]
+struct Bindings {
+    seen: HashSet<TypeId>,
+    files: BTreeMap<String, String>,
+    error: Option<String>,
+}
+
+impl TypeVisitor for Bindings {
+    fn visit<T: TS + 'static + ?Sized>(&mut self) {
+        if self.error.is_some() || !self.seen.insert(TypeId::of::<T>()) {
+            return;
+        }
+        let Some(path) = T::output_path() else {
+            return;
+        };
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            self.error = Some(format!("invalid binding path {}", path.display()));
+            return;
+        };
+        match T::export_to_string() {
+            Ok(text) => {
+                if self.files.get(name).is_some_and(|prior| prior != &text) {
+                    self.error = Some(format!("conflicting bindings for {name}"));
+                    return;
+                }
+                self.files.insert(name.to_owned(), text);
+                T::visit_dependencies(self);
+            }
+            Err(error) => self.error = Some(format!("export {name}: {error}")),
+        }
+    }
+}
+
+/// Generate each contract in memory. Only --out writes files.
+fn generate() -> Result<BTreeMap<String, String>, String> {
+    let mut bindings = Bindings::default();
     macro_rules! export {
         ($($t:ty),* $(,)?) => {
-            $( <$t as TS>::export_all_to(&base).map_err(|e| format!("export {}: {e}", stringify!($t)))?; )*
+            $( bindings.visit::<$t>(); )*
         };
     }
     export!(
@@ -121,6 +155,7 @@ fn export_into(root: &Path) -> Result<PathBuf, String> {
         MachineFootprint,
         TemplateSummary,
         BoardFileView,
+        bench_config::Controller,
         MachineDefinition,
         CameraInfo,
         CameraScene,
@@ -203,6 +238,14 @@ fn export_into(root: &Path) -> Result<PathBuf, String> {
         WorkpiecePatch,
         WorkpieceSummary,
         ListPage<WorkpieceSummary>,
+        bench_types::inspection::InspectionSection,
+        bench_types::inspection::InspectionBaselineMeta,
+        bench_types::inspection::InspectionClassifyRequest,
+        bench_types::inspection::InspectionClassification,
+        bench_types::inspection::PartTraceRecord,
+        bench_types::inspection::PartTracePage,
+        bench_types::warning::CollisionEvidence,
+        bench_types::warning::CollisionLocation,
         WorkpieceEstimate,
         ListPage<MaterialView>,
         WorkpieceJournal,
@@ -225,7 +268,12 @@ fn export_into(root: &Path) -> Result<PathBuf, String> {
         RefusalCode,
         ShopEntry,
     );
-    Ok(root.join("shared-types").join("generated"))
+    if let Some(error) = bindings.error {
+        return Err(error);
+    }
+    let mut files = bindings.files;
+    files.insert("index.ts".to_owned(), index_text(&files));
+    Ok(files)
 }
 
 /// Reads every `.ts` file of a folder, keyed by file name.
@@ -253,18 +301,6 @@ fn index_text(names: &BTreeMap<String, String>) -> String {
     text
 }
 
-/// Generates the bindings plus `index.ts` in memory (through a temporary folder).
-fn generate() -> Result<BTreeMap<String, String>, String> {
-    let root = std::env::temp_dir().join(format!("smoothie-bench-export-types-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&root);
-    let result = export_into(&root).and_then(|dir| read_ts(&dir));
-    let _ = std::fs::remove_dir_all(&root);
-    let mut files = result?;
-    let index = index_text(&files);
-    files.insert("index.ts".to_owned(), index);
-    Ok(files)
-}
-
 /// `--out DIR`: writes the files (replacing stale `.ts` files); `--check DIR`: exit 1 when DIR differs.
 /// Prints JSONL: one `difference` line per differing file, then a `summary`.
 pub fn run(out: Option<&str>, check: Option<&str>, emit: bool) -> Result<i32, (i32, String)> {
@@ -278,13 +314,19 @@ pub fn run(out: Option<&str>, check: Option<&str>, emit: bool) -> Result<i32, (i
     if let Some(dir) = out {
         let dir = Path::new(dir);
         std::fs::create_dir_all(dir).map_err(|e| (1, format!("create {}: {e}", dir.display())))?;
-        for stale in read_ts(dir).map_err(|e| (1, e))?.keys().filter(|n| !files.contains_key(*n)) {
+        let existing = read_ts(dir).map_err(|e| (1, e))?;
+        for stale in existing.keys().filter(|n| !files.contains_key(*n)) {
             std::fs::remove_file(dir.join(stale)).map_err(|e| (1, format!("remove {stale}: {e}")))?;
         }
+        let mut written = 0;
         for (name, text) in &files {
+            if existing.get(name) == Some(text) {
+                continue;
+            }
             std::fs::write(dir.join(name), text).map_err(|e| (1, format!("write {name}: {e}")))?;
+            written += 1;
         }
-        println!("{}", serde_json::json!({"type": "summary", "written": files.len(), "out": dir}));
+        println!("{}", serde_json::json!({"type": "summary", "written": written, "out": dir}));
         return Ok(0);
     }
     let Some(dir) = check else {

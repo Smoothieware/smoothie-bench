@@ -27,8 +27,8 @@ pub use camera::{
 };
 pub use camera_info::{CameraInfo, CameraProjection, CameraScene, CameraSceneNode};
 pub use handling::{
-    FeederDefinition, FeederKind, GripperDefinition, SensorDefinition, SensorKind, ToolChangeSequence,
-    ToolChangerDefinition, ToolChangerKind, ToolSlot,
+    FeederDefinition, FeederKind, ForkClearance, GripperDefinition, SensorDefinition, SensorKind, ToolChangeSequence,
+    ToolChangerDefinition, ToolChangerKind, ToolSelection, ToolSlot,
 };
 pub use heaters::{HeaterDefinition, HeaterFault, HeaterKind, SensorFault, ThermalModelParameters};
 pub use ids::{CameraId, InputId};
@@ -60,6 +60,42 @@ use ts_rs::TS;
 /// Schema version this build reads and writes.
 pub const CURRENT_SCHEMA_VERSION: u32 = 2;
 
+/// The controller board a machine is built with: decides which firmware the bench runs for it.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../shared-types/generated/")]
+#[serde(rename_all = "snake_case")]
+pub enum Controller {
+    /// Smoothieboard V2 running the SmoothieV2 firmware.
+    #[default]
+    SmoothieboardV2,
+    /// Makera Carvera: its own LPC1768 board running the Carvera community firmware.
+    MakeraCarvera,
+    /// Makera Carvera Air (same firmware family, model 2).
+    MakeraCarveraAir,
+    /// Makera Z1 (model 3).
+    MakeraZ1,
+    /// Makera Z1 Pro (model 4).
+    MakeraZ1Pro,
+}
+
+impl Controller {
+    /// The firmware's model number (`Machine` enum), `None` for a Smoothieboard V2.
+    #[must_use]
+    pub const fn makera_model(self) -> Option<u8> {
+        match self {
+            Self::SmoothieboardV2 => None,
+            Self::MakeraCarvera => Some(1),
+            Self::MakeraCarveraAir => Some(2),
+            Self::MakeraZ1 => Some(3),
+            Self::MakeraZ1Pro => Some(4),
+        }
+    }
+
+    fn is_default(&self) -> bool {
+        *self == Self::default()
+    }
+}
+
 /// A complete machine (spec 03 3.2).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../../../shared-types/generated/")]
@@ -74,6 +110,10 @@ pub struct MachineDefinition {
     /// Free description (default empty).
     #[serde(default)]
     pub description: String,
+    /// Controller board (default: Smoothieboard V2).
+    #[serde(default, skip_serializing_if = "Controller::is_default")]
+    #[ts(as = "Option<Controller>", optional)]
+    pub controller: Controller,
     /// Stage A solver.
     pub kinematics: KinematicsDefinition,
     /// Logical axes and limits.

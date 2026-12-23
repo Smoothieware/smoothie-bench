@@ -45,12 +45,44 @@ pub struct ToolSlot {
     pub slot_id: String,
     /// Slot position in the machine frame, mm.
     pub position_mm: [f64; 3],
+    /// Identity of the fitted assembly, distinct from its cutter model.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub assembly_id: Option<String>,
+    /// Workshop purchase that supplied the assembly, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub workshop_item_id: Option<String>,
     /// Tool stored in the slot.
     #[serde(default)]
     pub tool_id: Option<ToolId>,
     /// Whether the slot holds its tool at start (default false).
     #[serde(default)]
     pub occupied: bool,
+}
+
+/// Travel needed to clear a fork opening towards decreasing rack Y.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../shared-types/generated/")]
+#[serde(deny_unknown_fields)]
+pub struct ForkClearance {
+    /// Lateral travel until the flange clears both jaws, mm.
+    pub escape_mm: f64,
+    /// Axial travel until the socket clears the pull stud, mm.
+    pub withdraw_mm: f64,
+    /// Maximum height error while sliding through the groove, mm.
+    pub axial_mm: f64,
+}
+
+/// Controller selections keyed by stable pocket id, independent of physical order.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../shared-types/generated/")]
+#[serde(deny_unknown_fields)]
+pub struct ToolSelection {
+    /// Each pocket has one non-negative controller number.
+    pub numbers: std::collections::BTreeMap<String, i16>,
+    /// A separate controller value requesting an empty spindle.
+    pub unload: i16,
 }
 
 /// An automatic or manual tool changer.
@@ -71,18 +103,30 @@ pub struct ToolChangerDefinition {
     /// Slots.
     #[serde(default)]
     pub slots: Vec<ToolSlot>,
+    /// Omitted only for legacy definitions with implicit numbering.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub selection: Option<ToolSelection>,
     /// Drawbar output.
     #[serde(default)]
     pub drawbar_pin: Option<PinRef>,
     /// Tool-present sensor pin.
     #[serde(default)]
     pub tool_present_input: Option<PinRef>,
+    /// A motor that works the drawbar in place of `drawbar_pin`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub drawbar_motor: Option<DrawbarMotor>,
     /// `peripheral_id` of the spindle it serves.
     pub spindle: String,
     /// Completion rule (default `tool_change_record`).
     #[serde(default)]
     pub sequence_hint: ToolChangeSequence,
-    /// XY distance from a slot centre that counts as at the slot, mm (default 1.5).
+    /// Sliding holder clearance for open forks. Absent for direct-grip pockets.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub fork: Option<ForkClearance>,
+    /// Maximum radial error and default axial error at the slot, mm (default 1.5).
     #[serde(default)]
     pub slot_tolerance_mm: Option<f64>,
     /// Distance an open spindle may move with a tool inside, mm (default 2).
@@ -91,6 +135,17 @@ pub struct ToolChangerDefinition {
     /// Wait for the tool-present input after a clamp, seconds (default 30).
     #[serde(default)]
     pub tool_present_timeout_s: Option<f64>,
+}
+
+/// A motor-driven drawbar (tool clamp).
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../shared-types/generated/")]
+#[serde(deny_unknown_fields)]
+pub struct DrawbarMotor {
+    /// Board-local motor number.
+    pub actuator: u8,
+    /// The collet is open while the motor's travel since power-on is below this, mm.
+    pub released_below: f64,
 }
 
 /// A vacuum nozzle or mechanical gripper.
@@ -224,4 +279,52 @@ pub struct SensorDefinition {
     pub kind: SensorKind,
     /// The input carrying its level.
     pub input: InputId,
+}
+
+impl ToolChangerDefinition {
+    /// Controller number of a pocket. Only legacy files use positional or t0 numbering.
+    #[must_use]
+    pub fn tool_number(&self, index: usize) -> Option<i16> {
+        let slot = self.slots.get(index)?;
+        if let Some(selection) = &self.selection {
+            return selection.numbers.get(&slot.slot_id).copied();
+        }
+        if self.slots.first()?.slot_id == "t0" {
+            return slot.slot_id.strip_prefix('t')?.parse::<i16>().ok().filter(|n| *n >= 0);
+        }
+        i16::try_from(index + 1).ok()
+    }
+
+    /// The physical index for a request. Unloading never identifies a pocket.
+    #[must_use]
+    pub fn selected_pocket(&self, number: i16) -> Option<usize> {
+        (0..self.slots.len()).find(|&index| self.tool_number(index) == Some(number))
+    }
+
+    /// Legacy motor-driven boards report -1 for an empty collet.
+    #[must_use]
+    pub fn is_unload(&self, number: i16) -> bool {
+        if let Some(selection) = &self.selection {
+            return number == selection.unload;
+        }
+        (number == -1 && self.drawbar_motor.is_some()) || (number == 0 && self.selected_pocket(0).is_none())
+    }
+
+    /// Firmware switch suffix and pin for each bench-driven feedback line.
+    /// Older definitions can also specify a standalone tool-present switch.
+    pub(crate) fn feedback_pins<'a>(
+        &'a self,
+        inputs: &'a [super::InputDefinition],
+    ) -> impl Iterator<Item = (String, &'a PinRef, bool)> {
+        use super::InputKind;
+        let legacy = self.tool_present_input.iter().map(|pin| ("tool_present".to_owned(), pin, true));
+        legacy.chain(inputs.iter().filter_map(move |input| {
+            let changer_id = match &input.kind {
+                InputKind::ToolPresent { changer_id } | InputKind::ToolClamped { changer_id } => changer_id,
+                _ => return None,
+            };
+            (changer_id == &self.peripheral_id)
+                .then(|| (format!("feedback_{}", input.input_id.as_str()), &input.pin, input.active_level))
+        }))
+    }
 }

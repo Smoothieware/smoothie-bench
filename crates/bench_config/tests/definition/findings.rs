@@ -24,7 +24,8 @@ fn code_table_matches_spec_3_14() {
         DEF_FIVE_AXIS_UNBALANCED,
         DEF_HEAD_WITHOUT_DEVICE,
     ];
-    assert_eq!(ALL_DEFINITION_CODES.len(), 28);
+    assert_eq!(ALL_DEFINITION_CODES.len(), 29);
+    assert!(ALL_DEFINITION_CODES.contains(&(DEF_CHANGER_PARAMS, Error)));
     for (code, severity) in ALL_DEFINITION_CODES {
         assert_eq!(*severity, if warnings.contains(code) { Warning } else { Error }, "{code}");
         assert_eq!(severity_of(code), *severity);
@@ -65,6 +66,19 @@ fn unknown_reference() {
     let mut d = mill();
     d.tree.root = LinkId::new("ground");
     assert_eq!(only(&d, DEF_UNKNOWN_REFERENCE), 1, "unknown root only; frame is the end of every chain");
+}
+
+#[test]
+fn drawbar_motor_must_name_an_actuator() {
+    let template = bench_config::MACHINE_TEMPLATES.iter().find(|t| t.template_id == "makera_carvera").unwrap();
+    let mut d = template.definition().unwrap();
+    assert!(validate(&d, &[]).iter().all(|f| f.code != DEF_UNKNOWN_REFERENCE));
+    for peripheral in &mut d.peripherals {
+        if let bench_config::definition::PeripheralDefinition::ToolChanger(changer) = peripheral {
+            changer.drawbar_motor.as_mut().unwrap().actuator = 9;
+        }
+    }
+    assert_eq!(only(&d, DEF_UNKNOWN_REFERENCE), 1);
 }
 
 #[test]
@@ -309,4 +323,54 @@ fn only_repeated(definition: &MachineDefinition, code: &str) -> usize {
     let findings = validate(definition, &[]);
     assert!(findings.iter().all(|finding| finding.code == code), "{findings:#?}");
     findings.len()
+}
+
+#[test]
+fn selection_maps_survive_reordering_and_separate_probe_from_unload() {
+    for name in ["makera_carvera", "makera_a1s_atc"] {
+        let mut def = bench_config::machine_template(name).unwrap().definition().unwrap();
+        for peripheral in &mut def.peripherals {
+            if let PeripheralDefinition::ToolChanger(rack) = peripheral {
+                rack.slots.reverse();
+                let probe = rack.slots.last_mut().unwrap();
+                probe.slot_id = "wireless".into();
+                let numbers = &mut rack.selection.as_mut().unwrap().numbers;
+                assert_eq!(numbers.remove("t0"), Some(0));
+                numbers.insert("wireless".into(), 0);
+            }
+        }
+        let text = bench_config::to_toml(&def).unwrap();
+        let restored = bench_config::parse_definition(&text).unwrap();
+        assert_eq!(restored, def);
+        let rack = restored.peripherals.iter().find_map(|p| match p {
+            PeripheralDefinition::ToolChanger(rack) => Some(rack),
+            _ => None,
+        }).unwrap();
+        assert_eq!(rack.selected_pocket(0), Some(rack.slots.len() - 1));
+        assert!(!rack.is_unload(0));
+        assert!(rack.is_unload(-1));
+        assert_eq!(rack.selected_pocket(-1), None);
+        let card = bench_config::smoothie::makera_tool_slots(&restored).unwrap();
+        assert!(card.lines().last().unwrap().starts_with("0 "));
+    }
+}
+
+#[test]
+fn selection_rejects_missing_duplicate_unknown_negative_and_unload_numbers() {
+    let source = bench_config::machine_template("mill_atc_300").unwrap().definition().unwrap();
+    for case in 0..5 {
+        let mut def = source.clone();
+        for peripheral in &mut def.peripherals {
+            let PeripheralDefinition::ToolChanger(rack) = peripheral else { continue };
+            let map = rack.selection.as_mut().unwrap();
+            match case {
+                0 => { map.numbers.remove("t1"); }
+                1 => { map.numbers.insert("t1".into(), 2); }
+                2 => { map.numbers.insert("missing".into(), 7); }
+                3 => { map.numbers.insert("t1".into(), -2); }
+                _ => map.unload = 1,
+            }
+        }
+        assert_eq!(only(&def, DEF_CHANGER_PARAMS), 1);
+    }
 }

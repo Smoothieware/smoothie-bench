@@ -1,6 +1,8 @@
 //! Part meshes and machine bundles (spec 06 section 6.12). A bundle is a zip with `machine.toml`, `tools.toml`,
 //! `materials.toml`, `meshes/...` and optionally a board's configuration files. Import never overwrites.
+mod archive;
 use crate::definition_library::is_valid_id;
+use bench_config::package::Package;
 use bench_config::definition::MachineDefinition;
 use bench_config::machine_api::{ImportEntry, ImportKind};
 use bench_config::tool_library::ToolFile;
@@ -10,7 +12,8 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
-use std::io::{Cursor, Read, Write};
+#[cfg(test)]
+use std::io::{Cursor, Write};
 use std::path::{Path, PathBuf};
 use zip::write::SimpleFileOptions;
 
@@ -160,7 +163,6 @@ pub fn export(
     let mut materials = MaterialFile::read(data_dir).map_err(failed)?;
     materials.material.retain(|m| !m.deleted && material_names.contains(&m.name));
     let mut files: Vec<(String, Vec<u8>)> = vec![
-        ("machine.toml".into(), to_toml(definition).map_err(failed)?.into_bytes()),
         ("tools.toml".into(), toml::to_string(&tools).map_err(failed)?.into_bytes()),
         ("materials.toml".into(), toml::to_string(&materials).map_err(failed)?.into_bytes()),
     ];
@@ -171,12 +173,20 @@ pub fn export(
         }
     }
     files.extend(extra.iter().map(|(name, bytes)| ((*name).to_owned(), bytes.clone())));
-    let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
-    for (name, bytes) in files {
-        writer.start_file(name, SimpleFileOptions::default()).map_err(failed)?;
-        writer.write_all(&bytes).map_err(failed)?;
+    let mut assets = archive::Files::new();
+    for (name, content) in files {
+        if assets.insert(name, content).is_some() {
+            return Err(invalid("duplicate bundle asset"));
+        }
     }
-    Ok(writer.finish().map_err(failed)?.into_inner())
+    let mut package = Package::split(definition).map_err(failed)?;
+    package.bind(&assets).map_err(failed)?;
+    for (name, text) in package.documents() {
+        if assets.insert(name.into(), text.as_bytes().to_vec()).is_some() {
+            return Err(invalid("asset shadows a machine document"));
+        }
+    }
+    archive::write(assets)
 }
 
 /// An unpacked bundle.
@@ -188,6 +198,8 @@ pub struct Bundle {
     pub tools: ToolFile,
     /// Materials it carries.
     pub materials: MaterialFile,
+    /// Board settings retained separately until a board is assigned.
+    pub board_files: Vec<(String, Vec<u8>)>,
     /// Meshes by `mesh_file` path.
     pub meshes: Vec<(String, Vec<u8>)>,
 }
@@ -197,32 +209,38 @@ pub struct Bundle {
 /// # Errors
 /// `Invalid`.
 pub fn unpack(bytes: &[u8]) -> Result<Bundle, BundleError> {
-    let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(invalid)?;
-    if archive.len() > MAX_ENTRIES {
-        return Err(invalid("too many entries"));
-    }
+    let mut files = archive::read(bytes)?;
+    let mut document = |name: &str| {
+        let content = files.remove(name).ok_or_else(|| invalid(format!("missing {name}")))?;
+        String::from_utf8(content).map_err(invalid)
+    };
+    let machine = document("machine.toml")?;
     let mut bundle = Bundle::default();
-    let mut left = MAX_MESH_BYTES;
-    for index in 0..archive.len() {
-        let entry = archive.by_index(index).map_err(invalid)?;
-        let name = entry.name().to_owned();
-        let mut content = Vec::new();
-        let limit = u64::try_from(left).map_err(invalid)?;
-        entry.take(limit + 1).read_to_end(&mut content).map_err(invalid)?;
-        left = left.checked_sub(content.len()).ok_or_else(|| invalid("the bundle unpacks past 64 MiB"))?;
-        let text = || String::from_utf8(content.clone()).map_err(invalid);
+    bundle.machine = if files.contains_key("manifest.toml") {
+        let mut layer = |name: &str| {
+            let content = files.remove(name).ok_or_else(|| invalid(format!("missing {name}")))?;
+            String::from_utf8(content).map_err(invalid)
+        };
+        let package = Package {
+            machine,
+            manifest: layer("manifest.toml")?,
+            geometry: layer("geometry.toml")?,
+            collision: layer("collision.toml")?,
+        };
+        to_toml(&package.resolve_with(&files).map_err(invalid)?).map_err(invalid)?
+    } else {
+        machine
+    };
+    for (name, content) in files {
+        let text = || std::str::from_utf8(&content).map_err(invalid);
         match name.as_str() {
-            "machine.toml" => bundle.machine = text()?,
-            "tools.toml" => bundle.tools = toml::from_str(&text()?).map_err(invalid)?,
-            "materials.toml" => bundle.materials = toml::from_str(&text()?).map_err(invalid)?,
+            "tools.toml" => bundle.tools = toml::from_str(text()?).map_err(invalid)?,
+            "materials.toml" => bundle.materials = toml::from_str(text()?).map_err(invalid)?,
+            "config.ini" | "simulation.ini" => bundle.board_files.push((name, content)),
             _ => {
-                if let Some(relative) = name.strip_prefix("meshes/") {
-                    check_glb(&content)?;
-                    if mesh_file(Path::new(""), relative).is_none() {
-                        return Err(invalid(format!("mesh path {relative:?}")));
-                    }
-                    bundle.meshes.push((relative.to_owned(), content));
-                }
+                let relative = name.strip_prefix("meshes/").ok_or_else(|| invalid(format!("unknown bundle entry {name}")))?;
+                check_glb(&content)?;
+                bundle.meshes.push((relative.to_owned(), content));
             }
         }
     }
@@ -252,4 +270,42 @@ pub fn install_meshes(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use bench_config::parse_definition;
+
+    const TEXT: &str = include_str!("../../bench_config/templates/mill_3axis_300/machine.toml");
+
+    fn archive(names: &[&str]) -> Vec<u8> {
+        let mut writer = zip::ZipWriter::new(Cursor::new(Vec::new()));
+        for name in names {
+            writer.start_file(*name, SimpleFileOptions::default()).unwrap();
+            writer.write_all(TEXT.as_bytes()).unwrap();
+        }
+        writer.finish().unwrap().into_inner()
+    }
+
+    #[test]
+    fn legacy_zip_and_invalid_paths() {
+        assert_eq!(unpack(&archive(&["machine.toml"])).unwrap().machine, TEXT);
+        for name in ["../other", "MACHINE.toml", "/absolute", "a//b", "cache/file", "a\\b"] {
+            assert!(unpack(&archive(&["machine.toml", name])).is_err(), "{name}");
+        }
+        assert!(unpack(&archive(&["machine.toml", "geometry.toml"])).is_err());
+    }
+
+    #[test]
+    fn portable_definition_includes_every_layer() {
+        let data = tempfile::tempdir().unwrap();
+        let model = parse_definition(TEXT).unwrap();
+        let bytes = export(data.path(), &model, &[]).unwrap();
+        let mut zip = zip::ZipArchive::new(Cursor::new(&bytes)).unwrap();
+        for name in ["manifest.toml", "machine.toml", "geometry.toml", "collision.toml"] {
+            assert!(zip.by_name(name).is_ok(), "{name}");
+        }
+        assert_eq!(parse_definition(&unpack(&bytes).unwrap().machine).unwrap(), model);
+    }
 }

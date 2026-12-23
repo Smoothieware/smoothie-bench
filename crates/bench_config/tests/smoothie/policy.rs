@@ -12,7 +12,7 @@ fn modules(text: &str) -> Vec<(String, usize)> {
 #[test]
 fn one_enabled_case_per_family() {
     for (code, text, module) in [
-        ("CFG_M001", "[lathe]\nenable = true\n", "lathe"),
+        ("CFG_M001", "[lathe]\nenable = true\nencoder_ppr = 0\n", "lathe"),
         ("CFG_M002", "[els]\nenable = t\n", "els"),
         ("CFG_M003", "[drillingcycles]\nenable = 1\n", "drillingcycles"),
         ("CFG_M004", "[max7219]\nenable = true\n", "max7219"),
@@ -63,5 +63,5 @@ fn button_box_instances_default_on_and_order_is_sorted() {
 fn firmware_order_plain_then_sub_sections() {
     let text = "[button box]\nb.pin = PA1\n[lathe]\nenable = true\n[mpg]\nx.enable = true\n";
     let codes: Vec<_> = policy(text).into_iter().map(|f| f.code).collect();
-    assert_eq!(codes, vec!["CFG_M001", "CFG_M007", "CFG_M009"]);
+    assert_eq!(codes, vec!["CFG_M007", "CFG_M009"]);
 }

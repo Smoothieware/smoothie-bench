@@ -15,9 +15,11 @@ path = "src/main.rs"
 render-benchmark = ["bench_workpiece/engine", "dep:glam"]
 
 [dependencies]
+bench_cad = { workspace = true }
 bench_boards = { workspace = true }
 bench_wire = { workspace = true }
 bench_ingest = { workspace = true }
+bench_machine = { workspace = true }
 bench_fat32 = { workspace = true }
 bench_config = { workspace = true }
 bench_design = { workspace = true }

@@ -19,7 +19,7 @@ fn policy(text: &str) -> Vec<ModuleFinding> {
 #[test]
 fn one_config_per_family_is_rejected_with_line() {
     for (text, module, line) in [
-        ("[lathe]\nenable = true\n", "lathe", 2),
+        ("[lathe]\nenable = true\nencoder_ppr = 0\n", "lathe", 2),
         ("[els]\nenable = true\n", "els", 2),
         ("[drillingcycles]\nenable = true\n", "drillingcycles", 2),
         ("[max7219]\nenable = true\n", "max7219", 2),

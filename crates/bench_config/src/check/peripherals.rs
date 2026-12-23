@@ -198,32 +198,29 @@ fn tool_changer(
 ) {
     let here = |pin: &&PinRef| ctx.on_board(pin.board.as_ref());
     let drawbar = changer.drawbar_pin.as_ref().filter(here).filter(|p| !is_output(config, p));
-    let present = changer.tool_present_input.as_ref().filter(here).filter(|p| {
-        let wanted = pin_identity(&p.pin);
-        !config
-            .switches
-            .iter()
-            .filter(|s| s.enable.value)
-            .any(|s| s.input_pin.as_ref().is_some_and(|i| pin_identity(&i.value) == wanted))
-    });
     let mut gaps = Vec::new();
+    let mut names = Vec::new();
     if let Some(pin) = drawbar {
         gaps.push(format!("no [switch] drives the drawbar pin {}", pin.pin));
+        names.push(instance_name(&format!("{}_drawbar", changer.peripheral_id)));
     }
-    if let Some(pin) = present {
-        gaps.push(format!("no [switch] reads the tool-present pin {}", pin.pin));
+    for (suffix, pin, _) in changer.feedback_pins(&ctx.definition.inputs) {
+        if !here(&pin) {
+            continue;
+        }
+        let wanted = pin_identity(&pin.pin);
+        let connected = config.switches.iter().filter(|s| s.enable.value).any(|s| {
+            s.input_pin.as_ref().is_some_and(|i| pin_identity(&i.value) == wanted)
+        });
+        if !connected {
+            gaps.push(format!("no [switch] reads {suffix} on pin {}", pin.pin));
+            names.push(instance_name(&format!("{}_{suffix}", changer.peripheral_id)));
+        }
     }
     if gaps.is_empty() {
         return;
     }
     missing(ctx, "CFG_E010", &changer.peripheral_id, &gaps.join("; "));
-    let mut names = Vec::new();
-    if drawbar.is_some() {
-        names.push(instance_name(&format!("{}_drawbar", changer.peripheral_id)));
-    }
-    if present.is_some() {
-        names.push(instance_name(&format!("{}_tool_present", changer.peripheral_id)));
-    }
     let blocks: Vec<&str> = names.iter().map(String::as_str).collect();
     add_blocks(ctx, document, "switch", &blocks);
     remove(ctx, &changer.peripheral_id);
@@ -268,6 +265,7 @@ fn definition_pins(ctx: &Ctx<'_>) -> Vec<(String, &'static [&'static str])> {
             PeripheralDefinition::Servo(s) => pins.push((&s.pwm_pin, SWITCH)),
             PeripheralDefinition::ToolChanger(c) => {
                 pins.extend(c.drawbar_pin.iter().map(|p| (p, SWITCH)));
+                pins.extend(c.tool_present_input.iter().map(|p| (p, SWITCH)));
             }
             _ => {}
         }
@@ -276,6 +274,7 @@ fn definition_pins(ctx: &Ctx<'_>) -> Vec<(String, &'static [&'static str])> {
         let allowed: &[&str] = match input.kind {
             InputKind::Endstop { .. } => &["endstops"],
             InputKind::Probe { .. } => &["zprobe"],
+            InputKind::ToolPresent { .. } | InputKind::ToolClamped { .. } => SWITCH,
             InputKind::ServoAlarm { .. } => &["kill button"],
             _ => continue,
         };

@@ -87,6 +87,9 @@ pub async fn export(
     let mut extra = Vec::new();
     if let Some(board_id) = query.board_id {
         let access = BoardAccess::open(&state, &board_id)?;
+        if access.definition()?.definition.machine_id != definition.machine_id {
+            return Err(ApiError::validation("/board_id", "invalid", "board belongs to another machine"));
+        }
         for (name, file) in
             [("config.ini", BoardFile::ConfigIni), ("simulation.ini", BoardFile::SimulationIni)]
         {

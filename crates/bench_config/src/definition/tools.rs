@@ -9,6 +9,8 @@ use ts_rs::TS;
 #[ts(export, export_to = "../../../shared-types/generated/")]
 #[serde(rename_all = "snake_case")]
 pub enum ToolKind {
+    /// Single point turning or forming tool.
+    Turning,
     /// Flat end mill.
     Endmill,
     /// Ball end mill.

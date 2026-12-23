@@ -48,8 +48,25 @@ const ID_FIELDS: &[&str] = &[
     "process",
 ];
 
+/// Keep saved field fingerprints stable when the wire format omits an unnamed
+/// material. Otherwise an unchanged link looks like an expert modification.
+fn provenance_value(definition: &MachineDefinition) -> Result<Value, serde_json::Error> {
+    let mut value = serde_json::to_value(definition)?;
+    if let Some(links) = value.pointer_mut("/tree/links").and_then(Value::as_array_mut) {
+        for link in links {
+            let Some(shapes) = link.get_mut("visual").and_then(Value::as_array_mut) else { continue };
+            for shape in shapes.iter_mut().filter_map(Value::as_object_mut) {
+                if !shape.contains_key("material_name") {
+                    shape.insert("material_name".into(), Value::Null);
+                }
+            }
+        }
+    }
+    Ok(value)
+}
+
 pub(super) fn record_generated_fields(definition: &mut MachineDefinition) {
-    let Some(value) = serde_json::to_value(&*definition).ok() else { return };
+    let Ok(value) = provenance_value(definition) else { return };
     let Some(design) = &mut definition.design else { return };
     for key in OWNED_FIELDS {
         if let Some(value) = value.get(key) {
@@ -102,8 +119,8 @@ fn merge_candidate(
     let Some(previous) = &saved.design else {
         return Ok((serde_json::to_value(generated)?, Vec::new()));
     };
-    let mut existing = serde_json::to_value(saved)?;
-    let incoming = serde_json::to_value(&generated)?;
+    let mut existing = provenance_value(saved)?;
+    let incoming = provenance_value(&generated)?;
     let Some(target) = existing.as_object_mut() else { return Ok((incoming, Vec::new())) };
     let Some(next) = &mut generated.design else { return Ok((incoming, Vec::new())) };
     let mut baseline = std::borrow::Cow::Borrowed(&previous.generated_fields);

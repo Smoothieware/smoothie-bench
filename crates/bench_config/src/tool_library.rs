@@ -122,7 +122,7 @@ impl ToolDefinition {
     pub fn is_cutter(&self) -> bool {
         matches!(
             self.kind,
-            ToolKind::Endmill
+            ToolKind::Turning | ToolKind::Endmill
                 | ToolKind::BallEndmill
                 | ToolKind::BullnoseEndmill
                 | ToolKind::Drill

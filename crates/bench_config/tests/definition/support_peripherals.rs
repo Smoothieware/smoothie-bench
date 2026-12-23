@@ -68,6 +68,8 @@ fn handling(rng: &mut Rng) -> Vec<PeripheralDefinition> {
                 [rng.count(2)],
             slots: (0..rng.count(2))
                 .map(|_| ToolSlot {
+                    assembly_id: None,
+                    workshop_item_id: None,
                     slot_id: rng.id("slot"),
                     position_mm: rng.reals(),
                     tool_id: rng.maybe(|r| ToolId::new(r.id("t"))),
@@ -76,7 +78,10 @@ fn handling(rng: &mut Rng) -> Vec<PeripheralDefinition> {
                 .collect(),
             drawbar_pin: rng.maybe(Rng::pin),
             tool_present_input: rng.maybe(Rng::pin),
+            drawbar_motor: None,
             spindle: rng.id("spindle"),
+            selection: None,
+            fork: None,
             slot_tolerance_mm: rng.maybe(Rng::real),
             release_move_tolerance_mm: rng.maybe(Rng::real),
             tool_present_timeout_s: rng.maybe(Rng::real),

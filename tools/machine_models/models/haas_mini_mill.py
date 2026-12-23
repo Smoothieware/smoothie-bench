@@ -1,6 +1,9 @@
 """Haas Mini Mill (Haas Automation, USA): a compact vertical machining centre with 406 x 356 x 381 mm travels, a 914 x 305 mm
 table, an 8,000 rpm spindle, a 10-pocket tool changer and a full enclosure.
 
+The Mini Mill service manual describes the umbrella shuttle and ten-pocket
+sensor layout. The 240 mm radius is synthetic. See documentation/tool-changes.md.
+
 Sources: Haas's published Mini Mill specification (travels 16 x 14 x 15 in; table about 36 x 12 in; 8,000 rpm, CAT-40;
 10-pocket changer). The weight (about 1,500 kg) and the table size are approximate. Smoothie axis speeds are limited to what
 the board can step. Joint zero: tool over the back-left corner of the work area, head up."""

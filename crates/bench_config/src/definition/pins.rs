@@ -56,7 +56,7 @@ impl PinRef {
     /// # Errors
     /// Returns why the name is not SmoothieV2 syntax.
     pub fn parse_name(&self) -> Result<SmoothiePin, String> {
-        SmoothiePin::parse(&self.pin)
+        SmoothiePin::parse_any(&self.pin)
     }
 }
 

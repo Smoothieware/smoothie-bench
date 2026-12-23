@@ -48,6 +48,8 @@ const fn instanced(
 
 /// Sections the typed layer reads (spec 08 8.5.1).
 pub const KNOWN_SECTIONS: &[SectionSpec] = &[
+    plain("lathe", &[("enable", Bool), ("use_qe", Bool), ("qe_pullup", Bool), ("encoder_ppr", Number),
+        ("index_pin", Pin), ("index_edge", Text), ("index_debounce_us", Int), ("index_minimum_us", Int)]),
     plain(
         "kill button",
         &[("enable", Bool), ("pin", Pin), ("toggle_enable", Bool), ("unkill_enable", Bool)],
@@ -299,9 +301,9 @@ pub const IGNORED_SECTIONS: &[&str] = &[
     "delta calibration strategy",
 ];
 
-/// The nine module families the bench firmware leaves out (spec 08 8.8).
+/// The eight module families the bench firmware leaves out (spec 08 8.8).
 pub const UNSUPPORTED_SECTIONS: &[&str] =
-    &["lathe", "els", "drillingcycles", "max7219", "st7920", "tm1638", "mpg", "dro", "button box"];
+    &["els", "drillingcycles", "max7219", "st7920", "tm1638", "mpg", "dro", "button box"];
 
 /// The spec of a known section.
 #[must_use]

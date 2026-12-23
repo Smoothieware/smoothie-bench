@@ -1,0 +1,8 @@
+cadquery-ocp-novtk==8.0.1.1.0
+cadquery-ocp-proxy==8.0.1.1.0
+trimesh==5.2.6
+numpy==2.4.6
+networkx==3.6.1
+pillow==13.0.0
+lxml==6.2.1
+defusedxml==0.7.1

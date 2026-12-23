@@ -84,11 +84,14 @@ pub fn to_toml(definition: &MachineDefinition) -> Result<String, DefinitionIoErr
     toml::to_string_pretty(definition).map_err(|e| DefinitionIoError::Serialize(e.to_string()))
 }
 
-/// Reads and parses `machines/<machine_id>.toml` (size-capped like the INI files).
+/// Reads a split package directory or a legacy machine definition file.
 ///
 /// # Errors
 /// File errors and every [`parse_definition`] error.
 pub fn load_definition(path: &Path) -> Result<MachineDefinition, DefinitionIoError> {
+    if path.is_dir() {
+        return crate::package::Package::read(path)?.resolve();
+    }
     parse_definition(&ini_io::read_ini(path).map_err(DefinitionIoError::File)?)
 }
 

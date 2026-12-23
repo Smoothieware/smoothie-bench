@@ -1,6 +1,7 @@
 //! `def.unknown_reference`, `def.tool_mount_missing` and `def.input_unreferenced`: every id a definition element
 //! names must exist. Tree-internal references (root, parent joint, parent link) belong to the tree rule.
 use super::names::Names;
+use bench_types::ActuatorId;
 use crate::definition::{
     ActuatorRole, Attachment, InputKind, JointValueSource, MachineDefinition, PeripheralDefinition, PinOwner,
 };
@@ -167,6 +168,8 @@ fn check_tree_references(
 }
 
 fn check_peripherals(definition: &MachineDefinition, names: &Names<'_>, out: &mut Vec<DefinitionFinding>) {
+    let mut assemblies = std::collections::BTreeSet::new();
+    let mut items = std::collections::BTreeSet::new();
     for (index, peripheral) in definition.peripherals.iter().enumerate() {
         let base = format!("/peripherals/{index}");
         if let Some(link) = peripheral.attached_to() {
@@ -206,16 +209,64 @@ fn check_peripherals(definition: &MachineDefinition, names: &Names<'_>, out: &mu
                     out,
                 );
             }
-            PeripheralDefinition::ToolChanger(changer) => require(
-                matches!(
-                    names.peripherals.get(changer.spindle.as_str()),
-                    Some(PeripheralDefinition::Spindle(_))
-                ),
-                format!("{base}/spindle"),
-                "spindle",
-                &changer.spindle,
-                out,
-            ),
+            PeripheralDefinition::ToolChanger(changer) => {
+                require(
+                    matches!(
+                        names.peripherals.get(changer.spindle.as_str()),
+                        Some(PeripheralDefinition::Spindle(_))
+                    ),
+                    format!("{base}/spindle"),
+                    "spindle",
+                    &changer.spindle,
+                    out,
+                );
+                for (i, slot) in changer.slots.iter().enumerate() {
+                    let identified = slot.assembly_id.is_some() || slot.workshop_item_id.is_some();
+                    if !identified {
+                        continue;
+                    }
+                    let assembly = slot.assembly_id.as_deref().unwrap_or_default();
+                    let unique_item = slot.workshop_item_id.as_deref().is_none_or(|id| {
+                        !id.trim().is_empty() && items.insert(id)
+                    });
+                    if !slot.occupied || slot.tool_id.is_none() || assembly.trim().is_empty()
+                        || !assemblies.insert(assembly) || !unique_item
+                    {
+                        out.push(DefinitionFinding::new(
+                            crate::finding::DEF_CHANGER_PARAMS,
+                            format!("{base}/slots/{i}"),
+                            "A fitted assembly and workshop item must each occupy exactly one pocket".to_owned(),
+                        ));
+                    }
+                }
+                if let Some(map) = &changer.selection {
+                    let mut seen = std::collections::BTreeSet::new();
+                    let valid = changer.slots.len() == map.numbers.len()
+                        && !changer.slots.is_empty()
+                        && changer.slots.iter().all(|slot| {
+                            map.numbers.get(&slot.slot_id).is_some_and(|&n| {
+                                n >= 0 && n != map.unload && seen.insert(n)
+                            })
+                        });
+                    if !valid {
+                        out.push(DefinitionFinding::new(
+                            crate::finding::DEF_CHANGER_PARAMS,
+                            format!("{base}/selection"),
+                            "Map every pocket to a distinct non-negative tool number and reserve a separate unload value".to_owned(),
+                        ));
+                    }
+                }
+                check_fork(changer, &base, out);
+                if let Some(motor) = &changer.drawbar_motor {
+                    require(
+                        names.actuators.contains(&ActuatorId(motor.actuator)),
+                        format!("{base}/drawbar_motor/actuator"),
+                        "actuator",
+                        &motor.actuator.to_string(),
+                        out,
+                    );
+                }
+            }
             PeripheralDefinition::Sensor(sensor) => {
                 let id = sensor.input.as_str();
                 require(names.inputs.contains(id), format!("{base}/input"), "input", id, out);
@@ -274,6 +325,22 @@ fn check_inputs(definition: &MachineDefinition, names: &Names<'_>, out: &mut Vec
             names.peripherals.get(id).is_some_and(|p| want(p))
         };
         match &input.kind {
+            InputKind::MotorSwitch { actuator, at_or_above } => {
+                let bound = definition.actuators.iter().any(|a| {
+                    a.board == input.pin.board && a.actuator.0 == *actuator
+                });
+                require(bound, path.clone(), "actuator on input board", &actuator.to_string(), out);
+                if !at_or_above.is_finite() {
+                    out.push(input_unreferenced(path, "Motor switch needs a finite threshold".into()));
+                }
+            }
+            InputKind::SlotOccupied { changer_id } => require(
+                peripheral_is(changer_id, |p| matches!(p, PeripheralDefinition::ToolChanger(_))),
+                path,
+                "tool changer",
+                changer_id,
+                out,
+            ),
             InputKind::ServoAlarm { actuators } => {
                 let valid = input.active_level
                     && !input.pin.pin.contains('!')
@@ -347,4 +414,43 @@ fn check_inputs(definition: &MachineDefinition, names: &Names<'_>, out: &mut Vec
 
 fn input_unreferenced(path: String, message: String) -> DefinitionFinding {
     DefinitionFinding::new(DEF_INPUT_UNREFERENCED, path, message)
+}
+
+fn check_fork(changer: &crate::definition::ToolChangerDefinition, base: &str, out: &mut Vec<DefinitionFinding>) {
+    use crate::definition::{ToolChangeSequence, ToolChangerKind};
+    use crate::finding::DEF_CHANGER_PARAMS;
+    let Some(fork) = changer.fork else { return };
+    let radial = changer.slot_tolerance_mm.unwrap_or(1.5);
+    let valid = [radial, fork.axial_mm, fork.escape_mm, fork.withdraw_mm]
+        .iter()
+        .all(|v| v.is_finite() && *v > 0.0);
+    if !valid || fork.escape_mm <= radial || fork.withdraw_mm <= fork.axial_mm
+        || changer.kind != ToolChangerKind::RackLinear
+        || changer.sequence_hint != ToolChangeSequence::DrawbarCycle
+        || changer.drawbar_pin.is_some() == changer.drawbar_motor.is_some()
+        || changer.slots.is_empty()
+    {
+        out.push(DefinitionFinding::new(
+            DEF_CHANGER_PARAMS,
+            format!("{base}/fork"),
+            "A fork rack needs slots, one drawbar drive and clearance beyond its seating tolerances".to_owned(),
+        ));
+    }
+    for (i, slot) in changer.slots.iter().enumerate() {
+        let [x, y, z] = slot.position_mm;
+        let conflict = changer.slots[..i].iter().any(|other| {
+            let [a, b, c] = other.position_mm;
+            other.slot_id == slot.slot_id
+                || ((x - a).hypot(y - b) <= 2.0 * radial && (z - c).abs() <= 2.0 * fork.axial_mm)
+        });
+        if conflict || slot.slot_id.is_empty() || !slot.position_mm.iter().all(|v| v.is_finite())
+            || (slot.occupied && slot.tool_id.is_none())
+        {
+            out.push(DefinitionFinding::new(
+                DEF_CHANGER_PARAMS,
+                format!("{base}/slots/{i}"),
+                format!("Fork {} has an invalid or overlapping seat or missing tool", slot.slot_id),
+            ));
+        }
+    }
 }

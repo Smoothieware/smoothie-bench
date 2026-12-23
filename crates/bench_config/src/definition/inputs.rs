@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
 /// What decides an input's level.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../../../shared-types/generated/")]
 #[serde(rename_all = "snake_case")]
 #[serde(deny_unknown_fields)]
@@ -45,6 +45,19 @@ pub enum InputKind {
         /// Board-local motor numbers sharing the fault line.
         actuators: Vec<u8>,
     },
+    /// A limit switch on a motor that is not a machine axis (a motor-driven tool clamp): active while the
+    /// motor's travel since power-on is at or past `at_or_above`.
+    MotorSwitch {
+        /// Board-local motor number.
+        actuator: u8,
+        /// Motor travel, mm.
+        at_or_above: f64,
+    },
+    /// A sensor beside the spindle that sees a tool standing in the changer slot the spindle is over.
+    SlotOccupied {
+        /// `peripheral_id` of the tool changer.
+        changer_id: String,
+    },
     /// Toggled from the UI.
     DoorClosed,
     /// Manual switch toggled from the UI.
@@ -55,7 +68,7 @@ pub enum InputKind {
 }
 
 /// One bench-driven input.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export, export_to = "../../../shared-types/generated/")]
 #[serde(deny_unknown_fields)]
 pub struct InputDefinition {

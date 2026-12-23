@@ -48,6 +48,13 @@ pub fn check_module_policy(document: &ConfigDocument) -> Vec<ModuleFinding> {
     let mut found = Vec::new();
     for (code, section, label) in FAMILIES[..6].iter().copied() {
         let Some(map) = document.section(section) else { continue };
+        if section == "lathe" && get_bool(&map, "use_qe", true)
+            && map.get("encoder_ppr").is_none_or(|v| v.value.parse::<f64>() == Ok(1000.0))
+            && map.get("index_pin").is_none_or(|v| v.value == "PI5" || v.value == "nc")
+            && map.get("index_edge").is_none_or(|v| matches!(v.value.as_str(), "rising" | "falling"))
+        {
+            continue;
+        }
         if get_bool(&map, "enable", false) {
             found.push(ModuleFinding {
                 code,
@@ -55,9 +62,11 @@ pub fn check_module_policy(document: &ConfigDocument) -> Vec<ModuleFinding> {
                 section,
                 instance: None,
                 line: map.get("enable").map_or_else(|| header_line(document, section), |l| l.line),
-                message: format!(
+                message: if section == "lathe" {
+                    "The simulated spindle needs use_qe, 1000 pulses per revolution and optional PI5 index (rising or falling)".to_owned()
+                } else { format!(
                     "[{section}] enables the {label} module, which the bench firmware does not contain"
-                ),
+                ) },
                 fix: ConfigEdit::SetKey {
                     section: section.to_owned(),
                     key: "enable".into(),

@@ -1,19 +1,117 @@
 # Machine definitions
 
-A machine definition describes the physical machine that smoothie-bench simulates: its axes, motors, kinematics, endstops, probes, tools and peripherals. It is data, not code: every machine, from a 3-axis mill to a printer, is one TOML file. This page is the first version (milestone M2) and covers what the simulator uses today.
+A machine definition describes the axes, motors, kinematics, endstops, probes, tools and peripherals that smoothie-bench simulates.
 
 ## Where definitions live
 
-- `<data_dir>/machines/<machine_id>.toml`: one file per machine. `smoothie-bench --simulate <machine_id>` loads it.
-- `crates/bench_config/templates/<template_id>/`: the bundled templates, each a `machine.toml` plus the `config.ini` (and, for machines with heaters, `simulation.ini`) the generator writes for its board. Ten templates ship today, listed in [kinematics](kinematics.md#templates-and-limits) and on the Configuration page.
+- The library reads a single file at `<data_dir>/machines/<machine_id>.toml` or a package directory at `<data_dir>/machines/<machine_id>/`. If both exist, the server reports an identity conflict. Keep the original outside the library while testing a converted copy.
+- `crates/bench_config/templates/<template_id>/` contains each bundled machine's `machine.toml`, board `config.ini` and optional `simulation.ini`.
 
 The Smoothie configuration is not part of the definition. Each board keeps its own `config.ini` on its SD card; the definition holds the physical facts and what each firmware pin means, and the compatibility checker compares the two.
+
+## Split a machine definition
+
+With the current `smoothie-bench-cli` on your path, run these commands from the repository root. Choose a destination that does not exist.
+
+```sh
+smoothie-bench-cli package split crates/bench_config/templates/mill_3axis_300/machine.toml mill
+smoothie-bench-cli package check mill
+```
+
+The first command leaves the original intact and creates four files in `mill/`. Read `machine.toml` for joints, attachments and settings, `geometry.toml` for visible parts and `collision.toml` for contact shapes. Each shape list uses the corresponding mechanical link's identifier. The converter reads the directory back and compares it with the original definition.
+
+The second command checks the three files against the hashes in `manifest.toml` and reassembles the definition. On success it prints the machine identifier, path and link count. If a file changed, keep the edited copy and repeat the conversion into a fresh directory to compare them.
+
+These commands cover the definition only. External meshes, libraries and board files stay in their original locations. The check cannot establish whether those dependencies are available or the machine runs correctly.
+
+## Generate an offline assembly
+
+On Linux, use Python 3.11 with the packages in `tools/cad-worker/requirements.txt` and Bubblewrap (`bwrap`) with user namespaces enabled. From the repository root, use the directory created above.
+
+```sh
+smoothie-bench-cli package pose mill | python3 -B tools/cad-worker/cad.py build millcad
+```
+
+The command prints the revision directory under `millcad/`. Open `assembly.step` in a CAD viewer. The occurrence names in `assembly.map.toml` identify the link that moves each part. The display copy in `cache/assembly.glb` uses metres and a vertical Y axis. Mechanical coordinates use millimetres and a vertical Z axis.
+
+The worker also writes `cache/assembly.medium.glb` and `cache/assembly.coarse.glb`. Full, medium and coarse request chord tolerances of 0.05, 0.20 and 0.80 mm and angles of 10°, 20° and 40°. These settings describe the tessellation request. Measure the resulting surface if you need a guaranteed tolerance.
+
+Repeat the command to reuse a verified revision. If any display copy is missing, the worker tessellates the STEP file again. If the STEP file has been edited, the worker stops to preserve those edits. Choose a fresh output directory to compare a regeneration. This offline conversion does not change the workshop or start firmware.
+
+### Import a mesh offline
+
+Run `python3 -B tools/cad-worker/cad.py import part.stl part-output --unit mm` with a fresh destination. Specify `mm`, `cm`, `m` or `in` for STL and OBJ. GLB and 3MF supply their own units. Check the reported size in millimetres and triangle count before placing the part.
+
+For a textured OBJ, supply each material library and diffuse texture explicitly. Keep them under the OBJ folder. For example, run `python3 -B tools/cad-worker/cad.py import mount.obj mounted --unit mm --asset surface.mtl --asset paint.png`. The converter accepts local PNG or JPEG diffuse textures. Unsupported texture channels require review. The output keeps original files in `models/` and the display copy in `cache/assembly.glb`.
+
+## Contribute machine geometry
+
+Look for the manufacturer's downloadable assembly and any open hardware release for the exact revision. Record the part number, URL, revision, retrieval date, file hash, units, licence and attribution. Check source and derivative redistribution rights separately. Keep restricted files local. Verify dimensions against independent drawings, including mounting points, tool axis and usable travel. Record conflicting measurements before adjusting any limits.
+
+When no matching geometry is available, document which releases you checked. Cite the measurements used for a reconstruction and identify estimated features. Keep the controller and simulated features documented separately.
+
+For a procedural example, use the same Python environment as the offline assembly worker. Run these commands from the repository root with fresh output directories.
+
+```sh
+python3 -B tools/cad-worker/cad.py recipe tools/cad-worker/examples/rails.toml rails
+python3 -B tools/cad-worker/cad.py recipe tools/cad-worker/examples/guide.toml guides
+python3 -B tools/cad-worker/cad.py recipe guides/geometry.toml disconnected --components guides/components
+```
+
+The [single rail](../tools/cad-worker/examples/rails.toml) uses a named length and a centred box. The [paired guide](../tools/cad-worker/examples/guide.toml) places two copies of a designer schematic. The worker checks the pinned digest against the [component index](../crates/bench_config/components/catalogue-1.toml). The third command reads the copied component file. Both guide assemblies should contain four occurrences and the same display mesh.
+
+Recipe dimensions use millimetres. Angles use degrees. A parameter can be a number or a table with `unit`, `min`, `max` and `default`. The worker supports centred primitives, linear or rotational extrusion, ordered Boolean operations, pivot rotation, mirror and uniform scale. Use `count` and the zero-based index `i` to repeat an occurrence. These standalone recipes differ from the link arrays in a split definition.
+
+### Combine an imported rail and a generated carriage
+
+Use the single rail created above. The example copies the original into a fresh source folder and names it by its SHA-256 digest. The generated carriage sits on the rail's top face, 10 mm above its centre.
+
+```sh
+python3 -B tools/cad-worker/examples/slide.py rails/assembly.step slide-source
+python3 -B tools/cad-worker/cad.py recipe slide-source/geometry.toml slide-built
+```
+
+Expect two occurrences in `slide-built/assembly.map.toml`, one on `frame` and one on `slide`. The output keeps the original in `models/` and writes the combined assembly to `assembly.step`. The `import_step` operation accepts one solid. Separate multi-solid assemblies by moving frame before using this operation. A changed input requires a new digest.
+
+## Exchange definitions
+
+The server's machine bundle contains the split definition and a manifest. Import checks the names, sizes and hashes of carried dependencies before resolving the geometry. Older single-file bundles remain readable. A definition bundle does not capture an active session, full card, or the offline assembly directory. Preserve those separately.
+
+## Test migration on an isolated installation
+
+Use Linux with a filesystem that supports atomic directory exchange. Work on an offline copy containing `machines/` and `fleet/`. Keep its board directories separate from any running installation. From the repository root, set `COPY` to the absolute path of that copy and `CLI` to the absolute path of the matching `smoothie-bench-cli` executable.
+
+```sh
+python3 -B tools/machine_packages/migrate.py preview --root "$COPY" --cli "$CLI"
+python3 -B tools/machine_packages/migrate.py apply --root "$COPY" --cli "$CLI"
+python3 -B tools/machine_packages/migrate.py rollback --root "$COPY" --cli "$CLI"
+```
+
+Preview lists identities, board associations and estimated space. Apply takes the server's fleet lock, verifies the staged definitions and exchanges the machine directories. Look for `verified`. The journal in `.machine-migration.json` identifies the retained revision. Repeat the interrupted command with the same executable to resume.
+
+Rollback returns `rolled_back` after restoring the original machine files. It leaves board files and current card contents alone. If either machine revision has changed, automatic rollback refuses to overwrite edits. Preserve both directories and compare them before proceeding.
+
+## Exchange a saved machine offline
+
+Use the isolated copy and executable from the migration example. Set `MACHINE` to a saved machine ID, `ARCHIVE` to a new ZIP path and `NEW` to a directory that does not yet exist.
+
+Choose `design` for the definition alone or `config` to include board settings and the card's configuration files. The `full` example includes the entire card, which may contain private jobs and credentials. Synchronize image cards before export. Inspect the preview file list before sharing an archive.
+
+```sh
+python3 -B tools/machine_packages/portable.py --cli "$CLI" preview "$COPY" "$MACHINE" --mode full
+python3 -B tools/machine_packages/portable.py --cli "$CLI" export "$COPY" "$MACHINE" "$ARCHIVE" --mode full
+python3 -B tools/machine_packages/portable.py --cli "$CLI" restore "$ARCHIVE" "$NEW"
+```
+
+Restore reports the machine ID and destination. Restored boards have automatic startup disabled. Keep the original installation until you have checked the restored machine, settings and jobs. Keep workshop state separately.
+
+For an uploaded mesh at `meshes/<machine>/<id>.glb`, put a redistribution record beside it as `<id>.rights.toml`. Use the full lowercase SHA-256 digest in the `sha256` string. The first 32 digits must match the upload ID. Supply nonempty strings for `author`, `source`, `licence` and `notice`. Include the required attribution and licence text in the notice. Set `redistribute = true` only after verifying permission for the specific bytes and intended distribution. The offline tool checks the record and digest. It rejects missing records and meshes that reference external buffers or images.
 
 ## Top-level fields
 
 | Field | Meaning |
 | --- | --- |
-| `schema_version` | Always `1`. |
+| `schema_version` | Single-file definitions use 1 or 2. Version 3 requires the adjacent geometry, collision and manifest documents. |
 | `machine_id`, `name`, `description` | Identity and labels. |
 | `[kinematics]` | Cartesian, linear matrix (CoreXY and others), delta, rotary delta, SCARA, polar, five-axis: see [kinematics](kinematics.md). |
 | `[[axes]]` | Logical axes (`x`, `y`, `z`, ...): `kind` (`linear` or `rotary`), `min`, `max`, `home_position`, `home_direction` (`min`, `max`, `none`), `max_speed`, `max_acceleration`. Units are mm, mm/s and mm/s². |

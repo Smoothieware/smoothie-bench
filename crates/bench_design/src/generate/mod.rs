@@ -481,6 +481,7 @@ fn base_definition(
         machine_id,
         name: request.name.trim().to_owned(),
         description: String::new(),
+        controller: Default::default(),
         kinematics: KinematicsDefinition::Cartesian,
         axes: Vec::new(),
         actuators: Vec::new(),

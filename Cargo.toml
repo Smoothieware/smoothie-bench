@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/bench_cad",
     "crates/bench_types", "crates/bench_testkit", "crates/bench_wire", "crates/bench_ingest",
     "crates/bench_fat32", "crates/bench_config", "crates/bench_boards", "crates/bench_machine",
     "crates/bench_workpiece", "crates/bench_processes", "crates/bench_render", "crates/bench_server",
@@ -17,6 +18,7 @@ rust-version = "1.96"
 authors = ["Arthur Wolf"]
 
 [workspace.dependencies]
+bench_cad = { path = "crates/bench_cad" }
 bench_types = { path = "crates/bench_types" }
 bench_testkit = { path = "crates/bench_testkit" }
 bench_wire = { path = "crates/bench_wire" }

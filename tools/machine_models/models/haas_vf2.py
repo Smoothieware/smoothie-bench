@@ -1,10 +1,9 @@
-"""Haas VF-2 (Haas Automation, USA): the best-selling vertical machining centre. 762 x 406 x 508 mm travels, a 914 x 356 mm
-T-slot table, a 12,000 rpm 22 kW inline spindle, a 20-pocket side-mount tool changer and a full sheet-metal enclosure with a
-pendant on the front right.
+"""Synthetic Haas VF-2 configuration with 762 x 406 x 508 mm travel.
 
-Sources: Haas's published VF-2 specification (travels 30 x 16 x 20 in; table 36 x 14 in; 30 hp, 12,000 rpm; 20+1 side-mount
-changer; about 3,500 kg). The Smoothie axis speeds are limited to what the board can step (250 mm/s), not the real 25 m/min
-rapids. Joint zero: tool over the back-left corner of the work area, head up."""
+The Haas small VF series brochure lists the 20-station carousel separately
+from the optional side mount. See documentation/tool-changes.md for sources.
+The 330 mm radius and combination with a 12,000 rpm spindle are assumptions.
+Joint zero puts the tool over the back-left corner with the head up."""
 from derive import Spec
 from models import vmc as V
 

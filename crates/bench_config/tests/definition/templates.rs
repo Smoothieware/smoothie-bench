@@ -11,6 +11,8 @@ fn the_templates_are_embedded() {
         ids,
         [
             "mill_3axis_300",
+            "lathe_desktop",
+            "lathe_bench",
             "corexy_printer_250",
             "delta_printer_r120",
             "router_1300",
@@ -39,7 +41,13 @@ fn the_templates_are_embedded() {
             "shapeoko_5_pro",
             "onefinity_journeyman",
             "shopbot_prsalpha",
-            "signstech_1060"
+            "signstech_1060",
+            "makera_carvera",
+            "makera_carvera_air",
+            "makera_z1",
+            "makera_z1_pro",
+            "makera_a1s",
+            "makera_a1s_atc"
         ]
     );
     assert!(machine_template("plotter_a4").is_none());
@@ -67,6 +75,18 @@ fn templates_validate_cleanly_without_and_with_their_board() {
         let declared: Vec<ActuatorId> = definition.actuators.iter().map(|a| a.actuator).collect();
         assert!(check_declared_actuators(&definition, &BoardId::from_index(0), &declared).is_empty());
     }
+}
+
+#[test]
+fn visual_material_accepts_legacy_null_and_preserves_named_parts() {
+    use bench_config::definition::VisualDefinition;
+    let legacy = serde_json::json!({"shape": {"sphere": {"radius": 1.0}}, "material_name": null});
+    let mut visual: VisualDefinition = serde_json::from_value(legacy).unwrap();
+    let compact = serde_json::to_value(&visual).unwrap();
+    assert!(compact.get("material_name").is_none());
+    assert_eq!(serde_json::from_value::<VisualDefinition>(compact).unwrap(), visual);
+    visual.material_name = Some("fork:drawbar".into());
+    assert_eq!(serde_json::to_value(visual).unwrap()["material_name"], "fork:drawbar");
 }
 
 /// The server hands a definition to the simulator in one local packet (about 200 kB can be sent at once).

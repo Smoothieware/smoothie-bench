@@ -91,6 +91,25 @@ impl SmoothiePin {
             .map(|(port, number, modifiers)| Self { signal: PinSignal::Gpio { port, number }, ..modifiers })
     }
 
+    /// Like [`Self::parse`], but also accepts the `P<port>.<pin>` names of the LPC1768 boards (Makera
+    /// controllers), numbered `port * 32 + pin` like the records of their firmware.
+    ///
+    /// # Errors
+    /// Returns a message for anything neither form accepts.
+    pub fn parse_any(text: &str) -> Result<Self, String> {
+        let Some((port, rest)) = text.strip_prefix('P').and_then(|r| r.split_once('.')) else {
+            return Self::parse(text);
+        };
+        let digits = rest.find(|c: char| !c.is_ascii_digit()).unwrap_or(rest.len());
+        match (port.parse::<u8>(), rest[..digits].parse::<u8>()) {
+            (Ok(port), Ok(pin)) if port < 5 && pin < 32 => {
+                let index = port * 32 + pin;
+                Self::parse(&format!("P{}{}{}", char::from(b'A' + index / 16), index % 16, &rest[digits..]))
+            }
+            _ => Self::parse(text),
+        }
+    }
+
     /// Comparison identity: upper-case name without modifiers and without the `.`/`_` separator (`PA_6` is `PA6`).
     #[must_use]
     pub fn identity(&self) -> String {

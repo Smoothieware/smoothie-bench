@@ -278,7 +278,21 @@ def hotend(tip, fan_tag="spin:part_fan"):
     return out
 
 
-def spindle(tip, body_radius=32, body_height=150, tag="spin:spindle", cutter=True, color=ALU):
+def socket_wall(tip, lower, upper, bore, outer, color):
+    """Faceted annulus with the specified minimum internal radius in mm."""
+    x, y, z = tip
+    radius = (outer + bore) / 2
+    width = 2 * outer * math.tan(math.pi / 24)
+    out = []
+    for angle in range(0, 360, 15):
+        a = math.radians(angle)
+        centre = (x + radius * math.cos(a), y + radius * math.sin(a), z + (lower + upper) / 2)
+        out += box((outer - bore, width, upper - lower), centre, color,
+                   rot=(0, 0, angle), tag="socket:drawbar")
+    return out
+
+
+def spindle(tip, body_radius=32, body_height=150, tag="spin:spindle", cutter=True, color=ALU, removable_holder=False):
     """A router/spindle motor: body, cooling collar, nose, ER collet nut and a mounted end mill whose tip is `tip`."""
     x, y, z = tip
     out = []
@@ -286,12 +300,23 @@ def spindle(tip, body_radius=32, body_height=150, tag="spin:spindle", cutter=Tru
         out += cyl(3, 22, (x, y, z + 11), STEEL, tag=tag)
         for i in range(8):
             out += box((6.2, 1.1, 2.2), (x, y, z + 2 + i * 2.4), ALU_DARK, rot=(0, 0, i * 38), tag=tag)
-    out += cyl(9.5, 14, (x, y, z + 29), STEEL, tag=tag) + cyl(11, 6, (x, y, z + 38), ALU_DARK, tag=tag)
-    out += box((2, 23, 3), (x, y, z + 38), BLACK, tag=tag) + cyl(5, 12, (x, y, z + 46), STEEL, tag=tag)
-    out += cyl(body_radius * 0.55, 18, (x, y, z + 60), ALU_DARK)
-    out += cyl(body_radius, body_height, (x, y, z + 68 + body_height / 2), color)
-    for i in range(4):
-        out += cyl(body_radius + 0.8, 3, (x, y, z + 84 + i * 8), ALU_DARK)
+    if not removable_holder:
+        out += cyl(9.5, 14, (x, y, z + 29), STEEL, tag=tag) + cyl(11, 6, (x, y, z + 38), ALU_DARK, tag=tag)
+        out += box((2, 23, 3), (x, y, z + 38), BLACK, tag=tag) + cyl(5, 12, (x, y, z + 46), STEEL, tag=tag)
+    if removable_holder:
+        # The flange ends at 51 mm, the taper at 80 and the pull stud at 99.
+        out += socket_wall(tip, 51, 60, 13.3, 16, STEEL)
+        out += socket_wall(tip, 60, 68, 12.1, 16, ALU_DARK)
+        out += socket_wall(tip, 68, 80, 11, body_radius, color)
+        out += socket_wall(tip, 80, 101, 9.3, body_radius, color)
+        out += cyl(body_radius, body_height - 33, (x, y, z + 101 + (body_height - 33) / 2), color)
+        for i in range(4):
+            out += cyl(body_radius + 0.8, 3, (x, y, z + 104 + i * 8), ALU_DARK)
+    else:
+        out += cyl(body_radius * 0.55, 18, (x, y, z + 60), ALU_DARK)
+        out += cyl(body_radius, body_height, (x, y, z + 68 + body_height / 2), color)
+        for i in range(4):
+            out += cyl(body_radius + 0.8, 3, (x, y, z + 84 + i * 8), ALU_DARK)
     top = z + 68 + body_height
     out += cyl(body_radius * 0.92, 22, (x, y, top + 11), BLACK) + cyl(body_radius * 0.6, 3, (x, y, top + 23), ALU_DARK, tag=tag)
     for i in range(6):

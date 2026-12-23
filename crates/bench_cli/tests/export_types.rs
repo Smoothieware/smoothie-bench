@@ -38,5 +38,21 @@ fn out_writes_an_index_and_the_snapshot_type() {
     assert!(attachment.contains("\"tool_mount\""), "{attachment}");
     let backing = std::fs::read_to_string(dir.join("SdBacking.ts")).unwrap();
     assert!(!backing.contains("\"Folder\"") && !backing.contains("\"Image\""), "{backing}");
+    let rerun = || {
+        let result = Command::new(env!("CARGO_BIN_EXE_smoothie-bench-cli"))
+            .arg("export-types")
+            .arg("--out")
+            .arg(&dir)
+            .output()
+            .unwrap();
+        assert!(result.status.success());
+        serde_json::from_slice::<serde_json::Value>(&result.stdout).unwrap()
+    };
+    assert_eq!(rerun()["written"], 0);
+    std::fs::write(dir.join("Shape.ts"), "outdated").unwrap();
+    std::fs::write(dir.join("Old.ts"), "obsolete").unwrap();
+    assert_eq!(rerun()["written"], 1);
+    assert!(!dir.join("Old.ts").exists());
+    assert_eq!(std::fs::read_to_string(dir.join("Shape.ts")).unwrap(), shape);
     let _ = std::fs::remove_dir_all(&dir);
 }

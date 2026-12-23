@@ -19,6 +19,9 @@ use std::fmt::Write as _;
 pub const ACTUATOR_PINS: [(&str, &str); 6] =
     [("PD3", "PD4"), ("PK2", "PG2"), ("PG3", "PG4"), ("PC6", "PG5"), ("PJ6", "PJ9"), ("PJ10", "PJ11")];
 
+/// Extra homing search distance beyond the axis travel, mm.
+pub(crate) const HOMING_MARGIN_MM: f64 = 5.0;
+
 /// Why a board's `config.ini` cannot be generated.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum GenerateError {
@@ -62,9 +65,12 @@ pub(crate) fn instance_name(id: &str) -> String {
 
 /// The `config.ini` pin text of an input: its pin with `!` added when the input is active low.
 fn input_pin_text(input: &InputDefinition) -> String {
-    let pin = &input.pin.pin;
-    if input.active_level || pin.contains('!') {
-        pin.clone()
+    switch_pin_text(&input.pin.pin, input.active_level)
+}
+
+fn switch_pin_text(pin: &str, active_level: bool) -> String {
+    if active_level || pin.contains('!') {
+        pin.to_owned()
     } else {
         format!("{pin}!")
     }
@@ -226,7 +232,9 @@ fn write_endstops(
             pairs.push(("homing_direction", s(direction)));
             pairs.push(("homing_position", num(position)));
             if let Some(travel) = endstop.homing_travel(definition) {
-                pairs.push(("max_travel", num(travel)));
+                // Homing from the far end must be able to reach past the switch, not stop exactly on it.
+                let margin = if endstop.is_rotary_delta_actuator(definition) { 0.0 } else { HOMING_MARGIN_MM };
+                pairs.push(("max_travel", num(travel + margin)));
             }
         } else {
             pairs.push(("homing_direction", s("none")));
@@ -242,10 +250,13 @@ fn write_probe(
     board: &BoardId,
     out: &mut Builder,
 ) -> Result<(), GenerateError> {
-    let mut probes = Vec::new();
+    let mut probes: Vec<&InputDefinition> = Vec::new();
     for probe in &definition.probes {
         let input = input_of(definition, &format!("probe {}", probe.probe_id), probe.input.as_str())?;
-        if pin_on_board(&input.pin, board) {
+        // A touch probe and a tool setter may share the one probe input of a board.
+        if pin_on_board(&input.pin, board)
+            && !probes.iter().any(|seen| input_pin_text(seen) == input_pin_text(input))
+        {
             probes.push(input);
         }
     }
@@ -307,6 +318,18 @@ fn write_peripherals(
     for peripheral in &definition.peripherals {
         match peripheral {
             PeripheralDefinition::Spindle(spindle) => {
+                if spindle.tool_mount == "turning" {
+                    // The firmware defaults to a 300 mm/min Cartesian Z cap
+                    // independent of gamma.max_rate. Clipping a G33 feed changes pitch.
+                    if let Some(z) = definition.axes.iter().find(|a| a.axis_id.0.eq_ignore_ascii_case(&'z')) {
+                        out.set("motion control", "z_axis_max_speed", num(z.max_speed * 60.0));
+                    }
+                    out.set("lathe", "enable", "true");
+                    out.set("lathe", "use_qe", "true");
+                    out.set("lathe", "encoder_ppr", "1000");
+                    out.set("lathe", "index_pin", "PI5");
+                    out.set("lathe", "index_edge", "rising");
+                }
                 let id = &spindle.peripheral_id;
                 if let Some(pin) = spindle.enable_pin.as_ref().filter(|p| pin_on_board(p, board)) {
                     switch(out, id, &pin.pin, "digital", Some(("M3", "M5")));
@@ -380,9 +403,13 @@ fn write_peripherals(
                 if let Some(pin) = changer.drawbar_pin.as_ref().filter(|p| pin_on_board(p, board)) {
                     switch(out, &format!("{id}_drawbar"), &pin.pin, "digital", Some(("M64", "M65")));
                 }
-                if let Some(pin) = changer.tool_present_input.as_ref().filter(|p| pin_on_board(p, board)) {
-                    let name = instance_name(&format!("{id}_tool_present"));
-                    out.instance("switch", &name, &[("enable", s("true")), ("input_pin", pin.pin.clone())]);
+                for (suffix, pin, active_level) in changer.feedback_pins(&definition.inputs) {
+                    if !pin_on_board(pin, board) {
+                        continue;
+                    }
+                    let name = instance_name(&format!("{id}_{suffix}"));
+                    let input = switch_pin_text(&pin.pin, active_level);
+                    out.instance("switch", &name, &[("enable", s("true")), ("input_pin", input)]);
                 }
             }
             PeripheralDefinition::Extruder(extruder) => {
@@ -441,11 +468,49 @@ fn write_heater(heater: &HeaterDefinition, out: &mut Builder) {
     out.instance("temperature control", &heater.config_name, &pairs);
 }
 
+/// The settings file of a Makera board's card (the firmware's `config.txt`).
+pub const MAKERA_CARD_CONFIG: &str = "# Settings file of the Makera firmware on this board's card (the firmware's config.txt). The defaults for
+# the model are built into the firmware; lines here override them.
+sd_ok true
+";
+
+/// The tool rack file a Makera card needs (`custom_tool_slots.txt`: `number x y z`), from its selection map.
+/// `None` for other controllers or a machine without a rack.
+#[must_use]
+pub fn makera_tool_slots(definition: &MachineDefinition) -> Option<String> {
+    definition.controller.makera_model()?;
+    let lines: String = definition
+        .peripherals
+        .iter()
+        .filter_map(|p| match p {
+            PeripheralDefinition::ToolChanger(changer) => Some(changer),
+            _ => None,
+        })
+        .flat_map(|changer| changer.slots.iter().enumerate().map(move |(i, slot)| (changer, i, slot)))
+        .filter_map(|(changer, i, slot)| {
+            let number = u8::try_from(changer.tool_number(i)?).ok()?;
+            let [x, y, z] = slot.position_mm;
+            Some(format!("{number} {x:.3} {y:.3} {z:.3}\n"))
+        })
+        .collect();
+    (!lines.is_empty()).then_some(lines)
+}
+
 /// Generates a complete minimal `config.ini` for `board` (spec 08 8.12).
 ///
 /// # Errors
 /// [`GenerateError`] when the definition cannot be expressed in SmoothieV2 keys.
 pub fn generate_config(definition: &MachineDefinition, board: &BoardId) -> Result<String, GenerateError> {
+    // A Makera controller has its model's settings built into the firmware; the card only overrides them.
+    if definition.controller.makera_model().is_some() {
+        let mut card = MAKERA_CARD_CONFIG.to_owned();
+        for peripheral in &definition.peripherals {
+            if let PeripheralDefinition::Spindle(spindle) = peripheral {
+                card.push_str(&format!("spindle.max_rpm {:.0}\n", spindle.max_rpm));
+            }
+        }
+        return Ok(card);
+    }
     let arm = expected_arm(&definition.kinematics).ok_or(GenerateError::NoArmSolution)?;
     let mut out = Builder::default();
     let milling = definition.processes.iter().any(|p| p.process == ProcessKind::Milling);

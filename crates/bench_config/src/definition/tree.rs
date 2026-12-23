@@ -223,8 +223,9 @@ pub struct VisualDefinition {
     /// Linear RGBA 0..1 (default mid grey, opaque).
     #[serde(default = "default_color")]
     pub color: [f32; 4],
-    /// Named render material.
-    #[serde(default)]
+    /// Named render material. Most shapes use only their colour.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional = nullable)]
     pub material_name: Option<String>,
 }
 

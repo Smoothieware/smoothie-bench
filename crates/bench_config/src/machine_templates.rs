@@ -36,6 +36,18 @@ pub const MACHINE_TEMPLATES: &[MachineTemplate] = &[
         simulation_ini: None,
     },
     MachineTemplate {
+        template_id: "lathe_desktop",
+        machine_toml: include_str!("../templates/lathe_desktop/machine.toml"),
+        config_ini: include_str!("../templates/lathe_desktop/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "lathe_bench",
+        machine_toml: include_str!("../templates/lathe_bench/machine.toml"),
+        config_ini: include_str!("../templates/lathe_bench/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
         template_id: "corexy_printer_250",
         machine_toml: include_str!("../templates/corexy_printer_250/machine.toml"),
         config_ini: include_str!("../templates/corexy_printer_250/config.ini"),
@@ -207,6 +219,42 @@ pub const MACHINE_TEMPLATES: &[MachineTemplate] = &[
         template_id: "signstech_1060",
         machine_toml: include_str!("../templates/signstech_1060/machine.toml"),
         config_ini: include_str!("../templates/signstech_1060/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "makera_carvera",
+        machine_toml: include_str!("../templates/makera_carvera/machine.toml"),
+        config_ini: include_str!("../templates/makera_carvera/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "makera_carvera_air",
+        machine_toml: include_str!("../templates/makera_carvera_air/machine.toml"),
+        config_ini: include_str!("../templates/makera_carvera_air/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "makera_z1",
+        machine_toml: include_str!("../templates/makera_z1/machine.toml"),
+        config_ini: include_str!("../templates/makera_z1/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "makera_z1_pro",
+        machine_toml: include_str!("../templates/makera_z1_pro/machine.toml"),
+        config_ini: include_str!("../templates/makera_z1_pro/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "makera_a1s",
+        machine_toml: include_str!("../templates/makera_a1s/machine.toml"),
+        config_ini: include_str!("../templates/makera_a1s/config.ini"),
+        simulation_ini: None,
+    },
+    MachineTemplate {
+        template_id: "makera_a1s_atc",
+        machine_toml: include_str!("../templates/makera_a1s_atc/machine.toml"),
+        config_ini: include_str!("../templates/makera_a1s_atc/config.ini"),
         simulation_ini: None,
     },
 ];

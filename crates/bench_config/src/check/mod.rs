@@ -341,7 +341,11 @@ pub fn check_compatibility(
     let mut ordered: Vec<&BoardInputs<'_>> = boards.iter().collect();
     ordered.sort_by(|a, b| a.board_id.cmp(b.board_id));
     for inputs in ordered {
-        let board_findings = rules::check_board(definition, inputs);
+        // The pin and module rules describe SmoothieV2 `config.ini`; a Makera firmware carries its own defaults.
+        let board_findings = match definition.controller.makera_model() {
+            Some(_) => Vec::new(),
+            None => rules::check_board(definition, inputs),
+        };
         let config_hash = match inputs.config {
             ConfigInput::Present(document) => Some(document.source_hash),
             _ => None,

@@ -1,7 +1,7 @@
 //! Pin and board checks (spec 03 3.2.0, 3.8): `def.pin_syntax`, `def.unknown_board`, `def.board_ambiguous`,
 //! `def.pin_conflict` and `def.pin_board_split`, over one list of every pin use.
 use crate::board::BoardDefinition;
-use crate::definition::{MachineDefinition, PinRef};
+use crate::definition::{InputKind, MachineDefinition, PinRef};
 use crate::finding::{
     DefinitionFinding, DEF_BOARD_AMBIGUOUS, DEF_PIN_BOARD_SPLIT, DEF_PIN_CONFLICT, DEF_PIN_SYNTAX,
     DEF_UNKNOWN_BOARD,
@@ -180,7 +180,12 @@ fn collect_uses(definition: &MachineDefinition) -> Vec<PinUse<'_>> {
             path: format!("/inputs/{index}/pin"),
             pin: &input.pin,
             owner: Some(format!("input {}", input.input_id.as_str())),
-            peripheral: None,
+            peripheral: match &input.kind {
+                InputKind::ToolPresent { changer_id } | InputKind::ToolClamped { changer_id } => {
+                    Some(changer_id.as_str())
+                }
+                _ => None,
+            },
         });
     }
     for (index, probe) in definition.probes.iter().enumerate() {

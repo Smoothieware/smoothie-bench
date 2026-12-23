@@ -17,7 +17,9 @@ pub use files::{
     backup_key, list_backups, read_board_files, restore_backup, utc_fields, write_board_file, BoardFile,
     BoardFiles, BoardFolder, FileState, WriteContext, WriteError, WriteOutcome, WriteReason,
 };
-pub use generate::{board_heaters, generate_config, generate_simulation_ini, GenerateError};
+pub use generate::{
+    board_heaters, generate_config, generate_simulation_ini, makera_tool_slots, GenerateError,
+};
 pub use keys::SIMULATED_THERMAL;
 pub use module_policy::{check_module_policy, ModuleFinding};
 pub use pins::{

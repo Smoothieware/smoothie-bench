@@ -1,0 +1,18 @@
+schema_version = 1
+
+# Designer schematic for checking placements, with no manufacturer geometry.
+[[components]]
+id = "left"
+link = "frame"
+component = "linear_rail_mgn"
+digest = "30cd8d4f291f59718166b5e2d3d5eef178ef07e121153aae3dc125377ca44228"
+translation = [-125, 0, 0]
+values = { rail_length_mm = 450 }
+
+[[components]]
+id = "right"
+link = "frame"
+component = "linear_rail_mgn"
+digest = "30cd8d4f291f59718166b5e2d3d5eef178ef07e121153aae3dc125377ca44228"
+translation = [125, 0, 0]
+values = { rail_length_mm = 450 }

@@ -261,3 +261,28 @@ fn warnings_and_facts_fire() {
         run(case);
     }
 }
+
+#[test]
+fn fork_feedback_requires_distinct_inputs_and_enabled_switches() {
+    let mut definition = template("mill_atc_300");
+    let board = BoardId::from_index(0);
+    let config = generate_config(&definition, &board).unwrap();
+    let has = |machine: &MachineDefinition, text: &str, code: &str| {
+        report(machine, text, None).findings.iter().any(|f| f.code == code)
+    };
+    assert!(!has(&definition, &config, "CFG_E015"));
+    assert!(!has(&definition, &config, "CFG_E010"));
+    for id in ["holder_present", "drawbar_closed"] {
+        let key = format!("atc_feedback_{id}.enable");
+        let broken = edit(&config, &[("switch", &key, "false")]);
+        assert!(has(&definition, &broken, "CFG_E010"));
+    }
+    let input = definition.inputs.iter_mut().find(|i| i.input_id.as_str() == "holder_present").unwrap();
+    input.active_level = false;
+    assert!(generate_config(&definition, &board).unwrap().contains("PE10!"));
+    for pin in ["PE1", "PE11", "PD0"] {
+        let input = definition.inputs.iter_mut().find(|i| i.input_id.as_str() == "holder_present").unwrap();
+        input.pin = bench_config::definition::PinRef::new(pin);
+        assert!(has(&definition, &config, "CFG_E015"), "{pin}");
+    }
+}

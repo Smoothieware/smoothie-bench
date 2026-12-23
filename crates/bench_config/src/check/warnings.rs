@@ -204,7 +204,8 @@ fn values(ctx: &mut Ctx<'_>, config: &BoardConfig) {
         }
         let travel = endstop.homing_travel(definition);
         if let (Some(travel), Some(max)) = (travel, &configured.max_travel) {
-            if (travel - max.value).abs() > 1.0 {
+            let margin = crate::smoothie::generate::HOMING_MARGIN_MM;
+            if max.value < travel - 1.0 || max.value > travel + margin + 1.0 {
                 let message = format!("max_travel {} differs from the axis travel {travel}", max.value);
                 ctx.warning("CFG_W008", subject(), "Travel differs", message);
             }

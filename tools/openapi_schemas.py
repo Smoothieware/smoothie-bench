@@ -6,6 +6,7 @@ named in crates/bench_server/src/http/mod.rs. Run from the repository root; the 
 `openapi_schemas_file_is_current` is not needed because the document test checks every reference resolves.
 """
 import json, os, re, sys
+from functools import cache
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 GEN = os.path.join(ROOT, "shared-types/generated")
@@ -122,7 +123,6 @@ def components():
         if not f.endswith(".ts") or f == "index.ts": continue
         text = strip_comments(open(os.path.join(GEN, f)).read())
         for m in re.finditer(r"export type (\w+)\s*=\s*", text):
-            end = text.index(";\n", m.end()) if ";\n" in text[m.end():] else len(text)
             body = text[m.end():].split("\nexport ")[0].rstrip().rstrip(";")
             try:
                 p = P(body); out[m.group(1)] = p.union()
@@ -132,7 +132,7 @@ def components():
 
 def handler_types(comp):
     mod = open(os.path.join(HTTP, "mod.rs")).read()
-    src_cache = {}
+    @cache
     def source_of(module):
         for cand in (f"{module}.rs", f"{module}/mod.rs"):
             p = os.path.join(HTTP, cand)

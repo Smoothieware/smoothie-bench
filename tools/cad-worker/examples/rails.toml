@@ -1,0 +1,15 @@
+schema_version = 1
+
+[parameters]
+rail_length = 300.0
+
+[[parts]]
+id = "rail"
+operation = "box"
+size = ["rail_length", "20", "20"]
+
+[[occurrences]]
+id = "rail_left"
+part = "rail"
+link = "frame"
+translation = [0, 40, 0]

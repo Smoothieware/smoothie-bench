@@ -12,8 +12,12 @@ fn generate_and_check(definition: &MachineDefinition, label: &str) -> (String, O
     let config = generate_config(definition, &board0()).unwrap_or_else(|e| panic!("{label}: {e}"));
     let simulation = generate_simulation_ini(definition, &board0());
     let document = ConfigDocument::parse_str(&config);
-    assert!(document.diagnostics.is_empty(), "{label}: {:?}\n{config}", document.diagnostics);
-    assert!(check_module_policy(&document).is_empty(), "{label}");
+    // A Makera card holds the firmware's own `key value` settings, not Smoothie V2 ini.
+    let makera = definition.controller.makera_model().is_some();
+    if !makera {
+        assert!(document.diagnostics.is_empty(), "{label}: {:?}\n{config}", document.diagnostics);
+        assert!(check_module_policy(&document).is_empty(), "{label}");
+    }
     let parsed_simulation = simulation.as_deref().map(|s| SimulationDocument::parse(s.as_bytes()));
     if let Some(parsed) = &parsed_simulation {
         assert!(parsed.problems.is_empty(), "{label}: {:?}", parsed.problems);
@@ -73,8 +77,10 @@ fn template_pairs_match_the_generator_and_check_clean() {
             template.template_id,
             simulation.as_deref().unwrap_or("(none)")
         );
-        let document = ConfigDocument::parse_str(template.config_ini);
-        assert!(check_module_policy(&document).is_empty());
+        if definition.controller.makera_model().is_none() {
+            let document = ConfigDocument::parse_str(template.config_ini);
+            assert!(check_module_policy(&document).is_empty());
+        }
     }
 }
 

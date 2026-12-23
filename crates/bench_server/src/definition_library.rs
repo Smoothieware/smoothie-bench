@@ -1,10 +1,11 @@
-//! The machine definition library (spec 06 section 6.12): `<data_dir>/machines/<id>.toml`, with a sidecar
+//! The machine definition library (spec 06 section 6.12): `<data_dir>/machines/<id>/` or legacy `<id>.toml`, with a sidecar
 //! `<id>.meta.json` holding the revision, the template of origin and the hash of the bytes the revision names.
 //! A file edited outside the bench gets the next revision the first time it is read, so a stale writer is
 //! refused. Writes are atomic and serialized by one lock.
+mod storage;
 use bench_config::smoothie::reader::{hex, sha256};
 use bench_config::{
-    parse_definition, save_definition, BoardDefinition, DefinitionIoError, MachineDefinition,
+    save_definition, BoardDefinition, DefinitionIoError, MachineDefinition,
 };
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -131,17 +132,26 @@ impl DefinitionLibrary {
         self.dir().join(format!("{id}.meta.json"))
     }
 
-    /// Ids of every `<id>.toml`, sorted.
+    /// List each identity once. Reads report collisions between storage formats.
     #[must_use]
     pub fn ids(&self) -> Vec<String> {
         let Ok(entries) = std::fs::read_dir(self.dir()) else { return Vec::new() };
         let mut ids: Vec<String> = entries
             .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.extension().is_some_and(|e| e == "toml"))
-            .filter_map(|p| p.file_stem().and_then(|s| s.to_str()).map(str::to_owned))
+            .filter_map(|p| {
+                let name = if p.is_dir() {
+                    p.file_name()?
+                } else if p.extension()? == "toml" {
+                    p.file_stem()?
+                } else {
+                    return None;
+                };
+                name.to_str().map(str::to_owned)
+            })
             .filter(|id| is_valid_id(id))
             .collect();
         ids.sort();
+        ids.dedup();
         ids
     }
 
@@ -161,28 +171,34 @@ impl DefinitionLibrary {
         cache: &'a mut DefinitionReadCache,
     ) -> Result<&'a MachineDefinition, LibraryError> {
         let _guard = self.guard();
-        let path = self.file(id);
-        let bytes = read_definition_bytes(id, &path)?;
+        let (path, source) = self.source(id)?;
+        let bytes = source.bytes();
         if cache.entry.as_ref().is_none_or(|(key, previous, _)| key != id || *previous != bytes) {
-            let stored = self.parse_locked(id, &path, &bytes)?;
+            let stored = self.parse_locked(id, &path, &bytes, &source)?;
             cache.entry = Some((id.to_owned(), bytes, stored.definition));
         }
         Ok(&cache.entry.as_ref().expect("definition just loaded").2)
     }
 
     fn read_locked(&self, id: &str) -> Result<Stored, LibraryError> {
-        let path = self.file(id);
-        let bytes = read_definition_bytes(id, &path)?;
-        self.parse_locked(id, &path, &bytes)
+        let (path, source) = self.source(id)?;
+        let bytes = source.bytes();
+        self.parse_locked(id, &path, &bytes, &source)
     }
 
-    fn parse_locked(&self, id: &str, path: &Path, bytes: &[u8]) -> Result<Stored, LibraryError> {
-        let definition =
-            parse_definition(&String::from_utf8_lossy(bytes)).map_err(LibraryError::Unreadable)?;
+    fn parse_locked(
+        &self,
+        id: &str,
+        path: &Path,
+        bytes: &[u8],
+        source: &storage::Source,
+    ) -> Result<Stored, LibraryError> {
+        let mut definition = source.parse(id)?;
         let mut meta: Meta = std::fs::read(self.meta_file(id))
             .ok()
             .and_then(|b| serde_json::from_slice(&b).ok())
             .unwrap_or_default();
+        bench_config::rack_upgrade::upgrade(&mut definition, meta.template_of.as_deref());
         let hash = hex(&sha256(bytes));
         if meta.hash != hash {
             meta.revision += 1;
@@ -208,9 +224,15 @@ impl DefinitionLibrary {
     ) -> Result<Stored, LibraryError> {
         let id = definition.machine_id.as_str();
         std::fs::create_dir_all(self.dir()).map_err(|e| io(&self.dir(), &e))?;
-        let path = self.file(id);
-        save_definition(&path, definition).map_err(LibraryError::Unreadable)?;
-        let bytes = std::fs::read(&path).map_err(|e| io(&path, &e))?;
+        let bytes = match self.location(id) {
+            Ok(path) if path.is_dir() => storage::publish(&path, definition)?,
+            Ok(_) | Err(LibraryError::NotFound(_)) => {
+                let path = self.file(id);
+                save_definition(&path, definition).map_err(LibraryError::Unreadable)?;
+                std::fs::read(&path).map_err(|e| io(&path, &e))?
+            }
+            Err(error) => return Err(error),
+        };
         self.write_meta(id, &Meta { revision, hash: hex(&sha256(&bytes)), template_of })?;
         self.read_locked(id)
     }
@@ -226,7 +248,7 @@ impl DefinitionLibrary {
     ) -> Result<Stored, LibraryError> {
         let _guard = self.guard();
         let id = definition.machine_id.as_str();
-        if self.file(id).exists() {
+        if !is_valid_id(id) || !matches!(self.location(id), Err(LibraryError::NotFound(_))) {
             return Err(LibraryError::IdTaken(id.to_owned()));
         }
         self.write_locked(definition, 1, template_of)
@@ -268,16 +290,17 @@ impl DefinitionLibrary {
     /// `NotFound`, `InUse` or an I/O error.
     pub fn remove(&self, id: &str) -> Result<(), LibraryError> {
         let _guard = self.guard();
-        let path = self.file(id);
-        if !path.is_file() {
-            return Err(LibraryError::NotFound(id.to_owned()));
-        }
+        let path = self.location(id)?;
         let boards: Vec<String> =
             self.board_definitions(id).iter().map(|b| b.board_id.as_str().to_owned()).collect();
         if !boards.is_empty() {
             return Err(LibraryError::InUse(boards.join(", ")));
         }
-        std::fs::remove_file(&path).map_err(|e| io(&path, &e))?;
+        if path.is_dir() {
+            storage::retire(&path)?;
+        } else {
+            std::fs::remove_file(&path).map_err(|e| io(&path, &e))?;
+        }
         match std::fs::remove_file(self.meta_file(id)) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(io(&self.meta_file(id), &e)),
             _ => Ok(()),
@@ -285,19 +308,43 @@ impl DefinitionLibrary {
     }
 }
 
-fn read_definition_bytes(id: &str, path: &Path) -> Result<Vec<u8>, LibraryError> {
-    std::fs::read(path).map_err(|error| {
-        if error.kind() == std::io::ErrorKind::NotFound {
-            LibraryError::NotFound(id.to_owned())
-        } else {
-            io(path, &error)
-        }
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn package_library_tracks_all_layers_and_refuses_duplicate_ids() {
+        const ID: &str = "mill_3axis_300";
+        const TEXT: &str = include_str!("../../bench_config/templates/mill_3axis_300/machine.toml");
+        let data = tempfile::tempdir().unwrap();
+        let library = DefinitionLibrary::new(data.path().into());
+        let root = library.dir().join(ID);
+        std::fs::create_dir_all(&root).unwrap();
+        let mut model = bench_config::parse_definition(TEXT).unwrap();
+        let package = bench_config::package::Package::split(&model).unwrap();
+        for (name, value) in package.documents() {
+            std::fs::write(root.join(name), value).unwrap();
+        }
+        assert_eq!(library.ids(), [ID]);
+        let mut cache = DefinitionReadCache::default();
+        assert_eq!(library.read_cached(ID, &mut cache).unwrap(), &model);
+        assert!(matches!(library.create(&model, None), Err(LibraryError::IdTaken(_))));
+        std::fs::write(root.join("geometry.toml"), "").unwrap();
+        assert!(library.read_cached(ID, &mut cache).is_err());
+        std::fs::write(root.join("geometry.toml"), package.geometry).unwrap();
+        std::fs::write(root.join("assembly.step"), "original").unwrap();
+        model.cameras[0].name = "Side view".into();
+        assert_eq!(library.replace(&model, 1).unwrap().revision, 2);
+        assert_eq!(library.read_cached(ID, &mut cache).unwrap(), &model);
+        assert_eq!(std::fs::read_to_string(root.join("assembly.step")).unwrap(), "original");
+        assert!(matches!(library.replace(&model, 1), Err(LibraryError::Stale { .. })));
+        std::fs::write(library.file(ID), TEXT).unwrap();
+        assert!(library.read(ID).is_err());
+        assert!(library.remove(ID).is_err());
+        std::fs::remove_file(library.file(ID)).unwrap();
+        library.remove(ID).unwrap();
+        assert!(library.ids().is_empty());
+    }
 
     #[test]
     fn camera_definition_cache_observes_external_edits_and_removal() {

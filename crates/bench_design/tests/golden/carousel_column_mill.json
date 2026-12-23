@@ -207,7 +207,7 @@
     "/inputs/@input_id=\"z_max\"/pin": "333c9f861ba83253c5e9fd9e58e404f20bce55788f7c703c603cdf2d637c010b",
     "/kinematics": "7bb444d026adeb4bb12cc5cbc64df924b743c363933c1b485b21f3a5d3ec1848",
     "/kinematics/type": "dd1ea1784f6124658511060022acae69c59a3832cbad8c4b59c22112847fa0c2",
-    "/peripherals": "37bd0c084e6b445c3d566ba28603016b28bfaa9745101caf84273b9e7ac72312",
+    "/peripherals": "af3b6cf87b5fcdf081103789dcba2dc938245665aa0b10e985813bb05f950dbf",
     "/peripherals/@peripheral_id=\"spindle\"": "116b21a352c83b323dd599623bfe665b1ce17aef7ac4d1d9aa9af644dab6f8d8",
     "/peripherals/@peripheral_id=\"spindle\"/attached_to": "db5ef3a0f2df755f0b6116e53d23bd1ac2b6b33e3f36358d3207b9ce5068dec0",
     "/peripherals/@peripheral_id=\"spindle\"/direction_pin": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
@@ -226,13 +226,24 @@
     "/peripherals/@peripheral_id=\"spindle\"/spin_up_time_constant_ms": "8aed642bf5118b9d3c859bd4be35ecac75b6e873cce34e7b6f554b06f75550d7",
     "/peripherals/@peripheral_id=\"spindle\"/tool_mount": "77352a7db9fc47195398edae3e388e04055d9c5848381ab6836ea88b1a03e02f",
     "/peripherals/@peripheral_id=\"spindle\"/type": "77352a7db9fc47195398edae3e388e04055d9c5848381ab6836ea88b1a03e02f",
-    "/peripherals/@peripheral_id=\"tool_carousel\"": "952b962fa8cfadd2a615f1877e1f2a631fce8ecfaddbffb989bbd5819ce0905b",
+    "/peripherals/@peripheral_id=\"tool_carousel\"": "a1bebffd71a99568a473f92195718e51679115203f0908743880b4c1095c1ad2",
     "/peripherals/@peripheral_id=\"tool_carousel\"/attached_to": "6403d742dd3b2c3057824808325fa33bf51bd2508d294e9d2204b12a7e0cf79f",
     "/peripherals/@peripheral_id=\"tool_carousel\"/drawbar_pin": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
     "/peripherals/@peripheral_id=\"tool_carousel\"/kind": "1b4f4066c4f922e4e8e5caebc61a22a2cc7becb592b626eb1fd7357c88ba3e2f",
     "/peripherals/@peripheral_id=\"tool_carousel\"/name": "6632ec0402ae9af75f088d4692bf2b2912a844a5da2bfdbd0cc2b2031662d00b",
     "/peripherals/@peripheral_id=\"tool_carousel\"/peripheral_id": "f7e917e43e073185eeb798478502635cf9acb2d8b81774831718e76b40cb61a8",
     "/peripherals/@peripheral_id=\"tool_carousel\"/release_move_tolerance_mm": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
+    "/peripherals/@peripheral_id=\"tool_carousel\"/selection": "b356e5edf7799a5d2bce9894deef47cb60fa4e5bbfe541770479030bfcd57e89",
+    "/peripherals/@peripheral_id=\"tool_carousel\"/selection/numbers": "51e9c3e78b10e69b9aa21965644bff80af655e208ea6980c23cab23d09bcf055",
+    "/peripherals/@peripheral_id=\"tool_carousel\"/selection/numbers/slot_1": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+    "/peripherals/@peripheral_id=\"tool_carousel\"/selection/numbers/slot_2": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "/peripherals/@peripheral_id=\"tool_carousel\"/selection/numbers/slot_3": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+    "/peripherals/@peripheral_id=\"tool_carousel\"/selection/numbers/slot_4": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+    "/peripherals/@peripheral_id=\"tool_carousel\"/selection/numbers/slot_5": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+    "/peripherals/@peripheral_id=\"tool_carousel\"/selection/numbers/slot_6": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+    "/peripherals/@peripheral_id=\"tool_carousel\"/selection/numbers/slot_7": "7902699be42c8a8e46fbbb4501726517e86b22c56a189f7625a6da49081b2451",
+    "/peripherals/@peripheral_id=\"tool_carousel\"/selection/numbers/slot_8": "2c624232cdd221771294dfbb310aca000a0df6ac8b66b696d90ef06fdefb64a3",
+    "/peripherals/@peripheral_id=\"tool_carousel\"/selection/unload": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
     "/peripherals/@peripheral_id=\"tool_carousel\"/sequence_hint": "7ef06dc75d12c6c41e4c96eb55b3d0e7f3abbd157a4da84ed925ce65efe1e339",
     "/peripherals/@peripheral_id=\"tool_carousel\"/slot_tolerance_mm": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
     "/peripherals/@peripheral_id=\"tool_carousel\"/slots": "98290b4fd9cc079400313fa66c0d144704999ddd6e5831de49e82ba5cd12add3",
@@ -524,6 +535,19 @@
     "name": "Umbrella carousel",
     "peripheral_id": "tool_carousel",
     "release_move_tolerance_mm": null,
+    "selection": {
+     "numbers": {
+      "slot_1": 1,
+      "slot_2": 2,
+      "slot_3": 3,
+      "slot_4": 4,
+      "slot_5": 5,
+      "slot_6": 6,
+      "slot_7": 7,
+      "slot_8": 8
+     },
+     "unload": 0
+    },
     "sequence_hint": "tool_change_record",
     "slot_tolerance_mm": null,
     "slots": [
@@ -796,7 +820,6 @@
         0.31,
         1.0
        ],
-       "material_name": null,
        "offset": {
         "rotation_euler_deg": [
          0.0,
@@ -826,7 +849,6 @@
         0.52,
         1.0
        ],
-       "material_name": null,
        "offset": {
         "rotation_euler_deg": [
          0.0,
@@ -853,7 +875,6 @@
         0.62,
         1.0
        ],
-       "material_name": null,
        "offset": {
         "rotation_euler_deg": [
          0.0,
@@ -900,7 +921,6 @@
         0.54,
         1.0
        ],
-       "material_name": null,
        "offset": {
         "rotation_euler_deg": [
          0.0,
@@ -993,7 +1013,6 @@
         0.5,
         1.0
        ],
-       "material_name": null,
        "offset": {
         "rotation_euler_deg": [
          0.0,
@@ -1043,7 +1062,6 @@
         0.54,
         1.0
        ],
-       "material_name": null,
        "offset": {
         "rotation_euler_deg": [
          0.0,
@@ -1141,7 +1159,6 @@
         0.7,
         1.0
        ],
-       "material_name": null,
        "offset": {
         "rotation_euler_deg": [
          0.0,
@@ -1171,7 +1188,6 @@
         0.52,
         1.0
        ],
-       "material_name": null,
        "offset": {
         "rotation_euler_deg": [
          0.0,
@@ -1198,7 +1214,6 @@
         0.62,
         1.0
        ],
-       "material_name": null,
        "offset": {
         "rotation_euler_deg": [
          0.0,
