@@ -6,7 +6,7 @@ url = "https://github.com/Smoothieware/SmoothieV2.git"
 commit = "e9eef522aa4bae253027f2ac36e247e20b4e362c"
 subdir = "Firmware"
 patches = []
-staged_inventory_sha256 = "354e852932b4118774654eb4ec1b97e4cffa2c63ddd20e95a6c6b839b6d325cc"
+staged_inventory_sha256 = "af281793a3f1adbecaf5748f81f288974b917b59bc4141c66d0dd159c38e4805"
 
 [freertos_kernel]
 url = "https://github.com/FreeRTOS/FreeRTOS-Kernel.git"
@@ -14,12 +14,23 @@ commit = "9c048e0c71ee43630394981a86f5265bc57131e4"
 port_dir = "portable/ThirdParty/GCC/Posix"
 
 [inputs]
-closure_sha256 = "ca8b66dc1442ea9ef381b9d8d9dc930156a9496210994051c25ae94b7fca1c5d"
-recipe_sha256 = "a38d5cc76fb8f836e73cf2b18560baea7c80ceb8a0909523c9108c71e9586073"
+closure_sha256 = "76f279490262065e5e83e499164287dd1c6a57bcec2d57ef9a2b83db19217293"
+recipe_sha256 = "f86a8da3182ed1c9b4e13b29a430fb28ffec73b67bf36f581c4b59dc09502e19"
 copied_sha256 = "c74c2422d1269d7d7ea359b1b8651d7cb6418f496abada817f40e6d89c5448c3"
 
 [gate]
 # Candidate A (staged smoothie-server and lib-smoothie overlays on the pinned commit, plus the AB-13 edits, trimmed to the derived closure) compiled through ni-build job d0be375e6b93441f88fc91c49b8e2317 and booted: a one-board fleet-check answered HTTP on its redirected port (2026-11-21 16:50:00).
-binary_sha256 = "d6c7b1ff5c4cac6365a01170df5ee85d1b4779b323cdfc8683c544e780a9c53f"
+binary_sha256 = "1ca3acd4e2b7483bddeb8a3a1b933f1e497fb8a31af3511859bf4f3d5b045e3e"
 toolchain = "g++ (Ubuntu 15.2.0-16ubuntu1) 15.2.0; GNU Make 4.4.1"
-boot_check = "2026-12-17: build with the md5 hexdigest snprintf bound fixed (ni-build job 0d45986689f54ff0aefd2d1a9be775e1) answered `md5sum config.ini` like the fast board and survived `mem` on delta_printer_r120, where the previous build aborted on a _FORTIFY_SOURCE check. 2026-12-17: build with tick-safe task locks (ni-build job e846cf14e53a487187bb0a5698ad1d69) homed mill_3axis_300 ten times with the probe lock held 3 ms longer, where the previous build deadlocked on the first homing. 2026-12-15: build with a sleeping FreeRTOS idle hook (ni-build job 218b47091e4147049a95ddbb82013917) booted through bench_latency.py: HTTP/WebSocket answered, jog moved the machine 5 mm, idle firmware CPU fell from about 0.6 to 0.07 cpu-s per simulated second. 2026-12-01: native build 719ddcd7cf8c43c79c5f4c36a11b8657 booted pinned SmoothieV2. Seeded Cartesian, CoreXY with 13 ms debounce, and linear delta homing each matched all nine return edges in strict replay. Backlogged input releases and a replacement-generation probe passed."
+boot_check = "2026-12-22: lathe build a0bcbc25d57345b482f489c98b58ac81 reported 600.0 rpm and reached Z-9 with G33 K1.5 on lathe_desktop. 2026-12-17: build with the md5 hexdigest snprintf bound fixed (ni-build job 0d45986689f54ff0aefd2d1a9be775e1) answered `md5sum config.ini` like the fast board and survived `mem` on delta_printer_r120, where the previous build aborted on a _FORTIFY_SOURCE check. 2026-12-17: build with tick-safe task locks (ni-build job e846cf14e53a487187bb0a5698ad1d69) homed mill_3axis_300 ten times with the probe lock held 3 ms longer, where the previous build deadlocked on the first homing. 2026-12-15: build with a sleeping FreeRTOS idle hook (ni-build job 218b47091e4147049a95ddbb82013917) booted through bench_latency.py: HTTP/WebSocket answered, jog moved the machine 5 mm, idle firmware CPU fell from about 0.6 to 0.07 cpu-s per simulated second. 2026-12-01: native build 719ddcd7cf8c43c79c5f4c36a11b8657 booted pinned SmoothieV2. Seeded Cartesian, CoreXY with 13 ms debounce, and linear delta homing each matched all nine return edges in strict replay. Backlogged input releases and a replacement-generation probe passed."
+
+[carvera]
+# Makera community firmware 2.3.1c (Smoothieware V1 for the LPC1768), compiled for x86-64 with a virtual chip by
+# firmware/makera (staged copy of this tree + overlay + exact-match patches, see firmware/makera/tools/stage_makera.py).
+# One binary per machine family; the Z1 family is built with -DMACHINE_FAMILY_Z1. Not part of the SmoothieV2 gate above.
+url = "https://github.com/Carvera-Community/Carvera_Community_Firmware.git"
+tag = "2.3.1c"
+commit = "c72dba5cde77da649d8560242b24ff0a352ed845"
+subdir = "src"
+carvera_binary_sha256 = "bb941266eec521d658e4c3241e382bd4d856512dff51abc36604a0a3a350ec23"
+z1_binary_sha256 = "7472f4aece99fd9aec84e5a4968c7d17fb323694ecdc7e38889f80c0e015cd61"

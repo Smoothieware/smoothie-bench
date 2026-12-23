@@ -297,7 +297,7 @@ fn s10_pacing_freeze() {
 
 #[test]
 fn s11_module_rejection() {
-    let data = root("s11", 2, "[lathe]\nenable = true\n");
+    let data = root("s11", 2, "[lathe]\nenable = true\nencoder_ppr = 0\n");
     let error =
         FleetRunner::start(&firmware(), data.to_str().unwrap(), 2, free_base(2), 3, Duration::from_mins(1))
             .err()

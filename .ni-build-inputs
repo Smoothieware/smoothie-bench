@@ -20,3 +20,7 @@ third_party/SmoothieV2/Firmware/src/robot/arm_solutions/MorganSCARASolution.h
 third_party/SmoothieV2/Firmware/src/robot/arm_solutions/MorganSCARASolution.cpp
 third_party/SmoothieV2/Firmware/src/libs/Vector3.h
 third_party/SmoothieV2/Firmware/src/libs/Vector3.cpp
+# The Fast board uses the same interactive file editor as the pinned board.
+third_party/SmoothieV2/Firmware/src/libs/ecce.cpp
+# Keep automatic Rust type exports outside the source snapshot during tests.
+.cargo/config.toml

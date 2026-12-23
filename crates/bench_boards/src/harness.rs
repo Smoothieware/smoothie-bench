@@ -53,6 +53,8 @@ pub struct BoardSlot {
     pub generation: u32,
     /// Real firmware (`exact`) or the fast board (`fast`, plan 31); the fleet's executable must match.
     pub emulation: bench_types::firmware::BoardEmulation,
+    /// Makera model number when the fleet's executable is the Makera firmware.
+    pub makera_model: Option<u8>,
 }
 
 impl BoardSlot {
@@ -60,7 +62,7 @@ impl BoardSlot {
     #[must_use]
     pub fn numbered(index: u16, base: u16) -> Self {
         let id = BoardId::from_index(u8::try_from(index).unwrap_or(u8::MAX));
-        Self { index, ports: default_port_map(&id, base), generation: 1, emulation: bench_types::firmware::BoardEmulation::Exact }
+        Self { index, ports: default_port_map(&id, base), generation: 1, emulation: bench_types::firmware::BoardEmulation::Exact, makera_model: None }
     }
 
     fn port(&self, name: &str) -> u16 {
@@ -189,7 +191,7 @@ impl FleetRunner {
                 link_up: true,
                 user_link: true,
             });
-            if slot.emulation == bench_types::firmware::BoardEmulation::Fast {
+            if slot.emulation == bench_types::firmware::BoardEmulation::Fast || slot.makera_model.is_some() {
                 fast_listeners.push(Some(crate::fast_launch::bind_listeners(slot.index, bind, &slot.ports)?));
             } else {
                 fast_listeners.push(None);
@@ -236,15 +238,19 @@ impl FleetRunner {
             channels.push(RecordChannel::new(bench_end));
             launch.arguments.extend([
                 format!("--bench-fd={firmware_end}"),
-                if slot.emulation == bench_types::firmware::BoardEmulation::Fast {
-                    "--bench-format=moves".into()
-                } else {
-                    "--bench-format=steps".into()
-                },
                 "--bench-pace".into(),
                 format!("--bench-generation={}", slot.generation),
             ]);
             launch.allowed_descriptors.push(firmware_end);
+            if let Some(model) = slot.makera_model {
+                launch.arguments.push(format!("--model={model}"));
+                continue;
+            }
+            launch.arguments.push(if slot.emulation == bench_types::firmware::BoardEmulation::Fast {
+                "--bench-format=moves".into()
+            } else {
+                "--bench-format=steps".into()
+            });
             let demo_socket = demo.add_board().map_err(|e| format!("demo socket: {e}"))?;
             let demo_fd = std::os::fd::AsRawFd::as_raw_fd(&demo_socket);
             fds_keep.push(OwnedFd::from(demo_socket));

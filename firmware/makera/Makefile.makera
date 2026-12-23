@@ -1,0 +1,42 @@
+# Builds one machine family of the Makera firmware for the host: make FAMILY=carvera|z1
+FAMILY ?= carvera
+VERSION ?= 2.3.1c
+OUT ?= out
+B := $(OUT)/obj-$(FAMILY)
+CXX ?= g++
+
+ifeq ($(FAMILY),z1)
+FAMILY_FLAGS := -DMACHINE_FAMILY_Z1 -DSERIAL_RX_DMA -DREMOTE_SETTINGS_TRANSFER -DSTREAMED_JOB_PLAYBACK -DNO_SD_CARD -DNO_WIRELESS_PROBE -DNO_WIFI_PROVIDER
+CONFIGS := config_z1 config_z1pro
+else
+FAMILY_FLAGS := -DMACHINE_FAMILY_CARVERA -DNO_WIFI_PROVIDER
+CONFIGS := config config2
+endif
+
+DEFINES := $(FAMILY_FLAGS) -DNO_USB_HOST -DNO_VESC_SPINDLE -DNO_MODBUS_SPINDLE -DNO_TOOLS_SCARACAL \
+  -DNO_TOOLS_ROTARYDELTACALIBRATION -DNO_TOOLS_FILAMENTDETECTOR -DNO_TOOLS_EXTRUDER -DCNC -DCARTESIAN_ONLY -DCARTGRID_ONLY \
+  -DNO_PID_AUTOTUNE -DCHECKSUM_USE_CPP -D__LPC17XX__ -DDEFAULT_SERIAL_BAUD_RATE=115200 -DWRITE_BUFFER_DISABLE=0 \
+  -DSTACK_SIZE=0 -DMAX_ROBOT_ACTUATORS=5 -DN_PRIMARY_AXIS=3 -DMK_FAMILY=\"$(FAMILY)\" -D__GITVERSIONSTRING__=\"$(VERSION)\"
+CXXFLAGS := -std=gnu++20 -O2 -g1 -fpermissive -w -include cstdint -include cstddef -include cstdio -include cstring \
+  -include cstdlib -include cmath -include string -include vector -include algorithm -include makera_hw.h
+INCLUDES := -Ishim -Ihost $(addprefix -I,$(shell find src -type d))
+
+SOURCES := $(shell find src -name '*.cpp') $(wildcard host/*.cpp)
+CSOURCES := $(shell find src -name '*.c')
+OBJECTS := $(SOURCES:%.cpp=$(B)/%.o) $(CSOURCES:%.c=$(B)/%.o) $(B)/configs.o
+
+$(OUT)/smoothie-bench-makera-$(FAMILY): $(OBJECTS)
+	$(CXX) -o $@ $(OBJECTS) -lcrypto
+$(B)/%.o: %.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) $(DEFINES) $(INCLUDES) -c $< -o $@
+$(B)/%.o: %.c
+	@mkdir -p $(dir $@)
+	gcc -O2 -g1 -w $(INCLUDES) -c $< -o $@
+# The default configurations, embedded under the symbol names objcopy gives them on the board.
+$(B)/configs.s: $(CONFIGS:%=src/%.default)
+	@mkdir -p $(B)
+	@for c in $(CONFIGS); do printf '.section .rodata\n.globl _binary_%s_default_start\n_binary_%s_default_start:\n.incbin "src/%s.default"\n.globl _binary_%s_default_end\n_binary_%s_default_end:\n.byte 0\n' $$c $$c $$c $$c $$c; done > $@
+	@printf '.section .note.GNU-stack,"",@progbits\n' >> $@
+$(B)/configs.o: $(B)/configs.s
+	$(CXX) -c $< -o $@
