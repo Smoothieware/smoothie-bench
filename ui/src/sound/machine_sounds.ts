@@ -1,5 +1,5 @@
 // Ours
-import type { MachineStateView, PeripheralView } from '@shared-types/generated';
+import type { JointKind, MachineStateView, PeripheralView } from '@shared-types/generated';
 import type { Cue, SoundGroup } from './cues';
 import type { LoopSpec } from './player';
 import { motor_loop, stepper_loops } from './stepper_voice';
@@ -8,6 +8,7 @@ import { motor_loop, stepper_loops } from './stepper_voice';
 export interface MachineSample {
     machine: MachineStateView;
     sim_time_us: number;
+    joint_kinds?: readonly JointKind[];
 }
 
 /** How long a machine whose clock stands still keeps its sound: the simulator pauses for a moment whenever it waits for its turn. */
@@ -17,8 +18,12 @@ const loop = (id: string, hz: number, wave: OscillatorType | null, gain: number,
 
 /** The continuous sound a peripheral makes while it works, or null. */
 function peripheral_loop({ is_on, peripheral_id: id, kind, value }: Pick<PeripheralView, 'is_on' | 'peripheral_id' | 'kind' | 'value'>): LoopSpec | null {
+    if (!Number.isFinite(value)) return null;
+    if (kind === 'spindle' && value >= 1) {
+        const coast_gain = Math.min(1, value / 600);
+        return loop(id, Math.min(900, 70 + value / 40), 'sawtooth', 0.025 * coast_gain, Math.min(6000, 600 + value / 5), 0.02 * coast_gain, 'tools');
+    }
     if (!is_on) return null;
-    if (kind === 'spindle' && value > 0) return loop(id, Math.min(900, 70 + value / 40), 'sawtooth', 0.025, Math.min(6000, 600 + value / 5), 0.02, 'tools');
     if (kind === 'laser') return loop(id, 1900, 'square', 0.006, 5200, 0.02, 'tools');
     if (kind === 'fan') return loop(id, 90, null, 0, 700 + 900 * Math.min(1, value), 0.012 + 0.014 * Math.min(1, value), 'fans');
     if (kind === 'extruder') return loop(id, 130, 'triangle', 0.025, null, 0, 'tools');
@@ -69,7 +74,19 @@ export function machine_loops(previous: MachineSample | null, next: MachineSampl
             loops.push(loop('frame-buzz', hz * 1.16, 'sawtooth', 0.055 * gain));
         }
     }
-    if (previous !== null) loops.push(...stepper_loops(previous, next));
+    if (previous !== null && previous.machine.pose_valid !== false && next.machine.pose_valid !== false) {
+        loops.push(...stepper_loops(previous, next));
+        if ((next.machine.actuators?.length ?? 0) === 0) {
+            const seconds = (next.sim_time_us - previous.sim_time_us) / 1e6;
+            if (Number.isFinite(seconds) && seconds > 0 && seconds <= 2) {
+                for (const [index, kind] of (next.joint_kinds ?? []).entries()) {
+                    if (kind === 'fixed') continue;
+                    const speed = Math.abs((next.machine.joint_values[index] ?? NaN) - (previous.machine.joint_values[index] ?? NaN)) / seconds;
+                    if (Number.isFinite(speed) && speed > 0) loops.push(motor_loop(`joint-${kind}-${index}`, speed * (kind === 'revolute' ? 200 / 360 : 5)));
+                }
+            }
+        }
+    }
     return loops;
 }
 
@@ -101,12 +118,12 @@ export function machine_events(previous: MachineSample, next: MachineSample): Cu
     const cues = new Set<Cue>();
     const old = previous.machine;
     const now = next.machine;
-    const was_triggered = new Set([...old.endstops, ...old.probes].filter(sensor => sensor.triggered).map(sensor => sensor.id));
-    if (now.probes.some(sensor => sensor.triggered && !was_triggered.has(sensor.id))) cues.add('probe');
-    if (now.endstops.some(sensor => sensor.triggered && !was_triggered.has(sensor.id))) cues.add('endstop');
+    const was_triggered = new Set([...(old.endstops ?? []), ...(old.probes ?? [])].filter(sensor => sensor.triggered).map(sensor => sensor.id));
+    if (now.probes?.some(sensor => sensor.triggered && !was_triggered.has(sensor.id))) cues.add('probe');
+    if (now.endstops?.some(sensor => sensor.triggered && !was_triggered.has(sensor.id))) cues.add('endstop');
     const is_homed = (machine: MachineStateView): boolean => machine.axes.length > 0 && machine.axes.every(axis => axis.homed);
     if (is_homed(now) && !is_homed(old)) cues.add('home');
-    if (old.tool.active_tool !== now.tool.active_tool) cues.add('tool_change');
+    if (old.tool?.active_tool !== now.tool?.active_tool) cues.add('tool_change');
     for (const peripheral of now.peripherals) {
         const before = old.peripherals.find(candidate => candidate.peripheral_id === peripheral.peripheral_id);
         const cue = before === undefined ? null : change_cue(before, peripheral);

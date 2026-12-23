@@ -1,5 +1,6 @@
 // External
 import { onBeforeUnmount, onMounted, watch } from 'vue';
+import { useRoute } from 'vue-router';
 
 // Ours
 import { daylight_mode } from '../workshop/daylight_preference';
@@ -18,6 +19,7 @@ export function use_bench_sounds(): void {
     const machine_store = use_machine_store();
     const session_store = use_session_store();
     const system = use_system_store();
+    const route = useRoute();
     let previous: MachineSample | null = null;
     let stale: ReturnType<typeof setTimeout> | null = null;
 
@@ -31,7 +33,14 @@ export function use_bench_sounds(): void {
     function silence(): void { bench_sound.set_loops([]); }
     function on_visibility(): void { if (document.hidden) silence(); }
 
-    watch(() => machine_store.snapshot, snapshot => {
+    watch(() => [machine_store.snapshot, route.name] as const, ([snapshot, page], [, old_page]) => {
+        if (page === 'workshop') {
+            if (stale !== null) clearTimeout(stale);
+            stale = null;
+            previous = null;
+            if (old_page !== 'workshop') silence();
+            return;
+        }
         // The clock has not moved: keep what is sounding, and let the timer already running end it if this lasts.
         if (snapshot?.machine && stale !== null && snapshot.sim_time_us === previous?.sim_time_us
             && snapshot.session.state === 'running' && !snapshot.session.is_paused && !document.hidden) return;
@@ -69,11 +78,13 @@ export function use_bench_sounds(): void {
     onMounted(() => {
         document.addEventListener('click', on_click, true);
         document.addEventListener('pointerdown', unlock, true);
+        document.addEventListener('keydown', unlock, true);
         document.addEventListener('visibilitychange', on_visibility);
     });
     onBeforeUnmount(() => {
         document.removeEventListener('click', on_click, true);
         document.removeEventListener('pointerdown', unlock, true);
+        document.removeEventListener('keydown', unlock, true);
         document.removeEventListener('visibilitychange', on_visibility);
         if (stale !== null) clearTimeout(stale);
         silence();

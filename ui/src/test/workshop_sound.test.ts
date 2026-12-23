@@ -43,6 +43,59 @@ describe('SoundPlayer', () => {
         player.set_loops([]);
         expect(stops).toHaveLength(2);
     });
+    it('releases the stereo branch after each of 50 changes', () => {
+        const { audio, stops } = recording_audio();
+        const create = audio.createOscillator;
+        const sources: ReturnType<typeof create>[] = [];
+        let branches = 0;
+        audio.createOscillator = () => {
+            const source = create();
+            sources.push(source);
+            return source;
+        };
+        audio.createStereoPanner = () => ({
+            pan: audio.createGain().gain,
+            connect: () => { branches++; },
+            disconnect: () => { branches--; },
+        });
+        const player = new SoundPlayer(() => audio);
+        for (let index = 0; index < 50; index++) {
+            player.set_loops([{ id: String(index), group: 'motors', hz: 300, wave: 'sine', gain: 0.02, hiss_hz: null, hiss_gain: 0, pan: 0.5 }]);
+            expect(branches).toBe(1);
+            player.set_loops([]);
+            expect(stops.at(-1)).toBeCloseTo(audio.currentTime + 0.12);
+            sources.at(-1)?.onended?.();
+            expect(branches).toBe(0);
+        }
+    });
+    it('keeps at most 12 stereo branches even when every loop changes at once', () => {
+        const { audio } = recording_audio();
+        let branches = 0;
+        audio.createStereoPanner = () => ({
+            pan: audio.createGain().gain,
+            connect: () => { branches++; },
+            disconnect: () => { branches--; },
+        });
+        const player = new SoundPlayer(() => audio);
+        for (let generation = 0; generation < 4; generation++) {
+            player.set_loops(Array.from({ length: 12 }, (_, slot) => ({
+                id: `${generation}/${slot}`, group: 'motors', hz: 300, wave: 'sine',
+                gain: 0.02, hiss_hz: null, hiss_gain: 0, pan: 0.5,
+            })));
+            expect(branches).toBe(12);
+        }
+    });
+    it('does not start any sound after denied browser activation', async () => {
+        const { audio, starts } = recording_audio();
+        audio.state = 'suspended';
+        audio.resume = () => Promise.reject(new Error('activation denied'));
+        const player = new SoundPlayer(() => audio);
+        player.unlock();
+        player.set_loops([{ id: 'm', group: 'motors', hz: 300, wave: 'sine', gain: 0.02, hiss_hz: null, hiss_gain: 0 }]);
+        expect(player.play('refuse')).toBe(false);
+        await Promise.resolve();
+        expect(starts).toEqual([]);
+    });
 });
 
 describe('cue table', () => {
@@ -123,6 +176,11 @@ describe('machine sounds', () => {
     it('hums for working peripherals', () => {
         const still = { machine: machine(0, [peripheral('spindle', true, 12000), peripheral('fan', false, 0)]), sim_time_us: 0 };
         expect(machine_loops(null, still).map(loop => loop.id)).toEqual(['spindle']);
+    });
+    it('fades a coasting spindle to silence despite the simulator RPM taper', () => {
+        const at = (rpm: number) => machine_loops(null, { machine: machine(0, [peripheral('spindle', false, rpm)]), sim_time_us: 0 });
+        expect(at(300)[0]?.gain).toBeCloseTo(0.0125);
+        expect(at(0.999)).toEqual([]);
     });
     it('reports an endstop and a relay once, when they change', () => {
         const first = { machine: machine(0, [peripheral('relay', false, 0)]), sim_time_us: 0 };

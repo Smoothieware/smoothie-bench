@@ -17,7 +17,7 @@ describe('room telemetry sound', () => {
         let telemetry!: ReturnType<typeof provide_room_telemetry>;
         createApp({ setup: () => { telemetry = provide_room_telemetry(); return () => null; } }).mount(document.createElement('div'));
         const sessions = new Map([['mill', 's']]);
-        const read = (value: Snapshot): string[] => { telemetry.record('mill', { session: 's', snapshot: value }); return telemetry.mix(sessions).map(loop => loop.id); };
+        const read = (value: Snapshot): string[] => { telemetry.record('mill', { session: 's', snapshot: value }); return (telemetry.live(sessions, performance.now()).readings.get('mill') ?? []).map(loop => loop.id); };
         expect(read(snapshot(0, 0))).toEqual([]);
         expect(read(snapshot(250_000, 2000))).toEqual(['mill:motor-b:0']);
         vi.advanceTimersByTime(HOLD_MS - 100);

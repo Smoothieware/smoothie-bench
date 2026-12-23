@@ -9,9 +9,15 @@ export interface ParamLike {
 /** Anything a source or filter can feed. */
 export interface NodeLike {
     connect(node: unknown): void;
+    disconnect?(): void;
 }
 
-export interface OscillatorLike extends NodeLike {
+export interface SourceLike extends NodeLike {
+    onended?: (() => void) | null;
+    stop(at: number): void;
+}
+
+export interface OscillatorLike extends SourceLike {
     type: OscillatorType;
     frequency: ParamLike;
     setPeriodicWave(wave: unknown): void;
@@ -19,7 +25,7 @@ export interface OscillatorLike extends NodeLike {
     stop(at: number): void;
 }
 
-export interface NoiseLike extends NodeLike {
+export interface NoiseLike extends SourceLike {
     buffer: unknown;
     loop: boolean;
     start(at: number): void;
@@ -51,6 +57,7 @@ export interface AudioLike {
     /** A repeating waveform from the cosine and sine amplitude of each harmonic. */
     createPeriodicWave(real: Float32Array, imag: Float32Array, constraints: { disableNormalization: boolean }): unknown;
     createGain(): GainLike;
+    createStereoPanner?(): NodeLike & { pan: ParamLike };
     createBiquadFilter(): FilterLike;
     createBufferSource(): NoiseLike;
     createBuffer(channels: number, length: number, sample_rate: number): BufferLike;

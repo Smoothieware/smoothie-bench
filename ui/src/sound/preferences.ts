@@ -48,7 +48,19 @@ export function load_volumes(): Volumes {
 /** How loud a group plays once the overall volume is applied. */
 export const loudness_of = (volumes: Volumes, group: SoundGroup): number => volumes[group] * volumes.master;
 
-export const save_volumes = (volumes: Volumes): void => write(VOLUME_KEY, JSON.stringify(volumes));
+const volume_events = new EventTarget();
+
+/** Subscribe to committed volume changes within this tab. */
+export function on_volume_change(listener: () => void): () => void {
+    volume_events.addEventListener('change', listener);
+    return () => volume_events.removeEventListener('change', listener);
+}
+
+/** Store the volume and update active sounds. */
+export function save_volumes(volumes: Volumes): void {
+    write(VOLUME_KEY, JSON.stringify(volumes));
+    volume_events.dispatchEvent(new Event('change'));
+}
 export const load_muted = (): boolean => read(MUTE_KEY) === 'true';
 export const save_muted = (muted: boolean): void => write(MUTE_KEY, String(muted));
 export const load_workshop_enabled = (): boolean => read(WORKSHOP_KEY) !== 'false';

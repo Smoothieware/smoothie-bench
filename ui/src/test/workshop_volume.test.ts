@@ -18,9 +18,9 @@ describe('sound volumes', () => {
     afterEach(() => { vi.unstubAllGlobals(); });
     it('turns the motors down without touching the spindle, and all of them with the overall volume', () => {
         store_volumes({ motors: 0.5, master: 0.5 });
-        const { audio, targets } = recording_audio();
+        const { audio, gains } = recording_audio();
         new SoundPlayer(() => audio).set_loops([steady('motor', 'motors'), steady('spindle', 'tools')]);
-        expect(targets.map(([value]) => value)).toEqual([0.025, 0.05]);
+        expect(gains).toEqual([0, 0.025, 0, 0.05]);
     });
     it('plays nothing of a group at zero', () => {
         store_volumes({ motors: 0 });

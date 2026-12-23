@@ -1,6 +1,26 @@
 // Ours
-import type { Workshop, WorkshopCommand } from '@shared-types/generated';
+import type { Location, ShopEntry, Workshop, WorkshopCommand } from '@shared-types/generated';
 import type { Cue } from './cues';
+
+export interface PlacementContact {
+    workshop: string;
+    revision: number;
+    command: string;
+    item: string;
+    cue: Cue;
+    destination: Location;
+    mass_g: number | null;
+}
+
+/** Match placement cues to the declared material when the catalogue supplies one. */
+export function contact_cue(cue: Cue, entry: ShopEntry | undefined): Cue {
+    if (cue !== 'drop' && cue !== 'drop_metal') return cue;
+    if (entry?.kind === 'parcel') return 'parcel_contact';
+    const material = entry?.material ?? '';
+    if (/wood|oak|mdf|balsa|plywood/.test(material)) return 'wood_contact';
+    if (cue === 'drop_metal' && (!material || /steel|iron|aluminium|brass|copper/.test(material))) return 'metal_contact';
+    return cue;
+}
 
 /** The sound of putting an item somewhere. */
 function move_cue(command: Extract<WorkshopCommand, { move_item: unknown }>['move_item'], before: Workshop | null): Cue {
@@ -17,6 +37,10 @@ function move_cue(command: Extract<WorkshopCommand, { move_item: unknown }>['mov
 /** The sound of one accepted command, or null when it is silent bookkeeping. */
 function cue_of(command: WorkshopCommand, before: Workshop | null): Cue | null {
     if ('move_item' in command) return move_cue(command.move_item, before);
+    if ('move_formation' in command) {
+        const first = command.move_formation.roots[0];
+        return first ? move_cue({ item_id: first[0], to: first[2] }, before) : null;
+    }
     if ('set_power' in command) return command.set_power.on ? 'power_on' : 'power_off';
     if ('set_basket' in command) {
         const count = (lines: readonly { quantity: number }[]): number => lines.reduce((sum, line) => sum + line.quantity, 0);

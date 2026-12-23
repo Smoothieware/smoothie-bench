@@ -61,14 +61,18 @@ export function motor_loop(id: string, full_step_hz: number): LoopSpec {
 /** One voice per motor that stepped between two samples, pitched by its own pulse rate. */
 export function stepper_loops(previous: MachineSample, next: MachineSample): LoopSpec[] {
     const seconds = (next.sim_time_us - previous.sim_time_us) / 1e6;
-    if (seconds <= 0 || seconds > 2) return [];
+    if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 2) return [];
     const key = (motor: { board_id: string; actuator: number }): string => `${motor.board_id}:${motor.actuator}`;
-    // Both directions count: a reversal inside one sample would cancel in the net position.
-    const pulses = (motor: { forward_total: number; backward_total: number }): number => motor.forward_total + motor.backward_total;
-    const before = new Map((previous.machine.actuators ?? []).map(motor => [key(motor), pulses(motor)]));
+    const before = new Map((previous.machine.actuators ?? []).map(motor => [key(motor), motor]));
     return (next.machine.actuators ?? []).flatMap(motor => {
-        const full_step_hz = (pulses(motor) - (before.get(key(motor)) ?? pulses(motor))) / seconds / MICROSTEPS;
-        if (full_step_hz <= 0) return [];
+        const last = before.get(key(motor));
+        if (!last) return [];
+        // Check each counter: a reset in one direction must not be masked by travel in the other.
+        const forward = motor.forward_total - last.forward_total;
+        const backward = motor.backward_total - last.backward_total;
+        if (forward < 0 || backward < 0) return [];
+        const full_step_hz = (forward + backward) / seconds / MICROSTEPS;
+        if (!Number.isFinite(full_step_hz) || full_step_hz <= 0) return [];
         // A step of the pendant is over long before the next sample. Its average rate would be a rumble, so a motor that
         // was at rest runs its steps at jog speed and then stops; if it is still moving, the next sample tells its speed.
         const onset = full_step_hz < SHORT_MOVE_HZ
