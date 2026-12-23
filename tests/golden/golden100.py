@@ -30,6 +30,17 @@ def run(w):
     page.keyboard.press("1")
     page.wait_for_timeout(2000)
     capture_room(page)
+    page.evaluate("""async () => {
+        const url = performance.getEntriesByType('resource').find(e => new URL(e.name).pathname.endsWith('/sound/index.ts')).name;
+        const {bench_sound} = await import(url);
+        const play = bench_sound.play.bind(bench_sound);
+        window.contactCues = [];
+        bench_sound.play = (cue, ...args) => {
+            const played = play(cue, ...args);
+            if (played && cue === 'metal_contact') contactCues.push(cue);
+            return played;
+        };
+    }""")
     before = positions()
     revision = state()["revision"]
     writes = []
@@ -54,6 +65,7 @@ def run(w):
     page.mouse.up()
     page.wait_for_timeout(600)
     w.check(not writes and positions() == before and state()["revision"] == revision, "rejected group left all three in place")
+    w.check(page.evaluate("contactCues.length") == 0, "a rejected placement plays no successful contact")
     x, y, _ = w._canvas_xy(ids[1])
     page.mouse.move(x, y)
     page.mouse.down()
@@ -64,6 +76,12 @@ def run(w):
     w.screenshot("turn")
     preview = page.evaluate("window.__workshop.placement().hand")
     w.check(len(preview["members"]) == 3, "three tools in hand", preview=preview)
+    shadow = page.evaluate("""() => {
+        const shadow = testRoom.hand.carry.shadow;
+        return shadow && { opacity: shadow.material.opacity, planes: shadow.material.clippingPlanes?.length, y: shadow.position.y };
+    }""")
+    w.check(shadow and shadow["planes"] == 4 and 0.08 <= shadow["opacity"] <= 0.28,
+            "the carry shadow is clipped by the receiving bench", shadow=shadow)
     page.mouse.up()
     w.wait("one group move", lambda: writes and state()["revision"] > revision, 10)
     after = positions()
@@ -72,6 +90,7 @@ def run(w):
     w.check(submitted == preview["proposal"]["roots"] and {key: target for key, _, target in submitted} == after and
             all(p["surface"]["yaw_deg"] == 15 for p in after.values()), "all three match the preview", poses=after)
     verify_contact(w, ids[1], preview, (x, y+50), writes)
+    w.check(page.evaluate("contactCues.length") == 1, "an accepted formation plays one metal contact")
     for direction, expected in (("undo", before), ("redo", after), ("undo", before)):
         page.click(f"[data-testid=workshop-{direction}]", timeout=5000)
         w.wait(direction, lambda: positions() == expected, 10)

@@ -11,7 +11,7 @@ export interface FormField {
 }
 
 const TOOL_KIND_LABELS: Record<ToolKind, string> = {
-    endmill: 'Flat end mill', ball_endmill: 'Ball end mill', bullnose_endmill: 'Bull-nose end mill', drill: 'Drill', v_bit: 'V-bit',
+    turning: 'Lathe tool', endmill: 'Flat end mill', ball_endmill: 'Ball end mill', bullnose_endmill: 'Bull-nose end mill', drill: 'Drill', v_bit: 'V-bit',
     engraver: 'Engraver', face_mill: 'Face mill', extruder: 'FDM nozzle', laser: 'Laser', pen: 'Pen', vacuum: 'Vacuum nozzle',
     gripper: 'Gripper', probe_tip: 'Probe tip', camera: 'Camera',
 };
@@ -45,7 +45,7 @@ const CUTTING: FormField[] = [
 
 /** Which fields each kind of tool has beyond the common ones. */
 const TOOL_KIND_FIELDS: Record<ToolKind, FormField[]> = {
-    endmill: CUTTING, ball_endmill: CUTTING, bullnose_endmill: [number('corner_radius_mm', 'Corner radius'), ...CUTTING],
+    turning: CUTTING, endmill: CUTTING, ball_endmill: CUTTING, bullnose_endmill: [number('corner_radius_mm', 'Corner radius'), ...CUTTING],
     drill: [optional('tip_angle_deg', 'Point angle', '°'), ...CUTTING],
     v_bit: [optional('tip_angle_deg', 'Included angle', '°'), number('tip_flat_mm', 'Flat at the tip'), ...CUTTING],
     engraver: [optional('tip_angle_deg', 'Included angle', '°'), number('tip_flat_mm', 'Flat at the tip'), ...CUTTING],

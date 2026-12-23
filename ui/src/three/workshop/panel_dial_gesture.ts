@@ -35,7 +35,15 @@ export class DialGesture {
     private seen_at = new Map<string, number>();
     private last_sequence = new Map<string, number>();
 
+    private readonly listeners = new Set<(id: string) => void>();
+
     public constructor(private readonly host: DialHost) {}
+
+    /** Keep keyboard readouts synchronized with asynchronous acknowledgements. */
+    public listen(callback: (id: string) => void): () => void {
+        this.listeners.add(callback);
+        return () => this.listeners.delete(callback);
+    }
 
     /** True while a pointer drag owns the dial. */
     public get is_busy(): boolean { return this.active !== null; }
@@ -49,7 +57,7 @@ export class DialGesture {
         for (const effect of step.effects) {
             if (effect.type === 'send') this.host.commit(item_id, effect.percent, effect.floor_sequence);
             else if (effect.type === 'announce') this.host.announce(effect.text);
-            else this.host.request_read(item_id);
+            else if (step.state.kind !== 'pending') this.host.request_read(item_id);
         }
         this.draw(item_id);
     }
@@ -57,6 +65,7 @@ export class DialGesture {
     private draw(item_id: string): void {
         const state = this.state_of(item_id);
         const shown = dial.shown_percent(state);
+        for (const notify of this.listeners) notify(item_id);
         this.host.show(item_id, {
             confirmed: state.confirmed,
             requested: state.kind === 'editing' || state.kind === 'pending' ? shown : null,
@@ -126,7 +135,11 @@ export class DialGesture {
         for (const [id, state] of this.states) {
             if (item_id !== null && id !== item_id) continue;
             if (this.active?.item_id === id) { this.host.release(this.active.pointer_id); this.active = null; this.host.label(null, 0, 0); }
-            this.store(id, dial.invalidate_for_stop(state));
+            if (state.kind === 'pending' || state.kind === 'unconfirmed') {
+                this.states.set(id, { kind: 'idle', confirmed: null });
+                this.seen_at.delete(id);
+                this.draw(id);
+            } else this.store(id, dial.invalidate_for_stop(state));
         }
     }
 
@@ -143,13 +156,25 @@ export class DialGesture {
     public reset(item_id: string): boolean {
         this.sync_idle(item_id);
         const next = dial.reset_to_reference(this.state_of(item_id), { serial: ++this.serial, now_ms: this.host.now() });
-        if (next.state === this.state_of(item_id) && next.state.kind !== 'editing') return false;
+        if (next.state.kind !== 'editing') {
+            if (next.state.kind === 'idle') {
+                this.host.announce('Reading the feed. Press Home again when the value appears.');
+                this.host.request_read(item_id);
+            }
+            return true;
+        }
         this.store(item_id, next);
         return true;
     }
 
     /** The owner saw a status: the confirmation path. `sequence` increases within one connection. */
     public observe(item_id: string, percent: number | null, sequence: number): void {
+        if (sequence <= (this.last_sequence.get(item_id) ?? -1)) return;
+        const state = this.state_of(item_id);
+        if (state.kind === 'pending') {
+            const expired = dial.tick(state, this.host.now());
+            if (expired.state !== state) { this.store(item_id, expired); return; }
+        }
         if (percent !== null) this.seen_at.set(item_id, this.host.now());
         this.last_sequence.set(item_id, Math.max(sequence, this.last_sequence.get(item_id) ?? 0));
         this.store(item_id, dial.observe_status(this.state_of(item_id), { percent, sequence, now_ms: this.host.now() }));
@@ -160,9 +185,30 @@ export class DialGesture {
     /** The shared reading changed: an idle dial follows it. Edits and pending writes are left alone. */
     public observe_reading(item_id: string): void {
         const state = this.state_of(item_id);
-        if (state.kind !== 'idle' && state.kind !== 'unconfirmed') return;
+        if (state.kind === 'editing') {
+            const percent = this.host.fresh_percent(item_id);
+            if (percent === null || Math.abs(percent - state.confirmed) <= dial.CONFIRM_TOLERANCE) return;
+            this.cancel();
+        } else if (state.kind !== 'idle' && state.kind !== 'unconfirmed') return;
         this.states.set(item_id, { kind: 'idle', confirmed: this.host.fresh_percent(item_id) });
         this.draw(item_id);
+    }
+
+    /** Do not count the socket handshake against the observation deadline. */
+    public opening(id: string): void {
+        const state = this.states.get(id);
+        if (state?.kind === 'pending') state.sent_ms = Infinity;
+    }
+
+    /** Start the confirmation deadline only after the actual send. */
+    public sent(id: string): void {
+        const state = this.states.get(id);
+        if (state?.kind === 'pending') state.sent_ms = this.host.now();
+    }
+
+    /** Commit a keyboard burst immediately. */
+    public enter(id: string): void {
+        this.store(id, dial.commit(this.state_of(id), { now_ms: this.host.now(), last_sequence: this.last_sequence.get(id) ?? 0 }));
     }
 
     /** The write failed outright. */
@@ -176,6 +222,12 @@ export class DialGesture {
         const now_ms = this.host.now();
         for (const [item_id, state] of this.states) {
             if (this.active?.item_id === item_id) continue;
+            if (state.kind === 'idle' && state.confirmed !== null && this.host.fresh_percent(item_id) === null
+                && now_ms - (this.seen_at.get(item_id) ?? -Infinity) >= SEEN_FRESH_MS) {
+                this.states.set(item_id, { kind: 'idle', confirmed: null });
+                this.draw(item_id);
+                continue;
+            }
             const step = dial.is_burst_done(state, now_ms) ? dial.commit(state, { now_ms, last_sequence: this.last_sequence.get(item_id) ?? 0 }) : dial.tick(state, now_ms);
             // This runs every animation frame: an unchanged dial is not redrawn, or the renderer never gets to rest.
             if (step.state === state && step.effects.length === 0) continue;
@@ -187,6 +239,7 @@ export class DialGesture {
     public forget(item_id: string): void {
         if (this.active?.item_id === item_id) this.cancel();
         this.states.delete(item_id);
-        this.last_sequence.delete(item_id);
+        this.draw(item_id);
+        this.last_sequence.delete(item_id); this.warmed.delete(item_id); this.seen_at.delete(item_id);
     }
 }

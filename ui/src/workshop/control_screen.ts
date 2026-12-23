@@ -85,3 +85,9 @@ export function embed_url(screen: ControlScreenSize, interface_id: string, board
     }
     return `/control/?${params.toString()}`;
 }
+
+/** A board may keep its session and ports when a new firmware process replaces it. */
+export function board_instance(board: BoardView | null | undefined): string | null {
+    if (!board || !board.session_id || board.status.state !== 'running') return null;
+    return JSON.stringify([board.definition.board_id, board.session_id, board.status.pid, board.status.started_at, board.status.restarts, board_endpoints(board).ws]);
+}

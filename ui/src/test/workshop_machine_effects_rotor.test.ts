@@ -11,8 +11,8 @@ function effects() {
     mesh.updateMatrix();
     const group = new THREE.Group();
     group.add(mesh);
-    const view = { link_group: () => group } as unknown as MachineView;
-    const definition = { tree: { links: [{ link_id: 'a' }], joints: [] } } as unknown as MachineDefinition;
+    const view = { part_frame: new THREE.Group(), link_group: () => group } as unknown as MachineView;
+    const definition = { peripherals: [{ type: 'spindle', peripheral_id: 'spindle' }], tree: { links: [{ link_id: 'a' }], joints: [] } } as unknown as MachineDefinition;
     return new MachineEffects(view, definition);
 }
 

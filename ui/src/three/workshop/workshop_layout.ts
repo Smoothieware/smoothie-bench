@@ -89,7 +89,7 @@ export function on_machine_centre(host_centre: Vec3, host_size_mm: readonly [num
         return { x: host_centre.x - hw / 2 + mount.work_area.x_mm * MM, y: bottom + bed_top_m(host_size_mm) + h / 2, z: host_centre.z + hd / 2 - mount.work_area.y_mm * MM };
     }
     if (mount === 'tool_mount') return { x: host_centre.x, y: bottom + hh * 0.35 + 0.1 + h / 2, z: host_centre.z };
-    if (mount === 'spool') return { x: host_centre.x + hw / 2 + 0.1, y: bottom + hh + h / 2, z: host_centre.z };
+    if (mount === 'spool') return { x: host_centre.x + hw / 2 + size_mm[0] * MM / 2 + 0.02, y: bottom + h / 2 + 0.015, z: host_centre.z };
     return { x: host_centre.x, y: bottom + hh + h / 2, z: host_centre.z };
 }
 

@@ -43,6 +43,17 @@ describe('machine reading priority', () => {
         expect(evaluate({}).phase).toBe('starting');
         expect(evaluate({ snapshot: { snapshot: snapshot({ state: 'board_restarting' }), arrived_ms: 1000 } })).toMatchObject({ phase: 'starting', label: 'Reconnecting' });
     });
+    it('returns to ready after a hold but keeps an unrelated caution', () => {
+        const sample = snapshot();
+        const warning = { code: 'FLOW_HELD', severity: 'caution', message: 'Hold', is_unsupported_notice: false } as Snapshot['warnings'][number];
+        sample.warnings = [warning];
+        const fresh = { snapshot: sample, arrived_ms: 1000 };
+        expect(evaluate({ snapshot: fresh }).phase).toBe('ready');
+        warning.code = 'FLOW_HELD_REPEATED';
+        expect(evaluate({ snapshot: fresh }).phase).toBe('caution');
+        warning.is_unsupported_notice = true;
+        expect(evaluate({ snapshot: fresh }).phase).toBe('ready');
+    });
     it('never shows a stale green', () => {
         const old = { snapshot: snapshot(), arrived_ms: 1000 - OBSERVATION_LIFETIME_MS - 1 };
         expect(evaluate({ snapshot: old })).toMatchObject({ phase: 'no_data', label: 'No live data', is_snapshot_fresh: false });
@@ -119,3 +130,23 @@ describe('control capability', () => {
 });
 
 export type { ReadingMemory };
+
+describe('session observations', () => {
+    it('retires old alarm reports, ignores duplicate snapshots and keeps the original arrival time', async () => {
+        const { MachineReadings } = await import('../workshop/machine_readings');
+        let now = 0;
+        const readings = new MachineReadings(() => now);
+        readings.observe_snapshot('mill', 's1', snapshot({ id: 8, rpm: 600 }));
+        readings.observe_status({ board_id: 'board0', session_id: 's1', report: status('<Alarm|F:200,85>', 0).report });
+        expect(readings.evaluate('mill', binding, powered).phase).toBe('fault');
+        now = 2010;
+        readings.observe_snapshot('mill', 's1', snapshot({ id: 8, rpm: 0 }));
+        expect(readings.evaluate('mill', binding, powered).phase).toBe('no_data');
+        readings.drop('mill');
+        readings.observe_snapshot('mill', 's1', snapshot({ rpm: 0 }));
+        const reading = readings.evaluate('mill', binding, powered);
+        expect(reading.phase).toBe('ready');
+        expect(reading.peripherals.get('spindle')?.value).toBe(0);
+        expect(reading.is_status_fresh).toBe(false);
+    });
+});

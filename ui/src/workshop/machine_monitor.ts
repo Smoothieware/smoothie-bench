@@ -73,6 +73,11 @@ function live_quantity(snapshot: Snapshot, report: StatusReport | null): string 
     const heat = report?.temperatures[0];
     if (heat !== undefined) return `${heat.name} ${heat.current_c.toFixed(0)} / ${heat.target_c.toFixed(0)} °C`;
     const heater = peripherals.find(one => one.kind === 'heater');
+    if (heater?.heater) {
+        const { actual_c, target_c } = heater.heater;
+        if (actual_c === null) return null;
+        return heater.peripheral_id + ' ' + actual_c.toFixed(0) + (target_c === null ? '' : ' / ' + target_c.toFixed(0)) + ' °C';
+    }
     return heater === undefined ? null : `${heater.peripheral_id} ${heater.value.toFixed(0)} °C`;
 }
 

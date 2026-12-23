@@ -18,7 +18,7 @@ export const status_sink: InjectionKey<StatusSink> = Symbol('machine status sink
 
 interface Latest {
     snapshot: SnapshotObservation | null;
-    status: { observation: StatusObservation; session_id: string } | null;
+    session: string | null;
     memory: ReadingMemory | null;
 }
 
@@ -44,8 +44,13 @@ export class MachineReadings implements StatusSink {
 
     /** A snapshot arrived for the machine item. */
     public observe_snapshot(item_id: string, session_id: string, snapshot: Snapshot): void {
+
+        const entry = this.latest.get(item_id) ?? { snapshot: null, session: null, memory: null };
+        const old = entry.session === session_id ? entry.snapshot?.snapshot : null;
+        if (old && (old.generation > snapshot.generation || (old.generation === snapshot.generation &&
+            (old.machine?.epoch ?? 0) === (snapshot.machine?.epoch ?? 0) && old.snapshot_id >= snapshot.snapshot_id))) return;
         this.generations.set(session_id, snapshot.generation);
-        const entry = this.latest.get(item_id) ?? { snapshot: null, status: null, memory: null };
+        entry.session = session_id;
         entry.snapshot = { snapshot, arrived_ms: this.clock() };
         this.latest.set(item_id, entry);
     }
@@ -53,9 +58,9 @@ export class MachineReadings implements StatusSink {
     /** What the monitor shows besides the reading: the newest snapshot of this session with its age, and a fresh firmware report. */
     public live(item_id: string, binding: ReadingBinding | null): { snapshot: { value: Snapshot; age_ms: number } | null; report: StatusReport | null } {
         if (binding === null) return { snapshot: null, report: null };
-        const seen = this.generations.has(binding.session_id) ? this.latest.get(item_id)?.snapshot ?? null : null;
+        const seen = this.latest.get(item_id)?.session === binding.session_id ? this.latest.get(item_id)?.snapshot ?? null : null;
         const status = this.statuses.get(binding.board_id);
-        const is_fresh = status !== undefined && status.session_id === binding.session_id && this.clock() - status.observation.arrived_ms <= OBSERVATION_LIFETIME_MS;
+        const is_fresh = status !== undefined && status.observation.generation === this.generations.get(binding.session_id) && status.session_id === binding.session_id && this.clock() - status.observation.arrived_ms <= OBSERVATION_LIFETIME_MS;
         return {
             snapshot: seen === null ? null : { value: seen.snapshot, age_ms: this.clock() - seen.arrived_ms },
             report: is_fresh ? status.observation.report : null,
@@ -64,8 +69,8 @@ export class MachineReadings implements StatusSink {
 
     /** Evaluates the reading now. With no binding (no session yet) only the workshop facts speak. */
     public evaluate(item_id: string, binding: ReadingBinding | null, item: ItemFacts): MachineReading {
-        const entry = this.latest.get(item_id) ?? { snapshot: null, status: null, memory: null };
-        const bound = binding !== null && entry.snapshot !== null && this.generations.has(binding.session_id);
+        const entry = this.latest.get(item_id) ?? { snapshot: null, session: null, memory: null };
+        const bound = binding !== null && entry.snapshot !== null && entry.session === binding.session_id;
         const status = binding === null ? null : this.statuses.get(binding.board_id);
         const reading = reduce_machine_reading({
             binding, item, now_ms: this.clock(), memory: entry.memory,
@@ -79,7 +84,11 @@ export class MachineReadings implements StatusSink {
 
     /** Forget a machine that was removed or whose board changed. */
     public drop(item_id: string): void {
+        const session = this.latest.get(item_id)?.session;
         this.latest.delete(item_id);
+        if (!session) return;
+        this.generations.delete(session);
+        for (const [board, status] of this.statuses) if (status.session_id === session) this.statuses.delete(board);
     }
 }
 

@@ -9,7 +9,7 @@ import { room_telemetry } from './room_telemetry';
 import { board_endpoints } from './control_screen';
 import { held_text, is_pace_view } from './held_simulation';
 import type { PaceView } from './held_simulation';
-import { parse_report } from './status_report';
+import { BoardFrames, parse_report } from './status_report';
 import { status_sink } from './machine_readings';
 import type { StatusReport } from './status_report';
 import { ABORT, STATUS, STOP_JOG, UNLOCK, parse_status } from './control_commands';
@@ -80,7 +80,7 @@ export function use_board_link(board: Ref<BoardView | null>) {
     const session_id = computed(() => board.value?.session_id ?? null);
 
     const target_key = computed(() => board.value === null ? null : JSON.stringify([
-        board.value.definition.board_id, session_id.value, board_endpoints(board.value).ws,
+        board.value.definition.board_id, session_id.value, board.value.status.pid, board.value.status.started_at, board_endpoints(board.value).ws,
     ]));
     let generation = 0;
     let abort_pending = false;
@@ -173,11 +173,16 @@ export function use_board_link(board: Ref<BoardView | null>) {
         let silences = 0;
         const failed = (reason: string): void => {
             if (generation !== epoch) return;
+            const lost_jog = continuous;
             state.value = 'closed';
             disconnect();
             const next = has_report ? 1 : attempt + 1;
             const delay = Math.min(10_000, RETRY_MS * 2 ** Math.min(next - 1, 3));
             trouble.value = explain_link(url, window.location.hostname, reason, is_open && has_report);
+            if (lost_jog) {
+                trouble.value += ' Jog stop unconfirmed. Check the original machine.';
+                store.announcement = { text: trouble.value };
+            }
             let plan = '';
             if (next <= MAX_ATTEMPTS && board.value !== null) {
                 plan = `. Retrying in ${delay / 1000} s (${next}/${MAX_ATTEMPTS}).`;
@@ -202,14 +207,8 @@ export function use_board_link(board: Ref<BoardView | null>) {
             }, ANSWER_MS);
         };
         expect_report();
-        connection = control.connect(url, {
-            on_open: () => {
-                if (generation !== epoch) return;
-                is_open = true;
-                state.value = 'connected';
-                start_polling(epoch);
-            },
-            on_text: text => {
+        const frames = new BoardFrames();
+        const receive = (text: string): void => {
                 if (generation !== epoch) return;
                 const reported = parse_status(text);
                 if (reported === null) {
@@ -229,7 +228,15 @@ export function use_board_link(board: Ref<BoardView | null>) {
                     readings?.observe_status({ board_id: board.value.definition.board_id, session_id: session_id.value, report: parsed });
                 }
                 machine_state.value = reported;
+            };
+        connection = control.connect(url, {
+            on_open: () => {
+                if (generation !== epoch) return;
+                is_open = true;
+                state.value = 'connected';
+                start_polling(epoch);
             },
+            on_text: chunk => { for (const frame of frames.take(chunk)) receive(frame); },
             on_close: failed,
         });
     }

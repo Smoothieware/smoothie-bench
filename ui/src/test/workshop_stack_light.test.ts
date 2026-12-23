@@ -19,7 +19,7 @@ describe('stack light', () => {
     });
 });
 
-import { apply_phase, lamp_plan, phase_symbol, pulse_level } from '../three/workshop/stack_light_phase';
+import { apply_phase, lamp_plan, phase_symbol, pulse_level, TowerLights } from '../three/workshop/stack_light_phase';
 import type { MachinePhase } from '../workshop/machine_reading';
 
 describe('stack light phases', () => {
@@ -49,5 +49,24 @@ describe('stack light phases', () => {
     it('gives every phase its own printed symbol', () => {
         const phases: MachinePhase[] = ['off', 'fault', 'starting', 'no_data', 'waiting', 'caution', 'running', 'ready'];
         expect(new Set(phases.map(phase_symbol)).size).toBe(phases.length);
+    });
+});
+
+describe('running tower stripe', () => {
+    it('moves only on a running machine and disappears in reduced motion', () => {
+        let reduced = false;
+        const tower = build_stack_light('off');
+        const lights = new TowerLights(() => tower, () => reduced);
+        const stripe = tower.getObjectByName('running_stripe')!;
+        lights.set('mill', 'running');
+        expect(lights.step(0)).toBe(true);
+        const start = stripe.position.y;
+        lights.step(600);
+        expect(stripe.position.y).toBeGreaterThan(start);
+        reduced = true;
+        expect(lights.step(601)).toBe(false);
+        expect(stripe.visible).toBe(false);
+        lights.set('mill', 'ready');
+        expect(lights.step(602)).toBe(false);
     });
 });

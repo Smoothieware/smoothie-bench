@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 // Ours
+import { bench_sound } from '../../sound';
 import { slide_drawer_box } from './bench_cabinet';
 import { DrawerSlides } from './drawer_slide';
 import { bench_slot_of } from './workshop_layout';
@@ -27,6 +28,7 @@ export class DrawerControl {
     private readonly slides = new DrawerSlides();
     /** The selected item and where it was when its drawer was last pulled out for it. */
     private revealed = '';
+    private readonly contacts = new Map<string, number>();
 
     constructor(private readonly host: DrawerHost) {}
 
@@ -36,19 +38,42 @@ export class DrawerControl {
     /** Whether what lies in a drawer is drawn: only while the drawer is fully out. */
     public shows_items(slot_id: string, drawer: number): boolean { return this.slides.shows_items(slot_id, drawer); }
 
+    /** Restore already validated drawers silently before building their contents. */
+    public restore(pairs: readonly (readonly [string, number])[]): void {
+        for (const [slot, drawer] of pairs) this.slides.open(slot, drawer, true);
+        if (pairs.length > 0) this.host.resync();
+    }
+
     /** Pulls one drawer of a bench out and pushes the others in. */
     public open(slot_id: string, drawer: number): void {
-        if (this.slides.open(slot_id, drawer, this.host.is_reduced_motion())) this.changed(slot_id);
+        const is_instant = this.host.is_reduced_motion();
+        if (this.slides.open(slot_id, drawer, is_instant)) {
+            this.mark_contact(slot_id, is_instant);
+            this.changed(slot_id);
+        }
     }
 
     /** Pushes the drawer of a bench in. */
     public close(slot_id: string): void {
-        if (this.slides.close(slot_id, this.host.is_reduced_motion())) this.changed(slot_id);
+        const is_instant = this.host.is_reduced_motion();
+        if (this.slides.close(slot_id, is_instant)) {
+            this.mark_contact(slot_id, is_instant);
+            this.changed(slot_id);
+        }
     }
 
     /** Moves the drawer boxes each frame; a drawer that arrives shows or hides what lies in it. Returns whether any is moving. */
     public step(): boolean {
-        const { is_moving, settled } = this.slides.step(performance.now());
+        const now = performance.now();
+        const { is_moving, settled } = this.slides.step(now, this.host.is_reduced_motion());
+        for (const slot of settled) {
+            const deadline = this.contacts.get(slot) ?? -Infinity;
+            this.contacts.delete(slot);
+            if (deadline > now && this.host.frames().some(frame => frame.slot_id === slot) && !globalThis.document?.hidden) bench_sound.play('drawer_open');
+        }
+        for (const [slot, deadline] of this.contacts) {
+            if (deadline <= now) this.contacts.delete(slot);
+        }
         if (is_moving || settled.length > 0) {
             for (const [slot_id, pose] of this.slides.active()) {
                 const box = this.host.room.getObjectByName(`bench:${slot_id}`)?.getObjectByName(`drawerbox:${pose.drawer}`);
@@ -76,6 +101,16 @@ export class DrawerControl {
         if (this.slides.open(location.drawer.slot, location.drawer.drawer, this.host.is_reduced_motion())) {
             this.host.on_change(location.drawer.slot, location.drawer.drawer);
             this.host.reaim(location.drawer.slot);
+        }
+    }
+
+    /** Count only player-operated stops. Restored drawers enter with an empty contact queue. */
+    private mark_contact(slot: string, is_instant: boolean): void {
+        if (globalThis.document?.hidden) return;
+        if (!is_instant) this.contacts.set(slot, performance.now() + 700);
+        else {
+            this.contacts.delete(slot);
+            bench_sound.play('drawer_open');
         }
     }
 

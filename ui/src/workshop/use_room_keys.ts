@@ -81,7 +81,7 @@ export function use_room_keys(host: RoomKeyHost): { on_key: (event: KeyboardEven
             case 'close_dock': host.control_screen.close(); break;
             case 'put_down_tool': host.scene()?.rail.take(null); break;
             case 'close_laptop': flags.is_computer_open.value = false; break;
-            case 'leave_view': if (!host.scene()?.navigation?.back()) actions.leave_view(); break;
+            case 'leave_view': if (!host.scene()?.instrument?.dismiss() && !host.scene()?.navigation?.back()) actions.leave_view(); break;
             case 'clear_group': flags.group.value = new Set(); break;
             case 'clear_selection': if (flags.table_id) flags.table_id.value = null; flags.selected_id.value = null; break;
             case 'step_up': actions.go_up(); break;
@@ -128,6 +128,10 @@ export function use_room_keys(host: RoomKeyHost): { on_key: (event: KeyboardEven
 
     /** Asks the resolver who owns a key press, keeps its answer, and only then lets that one owner act. */
     function on_key(event: KeyboardEvent): void {
+        // Inspection keys act only in a machine close-up with nothing open over it and no field focused.
+        const typing = event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]');
+        if (!typing && !event.defaultPrevented && host.close_views.view_machine.value !== null && surfaces.list.length === 0
+            && flags.pendant_id.value === null && !flags.is_computer_open.value && host.scene()?.rail.key(event)) { event.preventDefault(); return; }
         const outcome = resolve_key({ key: event.key, ctrl: event.ctrlKey, meta: event.metaKey, alt: event.altKey, shift: event.shiftKey, is_repeat: event.repeat, is_composing: event.isComposing, is_consumed: event.defaultPrevented }, interaction_context(event));
         if (outcome.kind === 'pass') return;
         event.preventDefault();

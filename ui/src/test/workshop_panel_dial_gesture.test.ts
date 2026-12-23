@@ -62,6 +62,49 @@ describe('dial gesture', () => {
         expect(calls.announced).toEqual(['Feed change unconfirmed']);
         expect(calls.commits).toHaveLength(1);
     });
+    it('retires a late acknowledgement before the next animation frame and ignores duplicate receipts', () => {
+        const { gesture, calls, advance } = setup();
+        gesture.step('mill', -15);
+        gesture.enter('mill');
+        gesture.opening('mill');
+        advance(3000);
+        gesture.tick();
+        expect(calls.announced).toEqual([]);
+        gesture.sent('mill');
+        advance(2001);
+        gesture.observe('mill', 85, 5);
+        expect(gesture.state('mill').kind).toBe('unconfirmed');
+        expect(calls.reads).toBe(1);
+        gesture.observe('mill', 85, 6);
+        gesture.observe('mill', 100, 4);
+        expect(gesture.state('mill')).toEqual({ kind: 'idle', confirmed: 85 });
+        expect(calls.commits).toHaveLength(1);
+    });
+    it('retires an opening socket on emergency stop', () => {
+        const { gesture, calls, advance } = setup();
+        gesture.step('mill', -5);
+        gesture.enter('mill');
+        gesture.opening('mill');
+        gesture.invalidate_for_stop('mill');
+        advance(9000);
+        gesture.tick();
+        expect(gesture.state('mill').kind).toBe('idle');
+        expect(calls.reads).toBe(0);
+    });
+    it('refreshes an expired Home without writing until the player repeats it', () => {
+        const { gesture, calls, advance } = setup(null);
+        gesture.observe('mill', 105, 1);
+        advance(2001);
+        gesture.tick();
+        expect(gesture.state('mill').confirmed).toBeNull();
+        expect(gesture.reset('mill')).toBe(true);
+        gesture.observe('mill', 105, 2);
+        expect(calls.reads).toBe(1);
+        expect(calls.commits).toHaveLength(0);
+        gesture.reset('mill');
+        gesture.enter('mill');
+        expect(calls.commits).toEqual([['mill', 100, 2]]);
+    });
     it('keeps two machines independent', () => {
         const { gesture, calls, advance } = setup();
         gesture.step('mill', 5); gesture.step('printer', -5);

@@ -152,5 +152,5 @@ export const camera_scene: CameraScene = {
     ],
     light_direction: [0.3, -0.5, -0.8],
     part_transform: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 150.0, -100.0],
-    workpiece: {"id": "stock", "name": "", "full_pitch_mm": 1.0, "mode": "full", "bounds_min_mm": [0.0, 0.0, 0.0], "bounds_max_mm": [36.0, 32.0, 14.0], "origin_in_machine_mm": [90.0, -60.0, 18.0], "cell_edge_mm": 256.0, "tile_edge_nominal": 32, "tile_count_allocated": 5, "memory_bytes": 95200, "materials_present": ["aluminium_6061"], "epoch": 1, "version": 0, "volume_mm3": 16128.000000000002, "removed_mm3": 0.0, "checksum": "a4da46e1e2a559aa", "frame": "part", "notes": []},
+    workpiece: {"id": "stock", "name": "", "full_pitch_mm": 1.0, "mode": "full", "bounds_min_mm": [0.0, 0.0, 0.0], "bounds_max_mm": [36.0, 32.0, 14.0], "origin_in_machine_mm": [90.0, -60.0, 18.0], "cell_edge_mm": 256.0, "tile_edge_nominal": 32, "tile_count_allocated": 5, "memory_bytes": 95200, "materials_present": ["aluminium_6061"], "epoch": 1, "version": 0, "volume_mm3": 16128.000000000002, "removed_mm3": 0.0, "added_mm3": null, "milling_removed_mm3": null, "milling_tip_part_mm": null, "checksum": "a4da46e1e2a559aa", "frame": "part", "notes": []},
 };

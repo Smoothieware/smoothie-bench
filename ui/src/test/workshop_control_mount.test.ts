@@ -66,7 +66,7 @@ describe('machine controls are attached to the machine', () => {
             }
             const names = new Set<string>();
             panel.traverse(node => names.add(node.name));
-            expect(names.has('estop') && names.has('power') && names.has('start') && names.has('stop'), 'panel lacks a clickable control').toBe(true);
+            expect(names.has('estop') && names.has('power') && names.has('work_light') && names.has('pause'), 'panel lacks a clickable control').toBe(true);
             // The pointer must reach the emergency stop and the power switch: a ray from in front of the panel hits them first.
             const everything: THREE.Object3D[] = [];
             item.traverse(node => { if (node instanceof THREE.Mesh) everything.push(node); });

@@ -2,10 +2,18 @@
 import * as THREE from 'three';
 
 // Ours
-import type { Snapshot } from '@shared-types/generated';
+import type { Snapshot, ToolView } from '@shared-types/generated';
 import type { MachineModels } from './machine_models';
 
+/** Only a rack serving one spindle identifies a unique camera target between pickups. */
+export function rack_spindle(tool: ToolView): string | undefined {
+    const assemblies = tool.assemblies;
+    const spindle = assemblies?.[0]?.spindle_id;
+    return spindle && assemblies.every(one => one.spindle_id === spindle) ? spindle : undefined;
+}
+
 interface Sample {
+    is_rack: boolean;
     session: string;
     identity: string;
     time: number;
@@ -39,20 +47,33 @@ export class ToolTracking {
     public accept(models: Pick<MachineModels, 'tip_binding'>, id: string, session: string, snapshot: Snapshot): void {
         const machine = snapshot.machine;
         if (!machine?.pose_valid || machine.tool.tip_part_mm.length !== 3 || !machine.tool.tip_part_mm.every(Number.isFinite)) return this.drop(id, 'Tool position unavailable');
-        if (!machine.tool.active_tool) return this.drop(id, 'No active tool');
+        const spindle = rack_spindle(machine.tool);
+        if (!spindle && !machine.tool.active_tool) return this.drop(id, 'No active tool');
         if (!['running', 'held'].includes(snapshot.session.state)) return this.drop(id, 'Board unavailable');
         const position = models.tip_binding(id, machine);
         if (!position) return this.drop(id, 'No matching tool mount');
-        const identity = JSON.stringify([session, snapshot.generation, snapshot.session.boards.map(board => board.generation), machine.epoch, machine.tool.active_tool, machine.tool.selected_tool_number]);
-        this.samples.set(id, { session, identity, time: this.now(), paused: snapshot.session.is_paused, position });
+        const subject = spindle ? { spindle } : [machine.tool.active_tool, machine.tool.assemblies?.find(one => one.owner === 'spindle')?.assembly_id, machine.tool.loaded_slot];
+        const identity = JSON.stringify([session, snapshot.generation, snapshot.session.boards.map(board => board.generation), machine.epoch, subject]);
+        this.samples.set(id, { session, identity, is_rack: !!spindle, time: this.now(), paused: snapshot.session.is_paused, position });
         this.problems.delete(id);
+    }
+
+    /** Only an already bound spindle can wait for a fresh observation across a gap. */
+    public suspended(id: string, binding: string): boolean {
+        const sample = this.samples.get(id);
+        return !!sample?.is_rack && sample.identity === binding && this.expired(sample);
+    }
+
+    /** Never move the camera from stale telemetry. */
+    private expired(sample: Sample): boolean {
+        return this.now() - sample.time >= 2000;
     }
 
     /** A reason doubles as the disabled rail control's tooltip. */
     public read(id: string): Sample | string {
         const sample = this.samples.get(id);
         if (!sample) return this.problems.get(id) ?? 'Board disconnected';
-        return this.now() - sample.time >= 2000 ? 'Tool position expired' : sample;
+        return this.expired(sample) ? 'Tool position expired' : sample;
     }
 }
 

@@ -27,6 +27,8 @@ def run(w) -> None:
     page.wait_for_timeout(2500)
     page.mouse.move(cx, cy)
     page.mouse.down()
+    pressed = page.evaluate("() => window.__workshop.drawer_open()")
+    w.check(pressed >= 0, "pointer-down opened a drawer before the drag", drawer=pressed)
     page.mouse.move(cx, cy + 70, steps=10)
     page.keyboard.press("Escape")
     page.wait_for_timeout(300)
@@ -35,7 +37,7 @@ def run(w) -> None:
     page.wait_for_timeout(800)
     after = page.evaluate("() => window.__workshop.drawer_open()")
     # A press on a drawer front pulls it out at once, so the first Escape only ends the held gesture; the drawer closes with the next one.
-    w.check(after == pulled, "the first Escape ended the held gesture and left the drawer the press pulled out", drawer=after)
+    w.check(after == pressed, "the first Escape ended the held gesture and left the drawer the press pulled out", drawer=after)
     page.keyboard.press("Escape")
     page.wait_for_timeout(1500)
     closed_drawer = page.evaluate("() => window.__workshop.drawer_open()")

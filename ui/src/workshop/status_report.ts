@@ -29,7 +29,7 @@ export interface StatusReport {
 
 /** Numbers of a comma-separated field. */
 function numbers(text: string): number[] {
-    return text.split(',').map(Number).filter(value => Number.isFinite(value));
+    return parse_axis_vector(text) ?? [];
 }
 
 /** An axis vector, or null when any entry is empty or not finite, so a later axis never shifts into an earlier column. */
@@ -81,4 +81,26 @@ export function parse_report(text: string): StatusReport | null {
         else if (first !== null && second !== null) report.temperatures.push({ name, current_c: first, target_c: second });
     }
     return report;
+}
+
+/** One decoder per connection. Never join a partial frame across reconnects. */
+export class BoardFrames {
+    private tail = '';
+
+    public take(chunk: string): string[] {
+        const input = this.tail + chunk;
+        this.tail = '';
+        const frames: string[] = [];
+        let start = 0;
+        for (const match of input.matchAll(/<[^<>]*>|<[^<>]*$/g)) {
+            const prefix = input.slice(start, match.index);
+            if (prefix.trim()) frames.push(prefix);
+            const frame = match[0];
+            if (frame.endsWith('>')) frames.push(frame);
+            else if (frame.length <= 8192) this.tail = frame;
+            start = match.index! + frame.length;
+        }
+        if (input.slice(start).trim()) frames.push(input.slice(start));
+        return frames;
+    }
 }

@@ -15,9 +15,14 @@ import { is_machine_definition, is_record } from '../services/guards';
 export interface MachineDefinitionStore {
     /** The stored definition and its exact JSON text, or null when there is none or storage is unavailable. */
     load(machine_id: string): Promise<{ definition: MachineDefinition; text: string } | null>;
+    /** Every stored definition with its machine id (read in one go before the room is built); empty when storage is unavailable. */
+    load_all(): Promise<StoredDefinitionRow[]>;
     /** Stores the JSON text of a definition; false when storage is unavailable. */
     save(machine_id: string, text: string): Promise<boolean>;
 }
+
+/** One stored definition as read back: its machine, the parsed definition and the exact JSON text. */
+export interface StoredDefinitionRow { machine_id: string; definition: MachineDefinition; text: string }
 
 /** One stored definition, as the JSON text the server sent (text keeps Vue proxies and functions out of IndexedDB). */
 interface StoredDefinition {
@@ -56,6 +61,23 @@ export class DexieMachineDefinitionStore implements MachineDefinitionStore {
         } catch (error: unknown) {
             console.error('Error in machine_definition_store.ts:load, cannot read a stored machine definition', error);
             return null;
+        }
+    }
+
+    /** Reads every stored definition in one transaction, skipping rows that fail the type guard. */
+    public async load_all(): Promise<StoredDefinitionRow[]> {
+        try {
+            const rows: unknown[] = await this.database.run(database => database.definitions.toArray());
+            const found: StoredDefinitionRow[] = [];
+            for (const row of rows) {
+                if (!is_record(row) || typeof row.text !== 'string' || typeof row.machine_id !== 'string') continue;
+                const definition: unknown = JSON.parse(row.text);
+                if (is_machine_definition(definition)) found.push({ machine_id: row.machine_id, definition, text: row.text });
+            }
+            return found;
+        } catch (error: unknown) {
+            console.error('Error in machine_definition_store.ts:load_all, cannot read the stored machine definitions', error);
+            return [];
         }
     }
 

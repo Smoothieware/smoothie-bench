@@ -199,6 +199,7 @@ export class TileMesh {
     /** Rebuilds both geometries in place from `column`; buffers are reused while the tile size is unchanged. */
     public update(column: TileColumn, sampler: SurfaceSampler, stock_bottom_mm: number, options: TileDrawOptions = PLAIN_DRAW): void {
         const step = usable_step(column, options.step);
+        this.group.userData.sample_spacing_mm = column.pitch_mm * step;
         this.step = step;
         const cols = column.width / step;
         const rows = column.height / step;

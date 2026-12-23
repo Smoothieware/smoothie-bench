@@ -1,7 +1,7 @@
 <template>
   <div class="keys" data-testid="pendant-keys">
     <div class="keys__grid">
-      <Button v-for="b in PENDANT_BUTTONS" :key="b.id" size="small" :severity="b.id === 'fn' && fn_held ? 'primary' : 'secondary'" :disabled="disabled && b.id !== 'fn'" :aria-pressed="b.id === 'fn' ? fn_held : undefined"
+      <Button v-for="b in PENDANT_BUTTONS" :key="b.id" size="small" :severity="b.id === 'fn' && fn_held ? 'primary' : 'secondary'" :disabled="(disabled && b.id !== 'fn') || unavailable(b.id)" :title="unavailable(b.id) ? 'This board has no independent spindle override' : undefined"  :aria-pressed="b.id === 'fn' ? fn_held : undefined"
         :data-testid="`pendant-key-${b.id}`" @click="on_click(b.id)" @pointerdown="hold_start(b.id)" @pointerup="hold_end" @pointerleave="hold_end" @pointercancel="hold_end">
         <span class="keys__label">{{ fn_held && b.fn_label !== null ? b.fn_label : b.label }}</span>
       </Button>
@@ -43,6 +43,10 @@ interface Props {
     disabled: boolean;
 }
 const props = defineProps<Props>();
+/** Explicit macros remain usable even when the default override is unavailable. */
+function unavailable(id: string): boolean {
+    return !fn_held.value && (id === 'spindle_up' || id === 'spindle_down') && !props.map[id]?.trim();
+}
 const emit = defineEmits<{ press: [id: string, fn_held: boolean]; edit: [key: string, text: string] }>();
 
 const fn_held = ref(false);

@@ -1,6 +1,6 @@
 // External
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 // Ours
 import { MachineDetail } from '../three/workshop/machine_detail';
@@ -357,6 +357,39 @@ describe('machine navigation ownership', () => {
         expect(change.y).toBeCloseTo(10 * pixel, 9);
         nav.home();
         expect(nav.step()).toBe(false);
+    });
+
+    it('should follow an empty rack spindle through pickup and return until disconnected', () => {
+        const { nav, eye, advance } = visit();
+        advance(320);
+        const tip = vi.fn(() => new THREE.Vector3().copy(eye.displayed().target));
+        const models = { tip_binding: () => tip };
+        const frame = make_snapshot();
+        const tool = frame.machine!.tool;
+        tool.active_tool = null;
+        tool.assemblies = [{ assembly_id: 'a', workshop_item_id: null, tool_id: 'flat', slot_id: 'p3', changer_id: 'rack', spindle_id: 'main', owner: 'pocket' }];
+        nav.tracking.accept(models, 'host', 'one', frame);
+        nav.toggle_follow();
+        for (const loaded of [true, false]) {
+            tip.mockClear();
+            advance(loaded ? 2400 : 4600);
+            expect(nav.following).toBe(true);
+            expect(nav.follow_problem).toBeNull();
+            expect(tip).not.toHaveBeenCalled();
+            tool.active_tool = loaded ? 'flat' : null;
+            tool.loaded_slot = loaded ? 3 : null;
+            tool.assemblies[0]!.owner = loaded ? 'spindle' : 'pocket';
+            nav.tracking.accept(models, 'host', 'one', frame);
+            advance(loaded ? 2500 : 4700);
+            expect(tip).toHaveBeenCalled();
+            expect(nav.following).toBe(true);
+        }
+        nav.tracking.reconcile(new Map());
+        advance(4800);
+        expect(nav.following).toBe(false);
+        tool.assemblies.push({ ...tool.assemblies[0]!, assembly_id: 'b', spindle_id: 'second' });
+        nav.tracking.accept(models, 'host', 'one', frame);
+        expect(nav.follow_problem).toContain('No active tool');
     });
 
     it('should freeze paused samples, detach on a new generation and expire silence after two seconds', () => {

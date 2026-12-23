@@ -131,7 +131,7 @@ export function make_snapshot(options: SnapshotOptions = {}): Snapshot {
         ],
         actuators: [],
         joint_values: [y, x, z],
-        tool: { tip_mm: [x, 0, z - 40], tip_part_mm: [x, 0, z + 60], rest_tip_part_mm: [150, -150, 10], axis: [0, 0, -1], active_tool: 'endmill_6mm_2f', selected_tool_number: null },
+        tool: { tip_mm: [x, 0, z - 40], tip_part_mm: [x, 0, z + 60], rest_tip_part_mm: [150, -150, 10], axis: [0, 0, -1], active_tool: 'endmill_6mm_2f', selected_tool_number: null, loaded_slot: null, assemblies: [] },
         pose_valid: true,
         endstops: [{ id: 'x_min', triggered: true }, { id: 'y_min', triggered: false }],
         probes: [{ id: 'probe', triggered: false }],
@@ -197,7 +197,8 @@ export function make_summary(options: Partial<WorkpieceSummary> = {}): Workpiece
     return {
         id: 'wp_main', name: 'Stock', full_pitch_mm: 0.1, mode: 'full', bounds_min_mm: [0, 0, 0], bounds_max_mm: [10, 10, 5], origin_in_machine_mm: [0, 0, 0],
         cell_edge_mm: 25.6, tile_edge_nominal: 256, tile_count_allocated: 1, memory_bytes: 4096,
-        materials_present: ['aluminium_6061'], epoch: 1, version: 0, volume_mm3: 500, removed_mm3: 0,
+        materials_present: ['aluminium_6061'], epoch: 1, version: 0, volume_mm3: 500, removed_mm3: 0, added_mm3: null,
+        milling_removed_mm3: null, milling_tip_part_mm: null,
         checksum: '0000000000000000', frame: 'part', notes: [], ...options,
     };
 }

@@ -18,6 +18,7 @@ import { ROCKER, ESTOP } from './power_rocker';
 import { DIAL_FEED, DIAL_SPINDLE } from './panel_dial';
 
 export interface RoomHit {
+    face?: THREE.Object3D;
     detail_id?: string;
     detail_label?: string;
     node?: THREE.Object3D;
@@ -28,11 +29,11 @@ export interface RoomHit {
     control?: { name: string; words: string; kind: Mechanism['kind'] };
     point?: THREE.Vector3;
     surface?: THREE.Vector3;
+    /** World normal of the live stock face under the pointer. */
+    surface_normal?: THREE.Vector3;
 }
 
 interface PickHost {
-    /** A live reading to show under a labelled component (for example the spindle), or null. */
-    component_text?: (item_id: string, label: string) => string | null;
     groups: ReadonlyMap<string, THREE.Group>;
     stage_targets: () => readonly THREE.Group[] | undefined;
     ray: THREE.Raycaster;
@@ -72,7 +73,9 @@ export class RoomPick {
                 // The floating name tag is not something to click.
                 if (!at.visible || at.name === 'label' || at.userData.probe_mark || at.userData.ignore_pick) return false;
             }
-            return true;
+            // A section cuts the drawing, not the geometry: a face on the cut-away side is not there.
+            const material = (entry.object as THREE.Mesh).material as THREE.Material | undefined;
+            return !material?.clippingPlanes?.some(plane => plane.distanceToPoint(entry.point) < 0);
         });
         let node: THREE.Object3D | null = hit?.object ?? null;
         while (node !== null && hit) {
@@ -91,14 +94,17 @@ export class RoomPick {
                         && child.getWorldPosition(new THREE.Vector3()).distanceTo(hit.point) <= 0.01);
                     if (tip) { detail = tip; label = 'Tool tip'; }
                 }
+                let dial: THREE.Object3D | null = hit.object;
+                while (dial && dial !== node && !dial.userData.dial) dial = dial.parent;
                 const part = working_part(hit.object, node);
                 const control = part ? describe_control(part) : undefined;
                 return {
                     detail_id: label ? label + '/' + (mounted || label === 'Stock' ? id : detail?.uuid) : undefined,
                     detail_label: label, node: label ? detail ?? node : undefined,
-                    id, control, point: hit.point, mesh: hit.object.name,
+                    face: hit.object, id, control, point: hit.point, mesh: dial?.userData.dial ?? hit.object.name,
                     is_core: is_core_part(hit.object), panel: panel_tag(hit.object.userData.tag),
                     surface: hit.object.userData.room_tile ? hit.point : undefined,
+                    surface_normal: hit.object.userData.room_tile && hit.face ? hit.face.normal.clone().transformDirection(hit.object.matrixWorld) : undefined,
                 };
             }
             node = node.parent;
@@ -128,25 +134,28 @@ export class RoomPick {
             : hit.mesh === DIAL_FEED ? { kind: 'dial' as const, words: 'Feed override · drag up or down, Shift for fine steps' }
             : hit.mesh === DIAL_SPINDLE ? { kind: 'dial' as const, words: 'Spindle override · this board has no independent spindle override' }
             : hit.panel?.startsWith('screen:') ? { kind: 'screen' as const, words: 'Open the control screen' }
+            : hit.panel === 'button:light' || hit.panel === 'button:work_light' ? { kind: 'button' as const, words: 'Work light' }
             : hit.panel ? { kind: 'button' as const, words: hit.panel.slice('button:'.length).replaceAll('_', ' ') }
             : hit.mesh === ROCKER ? { kind: 'rocker' as const, words: '' }
-            : hit.control ? { kind: 'button' as const, words: hit.control.words } : null;
+            : hit.control && !this.is_loose_cutter(hit) ? { kind: 'button' as const, words: hit.control.words } : null;
         return describe_room_action({ item: this.host.item(hit.id), is_core: core, part, is_stage: stage && part === null, blocked_reason });
+    }
+
+    /** A loose cutter's entire body can be its spinning part: a click turns it, travel lifts it, and it is named like any thing. */
+    private is_loose_cutter(hit: RoomHit): boolean {
+        return hit.control?.kind === 'spin' && !hit.panel && this.host.item(hit.id)?.kind === 'tool' && hit.mesh !== ROCKER && hit.mesh !== ESTOP;
     }
 
     /** Buttons and lid parts own the press even if the pointer later drifts. */
     public is_control(hit: RoomHit): boolean {
-        // A loose cutter's entire body can be the spinning part. Click turns it, travel lifts it.
-        if (hit.control?.kind === 'spin' && !hit.panel && this.host.item(hit.id)?.kind === 'tool'
-            && hit.mesh !== ROCKER && hit.mesh !== ESTOP) return false;
+        if (this.is_loose_cutter(hit)) return false;
         return ['power', 'estop', 'lid', 'screen', 'button', 'dial'].includes(this.describe(hit, false, false).kind);
     }
 
     /** Explain controls even when the machine under them is already in close view. */
     public hint(hit: RoomHit, core: boolean, stage: boolean): string | null {
         if (stage && hit.detail_label && !hit.panel && !hit.control && hit.mesh !== ROCKER && hit.mesh !== ESTOP) {
-            const reading = this.host.component_text?.(hit.id, hit.detail_label) ?? null;
-            return hit.detail_label + (reading === null ? '' : ` · ${reading}`) + ' · double-click to inspect';
+            return hit.detail_label + ' · double-click to inspect';
         }
         return this.describe(hit, core, stage).phrase;
     }

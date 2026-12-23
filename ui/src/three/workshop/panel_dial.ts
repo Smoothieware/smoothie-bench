@@ -101,3 +101,16 @@ export function set_dial(group: THREE.Object3D, view: DialView): void {
     if (view.requested !== null) requested_pivot.rotation.z = -dial_angle(view.requested);
     ring.visible = view.is_pending;
 }
+
+/** Actual and target share a fixed zero-to-rated-speed arc. Missing targets stay hidden. */
+export function spindle_indices(root: THREE.Object3D | undefined, actual: number | null, target: number | null, rated: number): boolean {
+    const group = root?.getObjectByProperty('name', DIAL_SPINDLE)?.parent;
+    const dial = group?.userData.dial === DIAL_SPINDLE ? group : group?.parent;
+    if (dial?.userData.dial !== DIAL_SPINDLE) return false;
+    const key = [actual, target, rated].join('/');
+    if (dial.userData.speed_key === key) return false;
+    dial.userData.speed_key = key;
+    const scale = (rpm: number | null): number | null => rpm === null || rated <= 0 ? null : RANGE_MIN + Math.abs(rpm) / rated * (RANGE_MAX - RANGE_MIN);
+    set_dial(dial, { confirmed: scale(actual), requested: scale(target), is_enabled: false, is_pending: false });
+    return true;
+}

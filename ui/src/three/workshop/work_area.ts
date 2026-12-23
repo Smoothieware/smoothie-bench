@@ -11,7 +11,7 @@ import { rotated_extent } from '../../workshop/pile';
 export interface Offset { x_mm: number; y_mm: number }
 
 /** The bed of a drawn model: half extents, top above the item's centre (m) and centre from the item's centre. */
-export interface BedPlace { half: Offset; top_m: number; centre: Offset }
+export interface BedPlace { half: Offset; top_m: number; centre: Offset; rotation?: readonly [number, number, number, number] }
 
 type Size = readonly [number, number, number];
 const MM = 0.001;

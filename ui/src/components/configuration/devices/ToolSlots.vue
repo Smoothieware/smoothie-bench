@@ -23,7 +23,7 @@ import { IconPlus, IconTrash } from '@tabler/icons-vue';
 import Button from 'primevue/button';
 import Checkbox from 'primevue/checkbox';
 import { computed, inject, ref } from 'vue';
-import type { ToolChangerKind, ToolSlot } from '@shared-types/generated';
+import type { ToolChangerKind, ToolSelection, ToolSlot } from '@shared-types/generated';
 
 // Ours
 import { use_services } from '../../../services';
@@ -33,7 +33,7 @@ import ToolSelect from '../fields/ToolSelect.vue';
 import UnitInput from '../fields/UnitInput.vue';
 import VectorInput from '../fields/VectorInput.vue';
 import type { DeviceEntry } from './device_patches';
-import { laid_out, with_new_slot } from './slot_patches';
+import { laid_out, resized_selection, with_new_slot } from './slot_patches';
 
 /** The pockets of a tool changer; the even layout is worked out by the server. */
 const props = defineProps<{ entry: DeviceEntry }>();
@@ -48,7 +48,23 @@ const messages = ref<string[]>([]);
 
 /** Commits the whole list. */
 function store(next: ToolSlot[]): void {
-    editor.edit([{ op: 'set', path: `${props.entry.path}/slots`, value: next }]);
+    for (const slot of slots.value) {
+        if (!slot.assembly_id) continue;
+        const kept = next.find(row => row.slot_id === slot.slot_id);
+        if (!kept?.occupied || kept.tool_id !== slot.tool_id) {
+            messages.value = [`Remove the fitted assembly from ${slot.slot_id} before changing its contents.`];
+            return;
+        }
+    }
+    const selection = props.entry.value.selection as ToolSelection | undefined;
+    const change_slots = { op: 'set' as const, path: `${props.entry.path}/slots`, value: next };
+    if (!selection) {
+        editor.edit([change_slots]);
+        return;
+    }
+    editor.edit([change_slots, {
+        op: 'set', path: `${props.entry.path}/selection`, value: resized_selection(selection, next),
+    }]);
 }
 
 /** Changes one slot. */

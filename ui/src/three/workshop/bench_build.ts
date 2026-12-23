@@ -20,8 +20,8 @@ export function label_sprite(text: string): THREE.Sprite {
         map = label_texture(text);
         if (LABELS.size < LABEL_CACHE_SIZE) { map.userData.shared = true; LABELS.set(text, map); }
     }
-    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false }));
-    sprite.scale.set(0.24, 0.06, 1);
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, sizeAttenuation: false }));
+    sprite.scale.set(0.1, 0.025, 1);
     return sprite;
 }
 

@@ -1,6 +1,7 @@
 // Ours
 import { decode_heightfield, type Heightfield } from '../format/heightfield';
 import type {
+    InspectionClassification, InspectionClassifyRequest, InspectionSection, PartTracePage,
     ListPage,
     TileList,
     MaterialView,
@@ -9,6 +10,7 @@ import type {
     WorkpieceJournal,
     WorkpieceSummary,
 } from '@shared-types/generated';
+import { decode_sbib, SbibError, type SbibGeometry } from '../format/sbib';
 import { parse_tile_id } from '../format/tile_columns';
 import type { ApiService, BinaryBody } from './ApiService';
 import {
@@ -19,9 +21,10 @@ import {
     is_workpiece_page,
     is_workpiece_summary,
 } from './guards';
+import { is_inspection_classification, is_inspection_section, is_part_trace_page } from './inspection_guards';
 import { is_plotter_sheet } from './plotter_guards';
 import type { PlotterSheet } from './plotter_guards';
-import { CLIENT_ERROR_CODES, fail } from './result';
+import { CLIENT_ERROR_CODES, fail, ok } from './result';
 import type { ServiceResult } from './result';
 
 /** Request body of the batched tile read (spec 06). */
@@ -29,6 +32,15 @@ export interface TileBatchBody {
     tiles: string[];
     if_none_match: Record<string, string>;
     representation: 'heightfield';
+}
+
+/** What `inspection_section` asks for; the coordinate is in the part frame. */
+export interface SectionRequest {
+    axis: 'x' | 'y' | 'z';
+    coordinate_mm: number;
+    source: 'current' | 'baseline';
+    quality: 'preview' | 'settled';
+    epoch: number;
 }
 
 /** `POST /workpieces/estimate` answer (generated from the Rust contract). */
@@ -42,8 +54,11 @@ function segment(value: string): string {
     return encodeURIComponent(value);
 }
 
+/** The stock endpoint fills in an omitted pitch from the server settings. */
+export type StockRequest = Omit<WorkpieceCreate, 'pitch_mm'> & Partial<Pick<WorkpieceCreate, 'pitch_mm'>>;
+
 /** A stock request as sent: JSON, or a form with the mesh file (spec 06 6.14.8). */
-function stock_body(create: WorkpieceCreate, mesh: File | null): WorkpieceCreate | FormData {
+function stock_body(create: StockRequest, mesh: File | null): StockRequest | FormData {
     if (mesh === null) return create;
     const form = new FormData();
     form.set('request', JSON.stringify(create));
@@ -62,6 +77,7 @@ function is_material_bounds(value: unknown): value is MaterialBounds {
 /** Typed access to the workpiece routes (spec 06 6.14); components reach it through the `workpiece` store. */
 export class WorkpieceService {
     private readonly api: ApiService;
+    private readonly inspection_client = String(globalThis.crypto.getRandomValues(new Uint32Array(1))[0] || 1);
 
     /** Creates the service over the shared HTTP client. */
     public constructor(api: ApiService) {
@@ -92,7 +108,7 @@ export class WorkpieceService {
     }
 
     /** `POST /sessions/:id/workpieces`; mesh stock sends its file along. */
-    public create(session_id: string, body: WorkpieceCreate, mesh: File | null = null): Promise<ServiceResult<WorkpieceSummary>> {
+    public create(session_id: string, body: StockRequest, mesh: File | null = null): Promise<ServiceResult<WorkpieceSummary>> {
         return this.api.request({
             method: 'POST', path: this.base(session_id), guard: is_workpiece_summary, body: stock_body(body, mesh),
         });
@@ -158,6 +174,50 @@ export class WorkpieceService {
         return this.api.request<void>({
             method: 'POST', path: `${this.base(session_id)}/${segment(workpiece_id)}/remove_body`, body: { seed_mm },
             guard: (_value: unknown): _value is void => true, is_empty_allowed: true,
+        });
+    }
+
+    /** `GET .../inspection/section`: an axis-aligned section in the part frame (read-only). */
+    public inspection_section(session_id: string, workpiece_id: string, request: SectionRequest, signal?: AbortSignal): Promise<ServiceResult<InspectionSection>> {
+        const query = new URLSearchParams({
+            axis: request.axis, coordinate_mm: String(request.coordinate_mm), source: request.source,
+            quality: request.quality, epoch: String(request.epoch), client: this.inspection_client,
+        });
+        return this.api.request({
+            method: 'GET', path: `${this.base(session_id)}/${segment(workpiece_id)}/inspection/section?${query}`,
+            guard: is_inspection_section, signal,
+        });
+    }
+
+    /** `GET .../inspection/baseline`: the starting stock as checked binary geometry in the part frame. */
+    public async inspection_baseline(session_id: string, workpiece_id: string, epoch: number, signal?: AbortSignal): Promise<ServiceResult<SbibGeometry>> {
+        const body = await this.api.request_bytes(`${this.base(session_id)}/${segment(workpiece_id)}/inspection/baseline?epoch=${epoch}&client=${this.inspection_client}`, signal);
+        if (!body.is_ok) return body;
+        try {
+            return ok(decode_sbib(body.value.bytes));
+        } catch (error) {
+            const message = error instanceof SbibError ? error.message : 'unreadable geometry';
+            return fail({ code: CLIENT_ERROR_CODES.response_schema_mismatch, message, is_retryable: false });
+        }
+    }
+
+    /** `POST .../inspection/classification`: starting-stock and current material at part-frame points. */
+    public inspection_classify(session_id: string, workpiece_id: string, body: InspectionClassifyRequest, signal?: AbortSignal): Promise<ServiceResult<InspectionClassification>> {
+        return this.api.request({
+            method: 'POST', path: `${this.base(session_id)}/${segment(workpiece_id)}/inspection/classification?client=${this.inspection_client}`,
+            body, guard: is_inspection_classification, signal,
+        });
+    }
+
+    /** `GET .../inspection/trace`: executed tool motion relative to the part; `after` or `before`, never both. */
+    public inspection_trace(session_id: string, workpiece_id: string, cursor: { after?: number; before?: number; limit?: number }, signal?: AbortSignal): Promise<ServiceResult<PartTracePage>> {
+        const query = new URLSearchParams();
+        if (cursor.after !== undefined) query.set('after', String(cursor.after));
+        if (cursor.before !== undefined) query.set('before', String(cursor.before));
+        if (cursor.limit !== undefined) query.set('limit', String(cursor.limit));
+        return this.api.request({
+            method: 'GET', path: `${this.base(session_id)}/${segment(workpiece_id)}/inspection/trace?${query}`,
+            guard: is_part_trace_page, signal,
         });
     }
 
@@ -227,6 +287,13 @@ export class WorkpieceService {
             guard: is_workpiece_journal,
             signal,
         });
+    }
+
+    /** Extract a closed contour from published tiles without running an export on the motion loop. */
+    public contour(session: string, piece: WorkpieceSummary, signal: AbortSignal): Promise<ServiceResult<BinaryBody>> {
+        const margin = piece.full_pitch_mm;
+        const region = [...piece.bounds_min_mm.map(n => n - margin), ...piece.bounds_max_mm.map(n => n + margin)];
+        return this.api.request_bytes(`${this.base(session)}/${segment(piece.id)}/surface/mesh?region=${region.join(',')}`, signal);
     }
 
     /** The current surface of a workpiece as STL bytes (the export, read into memory). */

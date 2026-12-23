@@ -2,14 +2,16 @@
 import type { Ref, ShallowRef, ComputedRef } from 'vue';
 
 // Ours
+import { spindle_item } from './spindle_contents';
 import type { BoardView, Item, ShopEntry, WorkshopCommand } from '@shared-types/generated';
 import type { Services } from '../services';
 import type { ServiceError } from '../services/result';
 import { WKS_RESTORE_FAILED, restore_failure } from './warning_codes';
 import { plate_id_of, printed_shape, pen_load, spindle_load, workpiece_id_of, workpiece_request } from './machine_work';
+import { DEFAULT_WORKSHOP_ID } from './workshop_id';
 
-/** The workshop opened by the app (plan 20 section 20.3: one by default). */
-export const DEFAULT_WORKSHOP_ID = 'default';
+/** The workshop opened by the app (plan 20 section 20.3: one by default); defined in `workshop_id`. */
+export { DEFAULT_WORKSHOP_ID };
 
 /** Seconds to wait for a starting machine to report its axes. */
 const AXES_ATTEMPTS = 600;
@@ -48,11 +50,15 @@ export function use_machine_contents({ services, items, catalogue, problem, send
         const entry = catalogue.value.find(candidate => candidate.id === stock.catalogue_id);
         if (board?.session_id === undefined || board.session_id === null || entry === undefined) return null;
         const materials = await services.workpieces.materials();
+        // The rotating mount defines part zero. A parked spindle can be outside the platter.
+        const definition = await services.api.get_machine(board.definition.machine_id);
+        if (!definition.is_ok) { problem.value = definition.error; return null; }
+        const centre_on_mount = definition.value.workholding.some(holder => holder.kind === 'tilt_table' || holder.kind === 'chuck');
         const state = await services.api.get_state(board.session_id);
         const reach = state.is_ok ? state.value.machine?.tool.rest_tip_part_mm ?? null : null;
         const print = printed_shape(stock);
         const sized = print === null ? entry : { ...entry, size_mm: print.size_mm, material: print.material };
-        const request = workpiece_request(stock.item_id, stock.name, sized, materials.is_ok ? materials.value.items : [], reach);
+        const request = workpiece_request(stock.item_id, stock.name, sized, materials.is_ok ? materials.value.items : [], reach, centre_on_mount);
         const corner = request.body.origin_in_machine_mm ?? [0, 0, 0];
         // A print was saved with its whole build plate, so the plate goes where it puts the part on this spot.
         const origin = print === null ? corner : corner.map((value, axis) => value - (print.corner_mm[axis] ?? 0));
@@ -115,7 +121,7 @@ export function use_machine_contents({ services, items, catalogue, problem, send
         if (box === null) return 'The printer reports no travel, so there is no build plate.';
         const made = await services.workpieces.create(session_id, {
             id: workpiece_id_of(plate), name: 'Build plate', shape: { kind: 'empty', size_mm: box.size },
-            origin_in_machine_mm: box.origin, material: 'pla', pitch_mm: 0.1, resolution_mode: 'optimized', rotation_deg: [0, 0, 0],
+            origin_in_machine_mm: box.origin, material: 'pla', resolution_mode: 'inherit', rotation_deg: [0, 0, 0],
         });
         if (!made.is_ok) { problem.value = made.error; return null; }
         return 'The build plate is ready.';
@@ -158,15 +164,22 @@ export function use_machine_contents({ services, items, catalogue, problem, send
         if (session_id === null || machine_id === null) return null;
         const definition = await services.api.get_machine(machine_id);
         const accepts = definition.is_ok ? definition.value.tools[0]?.accepts ?? [] : [];
-        const load = accepts.includes('endmill') ? spindle_load : accepts.includes('pen') ? pen_load : null;
+        const turning = accepts.includes('turning');
+        const load = accepts.includes('endmill') || turning ? spindle_load : accepts.includes('pen') ? pen_load : null;
         if (load === null) return null;
-        const cutter = items.value.find(item => item.item_id !== removed_item_id && typeof item.location !== 'string' && 'on_machine' in item.location
-            && item.location.on_machine.machine === machine.item_id && item.location.on_machine.mount === 'tool_mount');
-        const wanted = load(cutter === undefined ? null : { name: cutter.name, entry: catalogue.value.find(entry => entry.id === cutter.catalogue_id) });
+        // A tool the changer took from its rack counts: syncing must not empty the spindle again.
+        const cutter = spindle_item(items.value.filter(item => item.item_id !== removed_item_id),
+            entry_id => catalogue.value.find(entry => entry.id === entry_id), machine.item_id) ?? undefined;
+        const wanted = load(cutter === undefined ? null : { name: cutter.name, entry: catalogue.value.find(entry => entry.id === cutter.catalogue_id) }, turning);
         // A recovered run still holds its tool; loading the same one again is refused.
         const current = await services.api.get_state(session_id);
         if (current.is_ok && current.value.machine?.tool.active_tool === wanted.tool_id) return wanted.note;
         const done = await services.api.load_tool(session_id, wanted.tool_id);
+        // A timeout does not cancel the original load. Check the spindle before reporting failure, without replaying it.
+        if (!done.is_ok && done.error.code === 'simulator_stalled') {
+            const after = await services.api.get_state(session_id);
+            if (after.is_ok && after.value.machine?.tool.active_tool === wanted.tool_id) return wanted.note;
+        }
         if (!done.is_ok) { problem.value = done.error; return null; }
         return wanted.note;
     }
@@ -194,7 +207,9 @@ export function use_machine_contents({ services, items, catalogue, problem, send
             if (plate !== null) notes.push(plate);
         }
         const spindle = await sync_spindle(machine);
-        if (spindle !== null) notes.push(spindle);
+        // The power-on note can outlive a tool exchange made by another workshop client.
+        const turning_tool = here.some(item => item.kind === 'tool' && item.catalogue_id.startsWith('lathe_tooling_'));
+        if (spindle !== null && !turning_tool) notes.push(spindle);
         return notes;
     }
 

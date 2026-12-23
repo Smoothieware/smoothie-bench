@@ -1,8 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { LAMP_MODELS, apply_pose, build_lamp, cutoff_of, lamp_model_of, lamp_source } from '../three/workshop/task_lamp';
 import { REST_POSE, aim_at, forward, head_world, solve_plane, solve_world, turn_joint } from '../three/workshop/task_lamp_pose';
 import { is_blocked, trace_desk } from '../three/workshop/task_lamp_light';
+import { relight_lamp } from '../three/workshop/task_lamp_hand';
+import { LampLightCache } from '../three/workshop/lamp_light_cache';
+import { IdleWork, type IdleBudget } from '../three/workshop/idle_work';
 
 const SPEC = LAMP_MODELS[0]!.spec;
 
@@ -78,6 +81,47 @@ describe('lamp models', () => {
 });
 
 describe('lamp light', () => {
+    it('refines after quiet time and cancels both lights when the lamp leaves the desk', () => {
+        vi.useFakeTimers();
+        const callbacks: ((budget: IdleBudget) => void)[] = [];
+        const idle = new IdleWork(callback => callbacks.push(callback), () => undefined);
+        const lighting = { idle, cache: new LampLightCache(), wake: vi.fn() };
+        const room = new THREE.Group();
+        const group = new THREE.Group();
+        group.userData.item_id = 'swing';
+        const groups = new Map([['swing', group]]);
+        const rig = build_lamp(LAMP_MODELS[0]!);
+        group.add(rig.root);
+        room.add(group);
+        const desk = { slot_id: 'a', left_x: -1, width: 2, depth: 1, height: 0.9,
+            wall_columns: 75, wall_rows: 50, leg_m: 0, drawer_count: 0, drawer_inner_mm: [] };
+        const relight = (): void => relight_lamp(group, rig, room, groups, [desk], true, lighting);
+        try {
+            group.position.y = desk.height;
+            relight();
+            expect(rig.light?.visible).toBe(true);
+            expect(rig.pool?.visible).toBe(true);
+            vi.advanceTimersByTime(119);
+            expect(callbacks).toHaveLength(0);
+            group.position.y -= 0.2;
+            relight();
+            expect(rig.light?.visible).toBe(false);
+            expect(rig.pool?.visible).toBe(false);
+            vi.advanceTimersByTime(120);
+            expect(callbacks).toHaveLength(0);
+            group.position.y = desk.height;
+            relight();
+            vi.advanceTimersByTime(120);
+            callbacks.shift()!({ timeRemaining: () => 10 });
+            expect(lighting.wake).toHaveBeenCalledTimes(1);
+            expect(rig.light?.visible).toBe(true);
+            expect(rig.pool?.visible).toBe(true);
+        } finally {
+            idle.dispose();
+            vi.useRealTimers();
+        }
+    });
+
     const desk = { x0: -0.5, x1: 0.5, z0: -0.5, z1: 0.5, y: 0 };
     const source = { bulb: new THREE.Vector3(0, 0.4, 0), axis: new THREE.Vector3(0, -1, 0), cutoff: 0.75, radius: 0.02 };
     const at = (grid: Float32Array, nx: number, ny: number, x: number, z: number): number =>

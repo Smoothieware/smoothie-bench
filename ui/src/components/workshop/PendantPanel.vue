@@ -1,6 +1,6 @@
 <template>
-  <div class="pendant" :class="{ 'pendant--clear': is_clear }" role="dialog" :aria-modal="!is_clear" :aria-label="`${name}, linked to ${machine_name ?? 'no machine'}`" data-testid="pendant" tabindex="-1" @keydown.esc.stop.prevent="emit('close')" @keydown="on_key">
-    <div class="pendant__body">
+  <div class="pendant" :class="{ 'pendant--clear': is_clear }" role="dialog" :aria-modal="!is_clear" :aria-label="`${name}, linked to ${machine_name ?? 'no machine'}`" data-testid="pendant" tabindex="-1" @keydown.esc.stop.prevent="emit('close')" @keydown.capture="on_key">
+    <div class="pendant__body" :data-camera-cover="is_clear ? 'left' : undefined">
       <header>
         <strong>{{ name }}</strong>
         <span :data-state="state" data-testid="pendant-state">{{ machine_name === null ? 'no machine to control' : state_text }}</span>
@@ -18,7 +18,7 @@
         <template v-else-if="position !== null">X {{ position[0].toFixed(3) }}  Y {{ position[1].toFixed(3) }}  Z {{ position[2].toFixed(3) }}</template>
         <template v-else>-- no position --</template>
       </p>
-      <p class="pendant__display pendant__display--small" data-testid="pendant-display-extra" aria-live="off">F {{ shown.feed }}%  S {{ shown.spindle }}%  {{ shown.mode }}</p>
+      <p class="pendant__display pendant__display--small" data-testid="pendant-display-extra" aria-live="off">F {{ shown.feed }}%  S unavailable  {{ shown.mode }}</p>
       <div class="pendant__row" role="radiogroup" aria-label="Axis">
         <Button v-for="a in AXES" :key="a" size="small" :label="a" :severity="axis === a ? 'primary' : 'secondary'" role="radio" :aria-checked="axis === a" :data-testid="`pendant-axis-${a}`" @click="axis = a" />
       </div>
@@ -72,7 +72,8 @@ interface Props {
     is_clear?: boolean;
 }
 const props = defineProps<Props>();
-const emit = defineEmits<{ close: [] }>();
+const emit = defineEmits<{ close: []; shift_tray: [number, number] }>();
+defineExpose({ cancel_drag });
 
 const AXES: JogAxis[] = ['X', 'Y', 'Z'];
 const STEPS = [0.01, 0.1, 1, 10];
@@ -214,6 +215,13 @@ function cancel_drag(): void { drag_end(); stop_wheel(); }
 
 /** X, Y, Z choose the axis; 1 to 4 choose the step; the arrows turn the wheel. */
 function on_key(event: KeyboardEvent): void {
+    if (props.is_clear && event.altKey && ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+        cancel_drag();
+        emit('shift_tray', event.key === 'ArrowLeft' ? -.1 : event.key === 'ArrowRight' ? .1 : 0, event.key === 'ArrowUp' ? -.1 : event.key === 'ArrowDown' ? .1 : 0);
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+    }
     if (event.altKey || event.ctrlKey || event.metaKey) return;
     if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable]')) return;
     const key = event.key.toUpperCase();

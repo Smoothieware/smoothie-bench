@@ -8,6 +8,7 @@ import { CUTTER_RULES } from './cutters';
 import { HOLDING_RULES } from './holding';
 import { HAND_TOOL_RULES } from './handtools';
 import { MEASURING_RULES } from './measuring';
+import { PROBING_RULES } from './probing';
 import { ELECTRONICS_RULES } from './electronics';
 import { CONSUMABLE_RULES } from './consumables';
 import { FURNITURE_RULES } from './furniture';
@@ -22,7 +23,7 @@ import { PRINTING_RULES } from './printing';
 import type { Dims, ModelRule, ModelSource } from './types';
 
 /** Every model rule, first match wins. */
-export const MODEL_RULES: readonly ModelRule[] = [...PENDANT_RULES, ...COMPUTER_RULES, ...CUTTER_RULES, ...HOLDING_RULES, ...PRINTING_RULES, ...HAND_TOOL_RULES, ...MEASURING_RULES, ...PROCESS_RULES, ...ELECTRONICS_RULES, ...CONSUMABLE_RULES, ...SHOPFLOOR_RULES, ...FURNITURE_RULES, ...STOCK_RULES, ...MISC_RULES, ...PENDANT_EXTRA_RULES, ...MACHINE_RULES];
+export const MODEL_RULES: readonly ModelRule[] = [...PENDANT_RULES, ...COMPUTER_RULES, ...CUTTER_RULES, ...HOLDING_RULES, ...PRINTING_RULES, ...HAND_TOOL_RULES, ...PROBING_RULES, ...MEASURING_RULES, ...PROCESS_RULES, ...ELECTRONICS_RULES, ...CONSUMABLE_RULES, ...SHOPFLOOR_RULES, ...FURNITURE_RULES, ...STOCK_RULES, ...MISC_RULES, ...PENDANT_EXTRA_RULES, ...MACHINE_RULES];
 
 /** The rule that draws an entry, or undefined when only the generic primitive does. */
 export function rule_for(source: ModelSource): ModelRule | undefined {

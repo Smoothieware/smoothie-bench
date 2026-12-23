@@ -17,6 +17,7 @@ import type {
     MachineDefinition,
     KinematicTreeDefinition,
     MachineStateView,
+    PeripheralView,
     PlaybackDensity,
     PlaybackState,
     ProbePacing,
@@ -125,13 +126,25 @@ function is_axis_view(value: unknown): value is AxisView {
         && typeof value.homed === 'boolean';
 }
 
+/** Older recordings omit structured telemetry. Reject partial records before drawing. */
+export function is_peripheral_view(value: unknown): value is PeripheralView {
+    if (!is_record(value) || typeof value.kind !== 'string' || typeof value.peripheral_id !== 'string'
+        || typeof value.detail !== 'string' || typeof value.is_on !== 'boolean' || !is_number(value.value)) return false;
+    const { heater, spindle } = value;
+    if (heater != null && (value.kind !== 'heater' || !is_record(heater)
+        || !(heater.actual_c === null || is_number(heater.actual_c))
+        || !(heater.target_c === null || is_number(heater.target_c)))) return false;
+    return spindle == null || (value.kind === 'spindle' && is_record(spindle) && is_number(spindle.target_rpm)
+        && typeof spindle.clockwise === 'boolean' && typeof spindle.cutting_ready === 'boolean');
+}
+
 /** The machine part of a snapshot. */
 function is_machine_state_view(value: unknown): value is MachineStateView {
     if (!is_record(value) || !is_array_of(value.axes, is_axis_view) || !is_array_of(value.joint_values, is_number)) {
         return false;
     }
     const tool = value.tool;
-    return is_record(tool) && is_vec3(tool.tip_mm) && Array.isArray(value.peripherals) && Array.isArray(value.endstops)
+    return is_record(tool) && is_vec3(tool.tip_mm) && is_array_of(value.peripherals, is_peripheral_view) && Array.isArray(value.endstops)
         && Array.isArray(value.probes) && typeof value.pose_valid === 'boolean';
 }
 

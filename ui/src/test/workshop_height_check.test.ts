@@ -26,6 +26,12 @@ describe('stock under the tool', () => {
 });
 
 describe('spindle', () => {
+    it('names the tool post on a lathe, including after releasing a cutter', () => {
+        expect(spindle_load(null, true).note).toContain('tool post');
+        const cutter = spindle_load({ name: 'Threading insert', entry: { sim_tool: 'turn_thread' } as never }, true);
+        expect(cutter.tool_id).toBe('turn_thread');
+        expect(cutter.note).toContain('tool post');
+    });
     it('holds the modelled tool, or nothing with a reason', () => {
         expect(spindle_load(null)).toEqual({ tool_id: null, note: expect.stringContaining('empty') });
         expect(spindle_load({ name: '1 mm flat end mill', entry: undefined }).note).toContain('no model');

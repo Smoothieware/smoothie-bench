@@ -48,7 +48,8 @@ def run(w) -> None:
     # The focus gauge: the engraving program leaves the head at its working height over the sheet.
     w.close_computer()
     w.select(laser)
-    w.instrument(laser, 1)
+    # The three stock inspection tools follow the height gauge on the rail.
+    w.instrument(laser, 4)
     w.wait("the focus reading", lambda: "In focus" in w.page.inner_text("body"), 120)
     w.check(True, "the focus check reports the laser in focus")
     w.connect_control()
@@ -57,6 +58,9 @@ def run(w) -> None:
     removed = w.steady("the cut to finish", lambda: w.pieces()[0]["removed_mm3"], quiet_s=30)
     # A 40 mm slot, one or two 0.1 mm rays wide, through 3 mm: 12 to 24 mm3, seen at the default optimized resolution.
     w.check(8 < removed < 40, "the slow full-power passes cut through the sheet", removed_mm3=removed, peak_j_mm2=w.dose_peak(piece["id"]))
+    reading = w.pieces()[0]
+    w.check(not reading["milling_removed_mm3"] and reading["milling_tip_part_mm"] is None,
+            "laser removal offers no milling chip source", removed_mm3=reading["removed_mm3"])
     codes = [warning.get("code") for warning in w.get(f"/sessions/{w.session()}/state").get("warnings", [])]
     w.screenshot("control")
     w.close_computer()

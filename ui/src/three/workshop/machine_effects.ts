@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { MachineDefinition, PeripheralView } from '@shared-types/generated';
 import type { MachineView } from '../MachineView';
 import { panel_frame } from '../../workshop/panel_frames';
-import { RotorPhase, direction_sign } from '../../workshop/rotor_phase';
+import { RotorPhase, direction_sign, rim_strength } from '../../workshop/rotor_phase';
 
 /**
  * What moves or lights up besides the joints, from the tags the model puts on its parts (`material_name`):
@@ -15,7 +15,7 @@ import { RotorPhase, direction_sign } from '../../workshop/rotor_phase';
 
 const SPIN_RAD_PER_S = 40;
 
-interface Rotor { pivot: THREE.Group; axis: THREE.Vector3; source: string; per_mm: number | null; joint_index: number; phase: RotorPhase; is_measured: boolean }
+interface Rotor { rim?: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>; pivot: THREE.Group; axis: THREE.Vector3; source: string; per_mm: number | null; joint_index: number; phase: RotorPhase; is_measured: boolean }
 interface Lamp { material: THREE.MeshStandardMaterial; source: string }
 interface Display { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture; label: string; aspect: number; seen: number }
 
@@ -53,6 +53,10 @@ function draw_display(display: Display, is_on: boolean): void {
 }
 
 export class MachineEffects {
+    /** The tool tracks the stationary chuck axis while material turns around it. */
+    public readonly stationary_mount: THREE.Matrix4;
+    private readonly work_frame: THREE.Group;
+    private readonly work_rotation = new THREE.Matrix4();
     private readonly rotors: Rotor[] = [];
     private readonly lamps: Lamp[] = [];
     private readonly displays: Display[] = [];
@@ -66,6 +70,8 @@ export class MachineEffects {
     public is_reduced_motion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     public constructor(view: MachineView, private readonly definition: MachineDefinition, private readonly item_id: string | null = null) {
+        this.work_frame = view.part_frame;
+        this.stationary_mount = view.part_frame.matrix.clone();
         for (const link of definition.tree.links) {
             const group = view.link_group(link.link_id);
             if (group === undefined) continue;
@@ -95,13 +101,17 @@ export class MachineEffects {
             // A cylinder is built along its own Z: its pose says which way the shaft points.
             const axis = new THREE.Vector3(0, 0, 1).transformDirection(set[0]!.matrix);
             const pivot = new THREE.Group();
+            pivot.name = tag;
             pivot.position.copy(centre);
             for (const mesh of set) {
                 mesh.matrix.premultiply(new THREE.Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z));
                 pivot.add(mesh);
             }
             group.add(pivot);
-            this.rotors.push({
+            const spindle = kind === 'spin' && this.definition.peripherals.some(p => p.type === 'spindle' && p.peripheral_id === source);
+            const rim = spindle ? spindle_rim(set[0]!, axis) : undefined;
+            if (rim) pivot.add(rim);
+            this.rotors.push({ rim,
                 pivot, axis, source, per_mm: kind === 'turn' ? Number(rate) || 0 : null, phase: new RotorPhase(), is_measured: false,
                 // Looked up once at binding: a per-frame search for every screw is wasted work.
                 joint_index: kind === 'turn' ? this.definition.tree.joints.findIndex(joint => joint.joint_id === source) : -1,
@@ -132,16 +142,27 @@ export class MachineEffects {
     public set_peripherals(peripherals: readonly PeripheralView[], is_powered: boolean, sim_time_us: number | null = null): boolean {
         const running = new Set(peripherals.filter(one => one.is_on).map(one => one.peripheral_id));
         if (is_powered) running.add('power');
+        for (const rotor of this.rotors) {
+            if (rotor.is_measured && !peripherals.some(p => p.peripheral_id === rotor.source)) {
+                rotor.phase.reset_baseline();
+                if (rotor.rim) rotor.rim.visible = false;
+            }
+        }
         const readings = new Map<string, string>();
         for (const one of peripherals) {
             const rotor = this.rotors.find(candidate => candidate.source === one.peripheral_id && candidate.per_mm === null);
             if (rotor === undefined) continue;
-            const signed = one.spindle ? one.value * direction_sign(one.spindle.clockwise) : one.value;
+            const rpm = one.spindle && !one.is_on && Math.abs(one.value) < 1 ? 0 : one.value;
+            const signed = one.spindle ? rpm * direction_sign(one.spindle.clockwise) : rpm;
             readings.set(one.peripheral_id, `${signed}|${one.spindle?.clockwise ?? ''}|${one.spindle?.cutting_ready ?? ''}`);
             if (one.kind === 'spindle' && sim_time_us !== null) {
                 for (const each of this.rotors) if (each.source === one.peripheral_id && each.per_mm === null) {
                     each.is_measured = true;
                     each.phase.observe(signed, sim_time_us);
+                    if (each.rim) {
+                        each.rim.visible = !this.is_reduced_motion && signed !== 0;
+                        each.rim.material.opacity = .22 * rim_strength(signed);
+                    }
                 }
                 this.seconds_since_sample = 0;
             }
@@ -178,11 +199,17 @@ export class MachineEffects {
 
     /** True while only a fan or spindle turns on its own: the scene then needs far fewer pictures a second than for real motion. */
     public is_spinning = false;
+    private next_panel_update_ms = 0;
 
     /** Turns the rotors; true when something other than a free-running fan changed. */
-    public advance(seconds: number, joint_values: readonly number[]): boolean {
-        // A new screen picture needs one drawing, not a burst of full-rate frames: it counts like a spinning fan.
-        this.is_spinning = this.show_live_frames();
+    public advance(seconds: number, joint_values: readonly number[], now_ms = performance.now(), is_close = true): boolean {
+        this.is_spinning = false;
+        // In the room the ordinary idle draw picks up panel pictures. Only the panel in close view
+        // needs to request the faster drawing rate.
+        if (is_close || now_ms >= this.next_panel_update_ms) {
+            this.next_panel_update_ms = now_ms + 250;
+            this.is_spinning = this.show_live_frames() && is_close;
+        }
         this.seconds_since_sample += seconds;
         for (const rotor of this.rotors) {
             if (rotor.per_mm !== null) {
@@ -192,7 +219,12 @@ export class MachineEffects {
                 continue;
             } else if (rotor.is_measured) {
                 // Spindles turn by the speed the simulation reports, so a coasting spindle with is_on false still turns.
-                rotor.pivot.setRotationFromAxisAngle(rotor.axis, rotor.phase.displayed_rad(this.seconds_since_sample, this.is_paused));
+                const angle = rotor.phase.displayed_rad(this.seconds_since_sample, this.is_paused);
+                rotor.pivot.setRotationFromAxisAngle(rotor.axis, angle);
+                if (this.definition.peripherals.some(p => p.type === 'spindle' && p.peripheral_id === rotor.source && p.tool_mount === 'turning')) {
+                    this.work_frame.matrix.multiplyMatrices(this.stationary_mount, this.work_rotation.makeRotationZ(angle));
+                    this.work_frame.matrixWorldNeedsUpdate = true;
+                }
                 if (rotor.phase.speed_rpm !== 0 && !this.is_paused) this.is_spinning = true;
             } else if (this.running.has(rotor.source)) {
                 rotor.pivot.rotateOnAxis(rotor.axis, SPIN_RAD_PER_S * seconds);
@@ -202,4 +234,19 @@ export class MachineEffects {
         // Free-running rotors are reported through is_spinning, so they never count as a change here.
         return false;
     }
+}
+
+/** A translucent edge on the spindle face masks high-speed aliasing without taking hits. */
+function spindle_rim(mesh: THREE.Mesh, axis: THREE.Vector3): THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> {
+    mesh.geometry.computeBoundingBox();
+    const size = mesh.geometry.boundingBox!.getSize(new THREE.Vector3());
+    const radius = Math.max(.001, Math.min(size.x, size.y) * .5);
+    const rim = new THREE.Mesh(new THREE.RingGeometry(radius * .91, radius * 1.025, 32),
+        new THREE.MeshBasicMaterial({ color: 0xefefff, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    rim.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), axis);
+    rim.position.setFromMatrixPosition(mesh.matrix).addScaledVector(axis, size.z * .5 + .0001);
+    rim.visible = false;
+    rim.userData.ignore_pick = true;
+    rim.raycast = () => undefined;
+    return rim;
 }

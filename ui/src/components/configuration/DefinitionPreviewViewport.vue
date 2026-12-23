@@ -32,7 +32,7 @@ import { use_definition_editor_store } from '../../stores/definition_editor';
 import { use_workpiece_store } from '../../stores/workpiece';
 import type { ColumnUpdates } from '../../three/WorkpieceView';
 import MachineCanvas from '../MachineCanvas.vue';
-import { PREVIEW_DELAY_MS, preview_sliders } from './preview_joints';
+import { PREVIEW_DELAY_MS, preview_sliders, preview_values } from './preview_joints';
 
 const editor = use_definition_editor_store();
 /** The definition the view was last built from. */
@@ -45,8 +45,7 @@ const workpiece = use_workpiece_store();
 const ghost_stock = computed(() => (workpiece.edited_stock === null ? null : stock_box(workpiece.edited_stock)));
 const sliders = computed(() => preview_sliders(shown.value, positions.value));
 const joint_kinds = computed(() => (shown.value?.tree.joints ?? []).map(joint => joint.kind));
-const joint_values = computed(() => (shown.value?.tree.joints ?? [])
-    .map(joint => sliders.value.find(item => item.joint_id === joint.joint_id)?.value ?? 0));
+const joint_values = computed(() => preview_values(shown.value, sliders.value));
 
 /** The preview has no workpiece. */
 function no_updates(): ColumnUpdates {

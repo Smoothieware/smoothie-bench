@@ -10,6 +10,8 @@ export interface ViewHintSink {
 
 /** Shortest gap between two hints, ms (at most 10 per second). */
 export const VIEW_HINT_MIN_GAP_MS = 100;
+/** Renew a still-visible camera halfway through the simulator's ten-second view lifetime. */
+const VIEW_REFRESH_MS = 5000;
 /** A move smaller than this fraction of the eye-to-target distance is not sent. */
 export const VIEW_HINT_MOVE_FRACTION = 0.005;
 /** A turn smaller than this is not sent, degrees. */
@@ -122,7 +124,8 @@ export class ViewService {
         const hint: ViewHint = {
             client_id: this.client_id, camera, viewport_px: viewport, frame, focus_point: focus_point ?? null, seq: this.seq,
         };
-        if (session_id === this.last_session && this.last_sent !== null && !camera_changed(this.last_sent, hint)) {
+        if (session_id === this.last_session && this.last_sent !== null
+            && this.timers.now() - this.last_sent_at < VIEW_REFRESH_MS && !camera_changed(this.last_sent, hint)) {
             this.pending = null;
             return;
         }

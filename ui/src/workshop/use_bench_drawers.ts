@@ -3,7 +3,6 @@ import { computed, ref } from 'vue';
 import type { ComputedRef } from 'vue';
 
 // Ours
-import { bench_sound as sound } from '../sound';
 import type { WorkshopScene } from '../three/workshop/WorkshopScene';
 import type { use_workshop_store } from '../stores/workshop';
 import type { Slot } from '@shared-types/generated';
@@ -30,10 +29,9 @@ export function use_bench_drawers(store: ReturnType<typeof use_workshop_store>, 
         if (scene()?.drawer_open(slot_id) === drawer) scene()?.close_drawer(slot_id); else scene()?.open_drawer(slot_id, drawer);
     }
 
-    /** The scene moved a drawer (a click on it, a thing put in it, the buttons): the toolbar follows and the drawer sounds. */
+    /** The scene moved a drawer (a click on it, a thing put in it, the buttons): the toolbar follows. */
     function drawer_moved(slot_id: string, drawer: number): void {
         if (slot_id === focused_slot.value?.slot_id) open_drawer_index.value = drawer;
-        sound.play('drawer_open');
     }
 
     /** Escape at the drawer level pushes the open drawer in first; returns whether it did. */

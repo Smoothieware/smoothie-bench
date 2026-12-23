@@ -5,9 +5,9 @@ import * as THREE from 'three';
 import { estop_face, rocker_face } from './power_rocker';
 import { build_dial, DIAL_SPINDLE } from './panel_dial';
 
-/** The mesh names of the START and STOP push buttons. */
-export const START = 'start';
-export const STOP = 'stop';
+/** The mesh names of the LIGHT and PAUSE push buttons. */
+export const LIGHT = 'work_light';
+export const PAUSE = 'pause';
 
 /** Outer size of the operator box, in metres: width, height, depth. */
 export const DIAL_WIDTH = .142;
@@ -32,7 +32,7 @@ function legend(text: string, width: number): THREE.Mesh | null {
     return new THREE.Mesh(new THREE.PlaneGeometry(width, width / 4), new THREE.MeshBasicMaterial({ map: texture }));
 }
 
-/** A flush industrial push button on a black bezel: a green START or a red STOP. */
+/** A flush industrial push button on a black bezel: a yellow LIGHT or a blue PAUSE. */
 function push_button(color: number, name: string, is_lit: boolean): THREE.Group {
     const group = new THREE.Group();
     const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.0145, 0.0145, 0.006, 24), new THREE.MeshStandardMaterial({ color: 0x1b1d21, roughness: 0.5 }));
@@ -43,13 +43,21 @@ function push_button(color: number, name: string, is_lit: boolean): THREE.Group 
     bezel.position.z = 0.003;
     ring.position.z = 0.0043;
     cap.position.z = 0.0054;
-    for (const part of [bezel, ring, cap]) { part.rotation.x = Math.PI / 2; part.name = name; }
+    for (const part of [bezel, ring, cap]) { part.rotation.x = Math.PI / 2; part.name = name; part.userData.tag = `button:${name}`; }
+    if (name === LIGHT) {
+        const bulb = new THREE.Mesh(new THREE.TorusGeometry(.004, .0008, 6, 20), new THREE.MeshBasicMaterial({ color: 0x39290e }));
+        const base = new THREE.Mesh(new THREE.BoxGeometry(.005, .0014, .001), bulb.material);
+        bulb.position.set(0, .001, .011);
+        base.position.set(0, -.005, .011);
+        for (const mark of [bulb, base]) { mark.name = name; mark.userData.tag = 'button:work_light'; group.add(mark); }
+        cap.userData.light_cap = true;
+    }
     group.add(bezel, ring, cap);
     return group;
 }
 
 /**
- * The operator box of a machine: a grey enclosure with a green START, a red STOP, the power rocker and an emergency stop
+ * The operator box of a machine: a grey enclosure with a yellow LIGHT, a blue PAUSE, the power rocker and an emergency stop
  * on its yellow plate, each with its legend. The origin is the centre of the back, which faces -z; the front faces +z, so
  * the mount only has to press that back against a surface.
  */
@@ -76,8 +84,8 @@ export function build_operator_panel(is_on: boolean): THREE.Group {
     let cursor = -w / 2 + 0.016;
     for (const width of widths) { centres.push(cursor + width / 2); cursor += width + gap; }
     const [start_x, stop_x, rocker_x, dial_x, spindle_x, estop_x] = centres as [number, number, number, number, number, number];
-    place(push_button(0x2fbf4f, START, is_on), start_x, 0.014);
-    place(push_button(0xd22a20, STOP, false), stop_x, 0.014);
+    place(push_button(0xffce53, LIGHT, false), start_x, 0.014);
+    place(push_button(0x357fc0, PAUSE, false), stop_x, 0.014);
     place(rocker_face(is_on), rocker_x, 0.014, -0.007);
     place(build_dial(), dial_x, 0.004, 0);
     const spindle_dial = build_dial(DIAL_SPINDLE);
@@ -91,15 +99,17 @@ export function build_operator_panel(is_on: boolean): THREE.Group {
     led.rotation.x = Math.PI / 2;
     led.name = 'power_led';
     place(led, rocker_x, 0.048, 0.002);
-    for (const [text, x] of [['START', start_x], ['STOP', stop_x], ['POWER', rocker_x], ['FEED', dial_x], ['SPINDLE', spindle_x]] as const) {
+    for (const [text, x] of [['LIGHT', start_x], ['PAUSE', stop_x], ['POWER', rocker_x], ['FEED', dial_x], ['SPINDLE', spindle_x]] as const) {
         const mark = legend(text, 0.027);
-        if (mark !== null) { mark.name = `legend:${text}`; mark.position.set(x, -0.03, d + 0.0006); group.add(mark); }
+        if (mark !== null) { mark.name = `legend:${text}`;
+            if (text === 'LIGHT' || text === 'PAUSE' || text === 'POWER') mark.userData.tag = 'button:' + (text === 'LIGHT' ? LIGHT : text.toLowerCase());
+            mark.position.set(x, -0.03, d + 0.0006); group.add(mark); }
     }
     return group;
 }
 
 /** Names whose parts a machine with its own front panel already has: buttons, rocker, emergency stop and their legends. */
-const DUPLICATES = new Set([START, STOP, 'power', 'estop', 'power_led', 'legend:START', 'legend:STOP', 'legend:POWER']);
+const DUPLICATES = new Set([LIGHT, PAUSE, 'power', 'estop', 'power_led', 'legend:LIGHT', 'legend:PAUSE', 'legend:POWER']);
 
 /**
  * Shrinks the operator box to the two override dials for a machine whose model has its own power, function buttons and
@@ -117,6 +127,7 @@ export function keep_dials_only(panel: THREE.Object3D): void {
         if (child.name === 'legend:FEED') { child.position.x = -spacing; continue; }
         if (child.name === 'legend:SPINDLE') { child.position.x = spacing; continue; }
         if (child.name === 'panel_box') { child.scale.x = DIAL_WIDTH / w; continue; }
+        if (child.getObjectByName(LIGHT)) { child.position.set(0, .037, PANEL_SIZE.d); continue; }
         if (is_duplicate) { child.visible = false; continue; }
         // Screws and anything else follow the narrower box.
         child.position.x = Math.sign(child.position.x) * (spacing + 0.035 - 0.006);

@@ -19,6 +19,8 @@ export class Glide {
         this.moving.clear();
         if (is_instant) return;
         for (const [id, group] of meshes) {
+            // The tray restores its own pose asynchronously. A glide must not overwrite it.
+            if (group.userData.tray_for) continue;
             const from = before.get(id);
             if (from === undefined || from.distanceTo(group.position) < NEAR_M) continue;
             this.moving.set(group, { from, to: group.position.clone() });

@@ -1,9 +1,10 @@
 """Golden scenario 113: parcels opened by hand, with real pointer gestures on the parcel itself.
 
-A small accessory comes in a carton (knife along the taped seam, then one lift opens the top), a desktop mill in a strapped
-machine carton (cut both straps first), an end mill in a padded mailer (pull the tear strip), long thin stock in a
-tube (pull off an end cap), bulky stock in a screwed crate (hold the screwdriver on every screw, then lift the lid) and
-a standalone router on a pallet (cut the straps, then lift the carton off).
+A small accessory comes in a carton (knife along the taped seam), a desktop mill in a strapped machine carton (cut
+both straps first), an end mill in a padded mailer (pull the tear strip), long thin stock in a tube (pull off an end
+cap), bulky stock in a screwed crate (hold the screwdriver on every screw) and a standalone router on a pallet (cut the
+straps). After the last cut the parcel opens by itself (flaps swing out, a lid or sleeve lifts off), the contents
+float out to their places, and the empty box folds flat and floats away; nothing more is clicked.
 """
 
 
@@ -52,12 +53,6 @@ def _cut_straps(w, item_id: str) -> None:
     w.check(index >= 2, "straps to cut", straps=index)
 
 
-def _lift(w, item_id: str, part: str) -> None:
-    at = _where(w, part, item_id)
-    w.check(at is not None, "something to lift off", part=part)
-    w.page.mouse.click(*at)
-
-
 def _back_out_screws(w, item_id: str) -> None:
     index = 0
     while (head := _where(w, f"screw:{index}", item_id)) is not None:
@@ -66,7 +61,8 @@ def _back_out_screws(w, item_id: str) -> None:
         w.page.mouse.down()
         w.page.wait_for_timeout(700)  # 650 ms of turning backs a screw out
         height = lambda: float(w.page.evaluate("([n, id]) => window.__workshop.node_pose(n, id)", [f"screw:{index}", item_id])["position"][1])
-        w.wait(f"screw {index} to come up out of the lid while the driver is held on it", lambda: height() > 0.02, 5)
+        # Out: 3 cm up (0.006 m at rest + 0.03 m when fully backed out).
+        w.wait(f"screw {index} to come all the way out of the lid while the driver is held on it", lambda: height() > 0.0355, 8)
         w.page.mouse.up()
         index += 1
     w.check(index >= 4, "screws to back out", screws=index)
@@ -96,21 +92,14 @@ def _slit_seam(w, item_id: str) -> None:
     _drag(w, start, end, 60)
 
 
-def _lift_top(w, item_id: str) -> None:
-    at = _where(w, "flap:front:board", item_id)
-    w.check(at is not None, "the top of the carton to lift")
-    w.page.mouse.move(*at)
-    w.page.wait_for_timeout(300)
-    cursor = w.page.evaluate("() => document.querySelector('canvas').style.cursor")
-    w.check(cursor not in ("none", ""), "with the tape cut the knife is put down and the hand comes back", cursor=cursor[:40])
-    w.page.mouse.click(*at)
-    # One lift opens the whole top. Waited for, not timed: a software-rendered page may stall compiling shaders.
+def _top_opens_itself(w, item_id: str) -> None:
+    # Waited for, not timed: a software-rendered page may stall compiling shaders.
     def is_open() -> bool:
         if item_id not in w.sealed_parcels():
             return True  # already looked inside and unpacked
         poses = [w.page.evaluate("([n, id]) => window.__workshop.node_pose(n, id)", [f"flap:{name}", item_id]) for name in ("front", "back", "left", "right")]
         return all(p is None or max(abs(float(a)) for a in p["rotation"]) > 1.0 for p in poses)
-    w.wait("all four flaps to swing open from one lift", is_open, 10)
+    w.wait("all four flaps to swing open by themselves once the tape is cut", is_open, 10)
 
 
 def _open_by_hand(w, item_id: str, catalogue_id: str) -> None:
@@ -124,20 +113,25 @@ def _open_by_hand(w, item_id: str, catalogue_id: str) -> None:
     elif catalogue_id == "parcel_crate":
         _back_out_screws(w, item_id)
         w.screenshot("screws-out")
-        _lift(w, item_id, "lid")
     elif catalogue_id == "parcel_pallet":
         _cut_straps(w, item_id)
         w.screenshot("pallet-straps-cut")
-        _lift(w, item_id, "carton")
     else:
         if catalogue_id == "parcel_machine":
             _cut_straps(w, item_id)
             w.screenshot("straps-cut")
         _slit_seam(w, item_id)
         w.screenshot(f"seam-cut-{catalogue_id}")
-        _lift_top(w, item_id)
+        _top_opens_itself(w, item_id)
         w.screenshot(f"top-open-{catalogue_id}")
-    w.wait("the parcel to unpack itself after a look inside", lambda: item_id not in w.sealed_parcels(), 30)
+    w.wait("the parcel to unpack itself once open", lambda: item_id not in w.sealed_parcels(), 30)
+    exit_busy = lambda: bool(w.page.evaluate("() => window.__workshop.unbox_exit()"))
+    for frame in range(3):  # the flight out, the fold, the box floating away
+        if not exit_busy():
+            break
+        w.screenshot(f"exit-{frame}-{catalogue_id}")
+        w.page.wait_for_timeout(500)
+    w.wait("the contents to land and the empty box to fold and float away", lambda: not exit_busy(), 40)
     w.steady("the unpacking to finish", lambda: len(w.items()), quiet_s=6)
 
 

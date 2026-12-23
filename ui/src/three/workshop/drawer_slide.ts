@@ -5,7 +5,7 @@ import { SHUT_DRAWERS } from './bench_cabinet';
 /** Seconds a drawer takes to slide fully out or in. */
 const SLIDE_S = 0.22;
 
-interface Slide { drawer: number; extent: number; target: 0 | 1 }
+interface Slide { drawer: number; extent: number; target: 0 | 1; from: number; elapsed: number }
 
 /** What one step of the slides changed. */
 export interface SlideStep {
@@ -50,9 +50,9 @@ export class DrawerSlides {
     public open(slot_id: string, drawer: number, is_instant: boolean): boolean {
         const slide = this.slides.get(slot_id);
         if (slide?.drawer === drawer && slide.target === 1) return false;
-        if (slide?.drawer === drawer) slide.target = 1;
-        else this.slides.set(slot_id, { drawer, extent: 0, target: 1 });
-        if (is_instant) this.slides.set(slot_id, { drawer, extent: 1, target: 1 });
+        if (slide?.drawer === drawer) this.aim(slide, 1);
+        else this.slides.set(slot_id, { drawer, extent: 0, target: 1, from: 0, elapsed: 0 });
+        if (is_instant) this.slides.set(slot_id, { drawer, extent: 1, target: 1, from: 1, elapsed: 0 });
         return true;
     }
 
@@ -60,20 +60,28 @@ export class DrawerSlides {
     public close(slot_id: string, is_instant: boolean): boolean {
         const slide = this.slides.get(slot_id);
         if (slide === undefined || slide.target === 0) return false;
-        if (is_instant) this.slides.delete(slot_id); else slide.target = 0;
+        if (is_instant || slide.extent === 0) this.slides.delete(slot_id); else this.aim(slide, 0);
         return true;
     }
 
+    private aim(slide: Slide, target: 0 | 1): void {
+        slide.from = slide.extent;
+        slide.elapsed = 0;
+        slide.target = target;
+    }
+
     /** Moves every drawer toward where it is going; `now_ms` is a monotonic clock. */
-    public step(now_ms: number): SlideStep {
+    public step(now_ms: number, is_instant = false): SlideStep {
         const elapsed = this.last_ms === null ? 0 : Math.min(0.1, (now_ms - this.last_ms) / 1000);
         this.last_ms = now_ms;
         const settled: string[] = [];
         let is_moving = false;
         for (const [slot_id, slide] of [...this.slides]) {
             if (slide.extent === slide.target) continue;
-            const move = elapsed / SLIDE_S;
-            slide.extent = slide.target === 1 ? Math.min(1, slide.extent + move) : Math.max(0, slide.extent - move);
+            slide.elapsed += elapsed;
+            const duration = SLIDE_S * Math.abs(slide.target - slide.from);
+            const t = is_instant || duration === 0 ? 1 : Math.min(1, slide.elapsed / duration);
+            slide.extent = t === 1 ? slide.target : slide.from + (slide.target - slide.from) * (t * t * (3 - 2 * t));
             if (slide.extent === slide.target) {
                 settled.push(slot_id);
                 if (slide.target === 0) this.slides.delete(slot_id);

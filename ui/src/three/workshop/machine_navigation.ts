@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 // Ours
+import { auto_pose, inset_shift, TOOL_FIELD_HALF_M, type Insets } from './auto_camera';
 import { ToolTracking } from './tool_tracking';
 import { machine_key, type MachineBookmark, type DexieUiPreferences } from '../../persistence/ui_preferences';
 import { blend, orbit_of, type CameraPose } from './camera_levels';
@@ -68,6 +69,9 @@ interface Host {
     note?: (text: string) => void;
     wake: () => void;
     now: () => number;
+    /** What the auto camera keeps in view (null: nothing yet), and what covers the canvas. */
+    frame?: (item: string) => THREE.Vector3[] | null;
+    insets?: () => Insets;
 }
 
 /** One visit owns the orbit, a single interruptible flight and the last manual inspection. */
@@ -91,9 +95,74 @@ export class MachineNavigation {
     private binding = '';
     private last_frame = 0;
     public following = false;
+    private auto_wanted = true;
+    /** A manual pan, zoom or inspection holds the auto camera off until the player asks again or re-enters. */
+    private auto_suspended = false;
+    private auto_moving = false;
+    /** The closer distance ratio that following eases to, when it was started from the auto camera. */
+    private follow_ratio: number | null = null;
+
+    /** Whether the auto camera is what currently frames this view. */
+    public get auto(): boolean { return this.auto_wanted && !this.auto_suspended && !this.following; }
+
+    /** Apply the saved choice, or the toolbar's. */
+    public set_auto(wanted: boolean): void {
+        if (wanted && this.following) this.interrupt();
+        this.auto_wanted = wanted;
+        this.auto_suspended = false;
+        this.auto_moving = true;
+        this.host.wake();
+    }
+
+    /** The toolbar button: returns the choice to remember. */
+    public toggle_auto(): boolean {
+        this.set_auto(!this.auto);
+        return this.auto_wanted;
+    }
+
+    /** The framed pose for the current angle and layout; null when auto is off or there is nothing to frame. */
+    private auto_goal(): CameraPose | null {
+        if (!this.auto || !this.ready || !this.fit || !this.subject) return null;
+        if (!this.host.frame) return null;
+        const points = this.host.frame(this.subject.item);
+        const { stage, eye } = this.host;
+        if (!points?.length) return compose_machine_pose(this.fit, { ...this.orbit, ratio: 1, pivot: null }, stage.root);
+        return auto_pose({ points, fov_deg: eye.camera.fov, width: this.fit.width, height: this.fit.height, insets: this.insets(),
+            yaw_rad: stage.front_rad + this.orbit.yaw, pitch_rad: this.orbit.pitch });
+    }
+
+    private insets(): Insets { return this.host.insets?.() ?? { left: 0, top: 0 }; }
+
+    /** Keep the manual orbit equal to what auto shows, so any gesture carries on from there. */
+    private adopt(pose: CameraPose): void {
+        const target = new THREE.Vector3().copy(pose.target);
+        this.orbit.pivot = local_point(this.host.stage.root, target);
+        this.orbit.ratio = target.distanceTo(new THREE.Vector3().copy(pose.eye)) / this.fit!.distance;
+    }
+
+    /** Ease after a moving table or a growing part; small changes are ignored so the view can rest. */
+    private settle(): boolean {
+        const goal = this.auto_goal();
+        const now = this.host.now();
+        const dt = THREE.MathUtils.clamp((now - this.last_frame) / 1000, 0, 0.05);
+        this.last_frame = now;
+        if (!goal) return false;
+        const shown = this.host.eye.displayed();
+        const eye = new THREE.Vector3().copy(shown.eye), target = new THREE.Vector3().copy(shown.target);
+        const to_eye = new THREE.Vector3().copy(goal.eye), to_target = new THREE.Vector3().copy(goal.target);
+        const error = Math.max(eye.distanceTo(to_eye), target.distanceTo(to_target)) / to_eye.distanceTo(to_target);
+        if (error < (this.auto_moving ? 0.001 : 0.012)) { this.auto_moving = false; return false; }
+        this.auto_moving = true;
+        const k = this.host.eye.is_reduced_motion ? 1 : 1 - Math.exp(-dt / 0.18);
+        const pose = { eye: eye.lerp(to_eye, k), target: target.lerp(to_target, k) };
+        this.adopt(pose);
+        this.host.eye.machine(pose, this.orbit.ratio);
+        return true;
+    }
 
     /** Read availability from the same observation that supplies the machine. */
     public get follow_problem(): string | null {
+        if (this.following && this.subject && this.tracking.suspended(this.subject.item, this.binding)) return null;
         const sample = this.tracking.read(this.subject?.item ?? '');
         return typeof sample === 'string' ? sample : null;
     }
@@ -105,7 +174,12 @@ export class MachineNavigation {
         const sample = this.tracking.read(this.subject.item);
         if (typeof sample === 'string') { this.host.note?.(sample); return; }
         this.flush();
+        const was_auto = this.auto && this.auto_goal() !== null;
         this.interrupt();
+        const { camera } = this.host.eye;
+        const close = TOOL_FIELD_HALF_M / Math.tan(camera.fov * Math.PI / 360) / Math.min(1, this.fit.width / this.fit.height);
+        this.follow_ratio = was_auto ? Math.min(this.orbit.ratio, this.limit(close)) : null;
+        this.auto_suspended = false;
         this.binding = sample.identity;
         this.last_frame = this.host.now();
         this.following = true;
@@ -115,6 +189,7 @@ export class MachineNavigation {
     /** Dead band and exponential easing operate in the uncovered rectangle. */
     private track(): boolean {
         if (!this.fit || !this.subject) return false;
+        if (this.tracking.suspended(this.subject.item, this.binding)) return false;
         const sample = this.tracking.read(this.subject.item);
         const reason = typeof sample === 'string' ? sample : sample.identity !== this.binding ? 'Tool or simulation changed' : null;
         if (reason || typeof sample === 'string') {
@@ -134,13 +209,20 @@ export class MachineNavigation {
             return true;
         }
         const projected = tip.clone().project(eye.camera);
+        const insets = this.insets();
         const x = ((projected.x + 1) * (this.fit.width + eye.covered_px) / this.fit.width - 1);
-        const offset = Math.max(Math.abs(x), Math.abs(projected.y));
+        const offset = Math.max(Math.abs(x - insets.left / this.fit.width), Math.abs(projected.y + insets.top / this.fit.height));
         const outside = !Number.isFinite(offset) || offset > 1 || Math.abs(projected.z) > 1;
-        if (sample.paused || (!outside && !eye.is_reduced_motion && offset <= 0.04)) return false;
+        const ease = eye.is_reduced_motion ? 1 : 1 - Math.exp(-dt / 0.09);
+        const zooming = this.follow_ratio !== null && Math.abs(this.orbit.ratio - this.follow_ratio) > this.follow_ratio * 0.002;
+        if (zooming) this.orbit.ratio = THREE.MathUtils.lerp(this.orbit.ratio, this.follow_ratio!, ease);
+        if (!zooming && (sample.paused || (!outside && !eye.is_reduced_motion && offset <= 0.04))) return false;
         const target = new THREE.Vector3().copy(eye.displayed().target);
-        if (target.distanceToSquared(tip) < 1e-20) return false;
-        target.lerp(tip, outside || eye.is_reduced_motion ? 1 : 1 - Math.exp(-dt / 0.09));
+        const right = new THREE.Vector3(1, 0, 0).applyQuaternion(eye.camera.quaternion);
+        const up = new THREE.Vector3(0, 1, 0).applyQuaternion(eye.camera.quaternion);
+        const wanted = tip.clone().add(inset_shift({ insets, distance: this.fit.distance * this.orbit.ratio, fov_deg: eye.camera.fov, height: this.fit.height, right, up }));
+        if (!zooming && target.distanceToSquared(wanted) < 1e-20) return false;
+        target.lerp(wanted, outside ? 1 : ease);
         this.orbit.pivot = local_point(stage.root, target);
         this.apply();
         return true;
@@ -170,7 +252,7 @@ export class MachineNavigation {
         this.subject = subject;
         this.key = machine_key(subject.workshop, subject.item);
         this.orbit = front();
-        this.ready = this.touched = this.dirty = false;
+        this.ready = this.touched = this.dirty = this.auto_suspended = false;
         this.start(320, previous !== undefined && previous !== subject.bench);
         this.preload(subject.workshop, subject.item);
     }
@@ -203,7 +285,9 @@ export class MachineNavigation {
         clearTimeout(this.wheel_timer);
         const { stage } = this.host;
         if (!this.dirty || !this.ready || !this.fit || !this.subject || this.flight || this.following || !stage.diagonal) return;
-        const { yaw, pitch, ratio, pivot } = this.orbit;
+        const { yaw, pitch } = this.orbit;
+        // The auto camera's distance and aim are not the player's: keep only the angle.
+        const { ratio, pivot } = this.auto && this.host.frame ? { ratio: 1, pivot: null } : this.orbit;
         const point = pivot ?? local_point(stage.root, new THREE.Vector3().copy(this.fit.pose.target));
         if (!point) return;
         const { workshop, item, definition } = this.subject;
@@ -272,7 +356,9 @@ export class MachineNavigation {
     private apply(): void {
         if (!this.fit) return;
         const { eye, stage } = this.host;
-        const goal = compose_machine_pose(this.fit, this.orbit, stage.root);
+        const framed = this.auto_goal();
+        if (framed) this.adopt(framed);
+        const goal = framed ?? compose_machine_pose(this.fit, this.orbit, stage.root);
         const flight = this.flight;
         if (flight) flight.goal = goal;
         else eye.machine(goal, this.orbit.ratio);
@@ -284,13 +370,16 @@ export class MachineNavigation {
     public step(): boolean {
         if (this.following) return this.track();
         const f = this.flight;
-        if (!f || f.serial !== this.serial || !this.fit) return false;
+        if (!f) return this.settle();
+        if (f.serial !== this.serial || !this.fit) return false;
         const t = this.host.eye.is_reduced_motion ? 1 : THREE.MathUtils.clamp((this.host.now() - f.start) / f.duration, 0, 1);
         if (this.moving_focus) {
             const pivot = local_point(this.host.stage.root, this.moving_focus());
             if (pivot) this.orbit.pivot = pivot;
             f.goal = compose_machine_pose(this.fit, this.orbit, this.host.stage.root);
         }
+        const framed = this.auto_goal();
+        if (framed) { this.adopt(framed); f.goal = framed; }
         const pose = blend(f.from, f.goal, t);
         if (f.cross && t > 0 && t < 1) {
             const a = f.from.target, b = f.goal.target;
@@ -336,6 +425,7 @@ export class MachineNavigation {
     public pan(dx: number, dy: number): void {
         if (!this.fit || (!dx && !dy)) return;
         this.interrupt();
+        this.auto_suspended = true;
         const pixel = 2 * this.fit.distance * this.orbit.ratio * Math.tan(this.host.eye.camera.fov * Math.PI / 360) / this.fit.height;
         this.translate(this.fit.right.clone().multiplyScalar(-dx * pixel).addScaledVector(this.fit.up, dy * pixel));
     }
@@ -356,7 +446,8 @@ export class MachineNavigation {
     /** Parallel view planes differ by the radius change along the cursor ray. */
     public wheel(delta: number, mode: number, ray: THREE.Ray, hit?: THREE.Vector3): void {
         if (!this.fit) return;
-        if (!this.following) this.interrupt();
+        if (!this.following) { this.interrupt(); this.auto_suspended = true; }
+        this.follow_ratio = null;
         const pixels = delta * (mode === 1 ? 16 : mode === 2 ? this.fit.height : 1);
         const forward = this.host.eye.camera.getWorldDirection(new THREE.Vector3());
         const depth = hit?.clone().sub(ray.origin).dot(forward);
@@ -390,6 +481,7 @@ export class MachineNavigation {
         if (!this.fit || !contact.toArray().every(Number.isFinite)) return;
         this.interrupt();
         this.before ??= { ...this.orbit };
+        this.auto_suspended = true;
         const { stage, eye } = this.host;
         const { width, height } = this.fit;
         const patch = !points.length || new THREE.Box3().setFromPoints(points).getSize(new THREE.Vector3()).length() < 1e-7;
@@ -409,6 +501,7 @@ export class MachineNavigation {
         if (!this.before) return false;
         this.orbit = this.before;
         this.before = null;
+        this.auto_suspended = false;
         this.measure();
         this.dirty = true;
         this.start(200);
@@ -416,9 +509,10 @@ export class MachineNavigation {
         return true;
     }
 
-    /** Clear even a pending bookmark read. */
+    /** Show the whole machine and clear even a pending bookmark read. */
     public home(): void {
         if (!this.fit) return;
+        this.auto_suspended = true;
         const settled = !this.flight && !this.following && !this.before && !this.orbit.pivot && this.orbit.ratio === 1
             && this.orbit.yaw === 0 && this.orbit.pitch === MACHINE_PITCH_RAD;
         if (settled && this.touched && !this.cache.get(this.key) && !this.dirty) return;

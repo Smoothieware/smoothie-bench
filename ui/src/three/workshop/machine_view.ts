@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 
 // Ours
-import { pendant_for } from '../../workshop/links';
+import { pendant_for, slot_index } from '../../workshop/links';
 import type { Item, ShopEntry, Workshop } from '@shared-types/generated';
 import { fit_distance } from './camera_levels';
 import type { CameraPose } from './camera_levels';
@@ -158,21 +158,37 @@ export function tray_items(items: readonly Item[], catalogue: ReadonlyMap<string
 
 /** Use the same tray contents and order for pointer hits and keyboard navigation. */
 export function machine_tray(shop: Workshop, host: string, catalogue: ReadonlyMap<string, ShopEntry>): Item[] {
-    const machine = catalogue.get(shop.items[host]?.catalogue_id ?? '');
+    const host_item = shop.items[host];
+    if (!host_item) return [];
+    const machine = catalogue.get(host_item.catalogue_id);
     if (!machine) return [];
     const items = Object.values(shop.items).filter((item): item is Item => !!item);
     const loose = tray_items(items, catalogue, machine.size_mm);
-    if (machine.tags.some(tag => tag === 'mill' || tag === 'router')) {
+    const lathe = machine.tags.includes('lathe');
+    if (lathe || machine.tags.some(tag => tag === 'mill' || tag === 'router')) {
         const collet = machine.compat.find(key => key.startsWith('collet:'));
         const cutters = items.filter(item => {
             if (item.kind !== 'tool' || typeof item.location === 'string') return false;
             if (!('surface' in item.location || 'wall' in item.location || 'drawer' in item.location)) return false;
             const tool = catalogue.get(item.catalogue_id);
-            if (!tool?.sim_tool || tool.category !== 'cutting_tools') return false;
+            if (lathe) return !!tool?.sim_tool && tool.category === 'lathe';
+            if (!tool || !(tool.tags?.includes('tool_setter') || (tool.sim_tool && (tool.category === 'cutting_tools' || tool.tags?.includes('tool_probe'))))) return false;
             const required = tool.compat.find(key => key.startsWith('collet:'));
             return !required || !collet || collet === required;
         });
-        loose.push(...cutters.slice(0, TRAY_LIMIT - loose.length));
+        // One of each, the probe and height sensor first: spares must not push a different tool off the tray.
+        const here = slot_index(shop, host_item);
+        const by_catalogue = new Map<string, Item>();
+        for (const cutter of cutters) {
+            const previous = by_catalogue.get(cutter.catalogue_id);
+            // A spare on another bench must not hide the tool delivered beside this machine.
+            if (here !== null && previous && slot_index(shop, previous) === here && slot_index(shop, cutter) !== here) continue;
+            by_catalogue.set(cutter.catalogue_id, cutter);
+        }
+        const one_each = [...by_catalogue.values()];
+        const is_cutter = (item: Item): number => Number(catalogue.get(item.catalogue_id)?.category === 'cutting_tools');
+        one_each.sort((a, b) => is_cutter(a) - is_cutter(b));
+        loose.push(...one_each.slice(0, TRAY_LIMIT - loose.length));
     }
     const pendant = pendant_for(shop, host);
     // Keep the handwheel near the centre, even on a crowded tray.

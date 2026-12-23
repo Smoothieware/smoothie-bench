@@ -20,6 +20,8 @@ describe('board log and ports', () => {
     });
     it('merges late and repeated lines in order and keeps the newest', () => {
         expect(merge_lines([line(2), line(3)], [line(1), line(3)]).map(item => item.seq)).toEqual([1, 2, 3]);
+        expect(merge_lines([line(2), line(1)], [line(4), line(3)])).toEqual([1, 2, 3, 4].map(seq => line(seq)));
+        expect(merge_lines([line(1)], [line(2), line(2, 'new')])).toEqual([line(1), line(2, 'new')]);
         const many = Array.from({ length: LOG_LIMIT + 5 }, (_, index) => line(index));
         expect(merge_lines([], many)).toHaveLength(LOG_LIMIT);
         expect(merge_lines([], many)[0]?.seq).toBe(5);

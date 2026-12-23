@@ -25,11 +25,11 @@ function sandpaper(source: ModelSource, { w, h, d }: Dims): THREE.Group {
     return b.group;
 }
 
-function lathe_bar(source: ModelSource, { w, h, d }: Dims): THREE.Group {
+function lathe_bar(source: ModelSource, { w, h }: Dims): THREE.Group {
     const b = new Builder();
     const n = source.name.toLowerCase();
     const sides = n.includes('hex') ? 6 : n.includes('square') ? 4 : 40;
-    const R = Math.min(w, d) / 2;
+    const R = sides === 4 ? w / Math.SQRT2 : w / 2;
     const geo = new THREE.CylinderGeometry(R, R, h, sides);
     if (sides === 4) geo.rotateY(PI / 4);
     b.add(geo, mat('steel', 0.35, 0.85), 0, 0, 0, 'bar');

@@ -11,6 +11,8 @@ export interface MountedFeeder { lane: number; name: string; is_tray: boolean }
 export const PARTS_PER_FEEDER = 20;
 
 const ID_PREFIX = 'workshop_lane_';
+const LANE_SPACING_MM = 16;
+const LANE_INTERVALS = 7;
 
 /** The feeders mounted on this machine item, ordered by lane. */
 export function mounted_feeders(machine_item_id: string, items: readonly Item[], is_tray: (item: Item) => boolean): MountedFeeder[] {
@@ -24,13 +26,32 @@ export function mounted_feeders(machine_item_id: string, items: readonly Item[],
     return found.sort((a, b) => a.lane - b.lane);
 }
 
-/** Pick point of a lane: a row along the back of the template's board table, machine frame, mm (synthetic). */
-function pick_position(lane: number): [number, number, number] { return [-56 + 16 * lane, 40, -45]; }
+/** Limits for a pickup away from the travel stops, including machines with very short travel. */
+function pickup_limits(axis: MachineDefinition['axes'][number]): [number, number] {
+    const inset = Math.min(1, (axis.max - axis.min) / 4);
+    return [axis.min + inset, axis.max - inset];
+}
 
-function feeder_peripheral(feeder: MountedFeeder): PeripheralDefinition {
+/** Pick point in the machine frame. Shift the whole row so adjacent lanes remain distinct. */
+export function pick_position(lane: number, axes: MachineDefinition['axes']): [number, number, number] {
+    const x = axes.find(axis => axis.axis_id === 'x' && axis.kind === 'linear');
+    const [left, right] = x === undefined ? [-56, 56] : pickup_limits(x);
+    const spacing = Math.min(LANE_SPACING_MM, (right - left) / LANE_INTERVALS);
+    const first = Math.max(left, Math.min(-56, right - spacing * LANE_INTERVALS));
+    const coordinate = (id: 'y' | 'z', preferred: number): number => {
+        const axis = axes.find(candidate => candidate.axis_id === id && candidate.kind === 'linear');
+        if (axis === undefined) return preferred;
+        const [min, max] = pickup_limits(axis);
+        return Math.max(min, Math.min(max, preferred));
+    };
+    return [first + lane * spacing, coordinate('y', 40), coordinate('z', -45)];
+}
+
+/** Converts a fitted item to the simulator's feeder definition. */
+function feeder_peripheral(feeder: MountedFeeder, axes: MachineDefinition['axes']): PeripheralDefinition {
     return {
         type: 'feeder', peripheral_id: `${ID_PREFIX}${feeder.lane}`, name: `${feeder.name} (lane ${feeder.lane + 1})`, attached_to: 'frame',
-        kind: feeder.is_tray ? 'tray' : 'tape', pick_position_mm: pick_position(feeder.lane), part_count: PARTS_PER_FEEDER,
+        kind: feeder.is_tray ? 'tray' : 'tape', pick_position_mm: pick_position(feeder.lane, axes), part_count: PARTS_PER_FEEDER,
         advance_pin: null, advance_s: 0, part_width_mm: null,
     };
 }
@@ -38,8 +59,8 @@ function feeder_peripheral(feeder: MountedFeeder): PeripheralDefinition {
 /** Makes the definition's lane feeders match the mounted items; the machine's own feeders are left alone. True when it changed. */
 export function apply_feeders(definition: MachineDefinition, feeders: readonly MountedFeeder[]): boolean {
     const describe_lanes = (list: readonly PeripheralDefinition[]): string => list.flatMap(entry => entry.type === 'feeder' && entry.peripheral_id.startsWith(ID_PREFIX)
-        ? [`${entry.peripheral_id}|${entry.name}|${entry.kind}`] : []).sort().join('\n');
-    const wanted = feeders.map(feeder_peripheral);
+        ? [`${entry.peripheral_id}|${entry.name}|${entry.kind}|${entry.pick_position_mm.join(',')}`] : []).sort().join('\n');
+    const wanted = feeders.map(feeder => feeder_peripheral(feeder, definition.axes));
     if (describe_lanes(definition.peripherals) === describe_lanes(wanted)) return false;
     definition.peripherals = [...definition.peripherals.filter(entry => !(entry.type === 'feeder' && entry.peripheral_id.startsWith(ID_PREFIX))), ...wanted];
     return true;

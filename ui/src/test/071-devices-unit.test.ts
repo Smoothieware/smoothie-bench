@@ -8,7 +8,7 @@ import {
     add_device, devices_of, duplicate_device, mount_offset_path, remove_device, set_extruder_tool,
 } from '../components/configuration/devices/device_patches';
 import type { DeviceKind } from '../components/configuration/devices/device_patches';
-import { laid_out, with_new_slot } from '../components/configuration/devices/slot_patches';
+import { laid_out, resized_selection, with_new_slot } from '../components/configuration/devices/slot_patches';
 import { apply_patches } from '../stores/definition_patch';
 import type { DefinitionPatch } from '../stores/definition_patch';
 
@@ -97,6 +97,13 @@ describe('device edits', () => {
 });
 
 describe('tool changer slots', () => {
+    it('preserves a zero-numbered probe and skips the unload code when adding a pocket', () => {
+        const slots = with_new_slot(with_new_slot([]));
+        const selection = { numbers: { slot_1: 0, removed: 3 }, unload: 1 };
+        expect(resized_selection(selection, slots)).toEqual({ numbers: { slot_1: 0, slot_2: 2 }, unload: 1 });
+        expect(selection.numbers.removed).toBe(3);
+    });
+
     it('numbers new slots freely and keeps assigned tools when laid out', () => {
         const one = with_new_slot([]);
         expect(one[0]?.slot_id).toBe('slot_1');

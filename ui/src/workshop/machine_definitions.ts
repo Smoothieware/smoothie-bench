@@ -1,6 +1,6 @@
 // Ours
 import type { MachineDefinition } from '@shared-types/generated';
-import type { MachineDefinitionStore } from '../persistence/machine_definition_store';
+import type { MachineDefinitionStore, StoredDefinitionRow } from '../persistence/machine_definition_store';
 import type { ServiceResult } from '../services/result';
 
 /** A definition as the room uses it, with the text that identifies it (equal text, equal machine). */
@@ -16,6 +16,8 @@ export interface DefinitionLoaderDeps {
     read_server: (machine_id: string) => Promise<ServiceResult<MachineDefinition>>;
     store: MachineDefinitionStore | null;
     now: () => number;
+    /** The stored copies if app start already began reading them (`early_reads`), else null. */
+    early_stored?: () => Promise<StoredDefinitionRow[]> | null;
     /** Told once per failed server read (the page says so when that machine is in view). */
     on_failure?: (machine_id: string, message: string) => void;
 }
@@ -66,6 +68,17 @@ export class MachineDefinitionLoader {
         return job;
     }
 
+    /**
+     * Publishes every definition the browser has stored, read in one go and without waiting for machine ids, so a
+     * reopened workshop has its machines before the room is first built. Never replaces a copy already known.
+     */
+    public async preload_stored(): Promise<void> {
+        if (this.deps.store === null) return;
+        for (const { machine_id, definition, text } of await (this.deps.early_stored?.() ?? this.deps.store.load_all())) {
+            if (!this.known.has(machine_id)) this.publish(machine_id, { definition, text, source: 'stored' });
+        }
+    }
+
     /** The machine changed on the server (its revision moved): forget the copy so the next request reads it again. */
     public invalidate(machine_id: string): void {
         this.fetched.delete(machine_id);
@@ -99,7 +112,6 @@ export class MachineDefinitionLoader {
 
     /** Records a definition and tells every listener. */
     private publish(machine_id: string, known: KnownDefinition): void {
-        performance.mark('publish:' + known.source + ':' + machine_id); // TMP-DIAG
         this.known.set(machine_id, known);
         for (const listener of this.listeners) listener(machine_id, known);
     }

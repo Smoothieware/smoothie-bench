@@ -154,9 +154,10 @@ export function listen_in_room(canvas: HTMLCanvasElement, input: RoomInput, opti
     };
     canvas.style.touchAction = 'none';
     const key = (event: KeyboardEvent): void => {
-        if (!owner || (event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]'))) return;
+        if (event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable]')) return;
+        if (!owner && (event.type !== 'keydown' || event.target instanceof Element && event.target.closest(BLOCKING))) return;
         const undo = event.type === 'keydown' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z';
-        if (undo ? cancel_with(null) : input.hand_key?.(event)) {
+        if (undo ? !!owner && cancel_with(null) : input.hand_key?.(event)) {
             event.preventDefault();
             event.stopImmediatePropagation();
         }

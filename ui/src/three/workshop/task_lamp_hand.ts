@@ -31,9 +31,11 @@ export function lamp_head_screen(group: THREE.Object3D | undefined, camera: THRE
 /** The words shown over a lamp's arms and shade. */
 export const LAMP_HINT = 'Drag the lamp to move it; hold Shift to aim the shade; click a lamp to show its rings and knob, which turn one joint each';
 
-/** Texels per metre of the light cast on a desk: coarse while the lamp moves, fine once it rests. */
-const TEXELS_MOVING = 70;
-const TEXELS_RESTING = 220;
+const MOVING_TEXELS = 64;
+const RESTING_TEXELS = 256;
+
+/** The image already bound to each receiver, so a cache hit can leave its texture alone. */
+const displayed = new WeakMap<LampRig, LampPicture>();
 
 /** What the pointer is over on a lamp: a grip that turns one joint, or the body (arms and shade). */
 export interface LampHit { item_id: string; rig: LampRig; point: THREE.Vector3; grip: JointName | null; distance: number }
@@ -69,6 +71,8 @@ export class LampHand {
     private hot: LampRig | null = null;
     /** The words for what the pointer was last over. */
     public hint = LAMP_HINT;
+
+    public constructor(private readonly workshop: () => string = () => 'default') {}
 
     public get is_busy(): boolean { return this.rig !== null; }
     /** The item whose lamp is being dragged. */
@@ -150,7 +154,7 @@ export class LampHand {
         if (this.rig === null) return null;
         const { rig, item_id } = this.rig;
         this.rig = null;
-        save_pose(item_id, rig.pose);
+        save_pose(this.workshop(), item_id, rig.pose);
         return rig;
     }
 
@@ -158,7 +162,7 @@ export class LampHand {
 
     /** Whether enough time has passed to trace again while dragging (the trace is the costly part). */
     public is_trace_due(now: number): boolean {
-        if (now - this.last_trace < 70) return false;
+        if (now - this.last_trace < 80) return false;
         this.last_trace = now;
         return true;
     }
@@ -207,13 +211,22 @@ export function relight_lamp(item_group: THREE.Group, rig: LampRig, room: THREE.
     rig.light.target.updateMatrixWorld();
     const foot = rig.root.getWorldPosition(new THREE.Vector3());
     const frame = frames.find(candidate => foot.x >= candidate.left_x - 0.01 && foot.x <= candidate.left_x + candidate.width + 0.01 && Math.abs(foot.z) <= candidate.depth / 2 + 0.01);
-    if (frame === undefined || Math.abs(frame.height - foot.y) > 0.02) { if (rig.pool !== null) rig.pool.visible = false; return; }
+    const item_id = String((item_group.userData as { item_id?: string }).item_id ?? '');
+    const key = `lamp:${item_id}`;
+    if (frame === undefined || Math.abs(frame.height - foot.y) > 0.02) {
+        lighting?.idle.cancel(key);
+        rig.light.visible = false;
+        if (rig.pool !== null) rig.pool.visible = false;
+        return;
+    }
+    rig.light.visible = true;
     const desk: DeskRect = { x0: frame.left_x, x1: frame.left_x + frame.width, z0: -frame.depth / 2, z1: frame.depth / 2, y: frame.height };
     const source: LampSource = { bulb, axis, cutoff, radius: rig.model.source_r };
     const occluders = desk_occluders(source, desk, occluder_boxes(groups, item_group));
-    const plan = (texels: number): PicturePlan => {
-        const nx = Math.max(8, Math.round(frame.width * texels));
-        const ny = Math.max(8, Math.round(frame.depth * texels));
+    const plan = (fine: boolean): PicturePlan => {
+        const longest = Math.max(frame.width, frame.depth);
+        const nx = fine ? Math.max(32, Math.round(RESTING_TEXELS * frame.width / longest)) : MOVING_TEXELS;
+        const ny = fine ? Math.max(32, Math.round(RESTING_TEXELS * frame.depth / longest)) : MOVING_TEXELS;
         return { nx, ny, key: lamp_picture_key(source, desk, occluders, nx, ny) };
     };
     const trace = ({ nx, ny, key }: PicturePlan): LampPicture => {
@@ -222,43 +235,54 @@ export function relight_lamp(item_group: THREE.Group, rig: LampRig, room: THREE.
         return picture;
     };
     const show = (picture: LampPicture): void => show_pool(rig, room, frame, picture);
-    const fine = plan(is_resting ? TEXELS_RESTING : TEXELS_MOVING);
+    const fine = plan(is_resting);
     if (lighting === undefined) { show(trace(fine)); return; }
-    const item_id = String((item_group.userData as { item_id?: string }).item_id ?? '');
     const ready = lighting.cache.get(fine.key);
     if (ready !== undefined || !is_resting) {
-        lighting.idle.cancel(`lamp:${item_id}`);
+        lighting.idle.cancel(key);
         show(ready ?? trace(fine));
         return;
     }
-    const coarse = plan(TEXELS_MOVING);
+    const coarse = plan(false);
     show(lighting.cache.get(coarse.key) ?? trace(coarse));
-    lighting.idle.schedule(`lamp:${item_id}`, () => {
+    lighting.idle.schedule(key, () => {
         // A rebuilt room has a new lamp, which scheduled its own refinement under this key; this one is then gone.
-        if (rig.pool?.parent === null || rig.pool?.parent === undefined) return;
+        if (rig.pool?.parent !== room || !rig.light?.visible || groups.get(item_id) !== item_group) return;
         show(trace(fine));
         lighting.wake();
-    });
+    }, 120);
 }
 
 /** Puts a traced picture on the lamp's pool of light, creating the pool the first time. */
-function show_pool(rig: LampRig, room: THREE.Object3D, frame: BenchFrame, { nx, ny, pixels }: LampPicture): void {
-    const texture = new THREE.DataTexture(pixels, nx, ny, THREE.RGBAFormat);
-    texture.magFilter = THREE.LinearFilter;
-    texture.minFilter = THREE.LinearFilter;
-    texture.colorSpace = THREE.SRGBColorSpace;
-    texture.needsUpdate = true;
+function show_pool(rig: LampRig, room: THREE.Object3D, frame: BenchFrame, picture: LampPicture): void {
+    const { nx, ny, pixels } = picture;
     if (rig.pool === null) {
-        rig.pool = new THREE.Mesh(new THREE.PlaneGeometry(frame.width, frame.depth), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+        rig.pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
         rig.pool.name = 'lamp-pool';
         rig.pool.rotation.x = -Math.PI / 2;
         rig.pool.renderOrder = 1;
         room.add(rig.pool);
     }
     const material = rig.pool.material as THREE.MeshBasicMaterial;
-    material.map?.dispose();
-    material.map = texture;
-    material.needsUpdate = true;
+    const previous = displayed.get(rig);
+    if (previous !== picture) {
+        const map = material.map;
+        if (map instanceof THREE.DataTexture && previous?.nx === nx && previous.ny === ny) {
+            map.image.data = pixels;
+            map.needsUpdate = true;
+        } else {
+            map?.dispose();
+            const texture = new THREE.DataTexture(pixels, nx, ny, THREE.RGBAFormat);
+            texture.magFilter = THREE.LinearFilter;
+            texture.minFilter = THREE.LinearFilter;
+            texture.colorSpace = THREE.SRGBColorSpace;
+            texture.needsUpdate = true;
+            material.map = texture;
+            material.needsUpdate = true;
+        }
+        displayed.set(rig, picture);
+    }
     rig.pool.visible = true;
+    rig.pool.scale.set(frame.width, frame.depth, 1);
     rig.pool.position.set(frame.left_x + frame.width / 2, frame.height + 0.0012, 0);
 }

@@ -1,6 +1,6 @@
 // External
 import { defineStore } from 'pinia';
-import { onScopeDispose, reactive, ref } from 'vue';
+import { onScopeDispose, reactive, ref, watch } from 'vue';
 
 // Ours
 import type { SdEntry } from '@shared-types/generated';
@@ -98,6 +98,11 @@ export const use_workshop_programs = defineStore('workshop_programs', () => {
             for (const row of rows ?? []) if (!known(row.draft_id)) add(recover_draft(row));
         })().finally(() => { hydration = null; });
         return hydration;
+    }
+
+    /** Resolves when the running card operation ends. */
+    function idle(state: ProgramCard): Promise<void> {
+        return new Promise(resolve => { watch(() => state.busy, () => resolve(), { once: true, flush: 'sync' }); });
     }
 
     /** One card operation at a time, also across laptop close and reopen. Answers false when the card is busy. */
@@ -348,7 +353,10 @@ export const use_workshop_programs = defineStore('workshop_programs', () => {
     }
 
     /** Uploads a file from the computer straight to the card. A name already there needs an explicit Replace. */
-    function upload(id: string, file: File): Promise<boolean> {
+    async function upload(id: string, file: File): Promise<boolean> {
+        // The player already chose the file: a listing still running delays it and must not lose it.
+        const state = card(id);
+        while (state.busy) await idle(state);
         return run(id, async state => {
             state.replacement = null;
             const problem = name_problem(file.name);

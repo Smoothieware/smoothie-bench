@@ -3,10 +3,12 @@ import * as THREE from 'three';
 
 // Ours
 import type { Drive, Mechanism } from './models/kit';
+import { bench_sound } from '../../sound';
 
 /** Per-item working state of the moving parts of detailed models (keys, knobs, wheels, hinges, jaws). */
 interface Follower { node: THREE.Object3D; drive: Drive; base: number }
-interface Moving { node: THREE.Object3D; mech: Mechanism; base: number; value: number; target: number; rebound: boolean; followers: Follower[]; dir: number }
+interface Travel { from: number; to: number; began: number; duration: number }
+interface Moving { node: THREE.Object3D; mech: Mechanism; base: number; value: number; target: number; rebound: boolean; followers: Follower[]; dir: number; travel?: Travel }
 
 const AXES = { x: 0, y: 1, z: 2 } as const;
 
@@ -112,6 +114,7 @@ export class Mechanisms {
     private actuate(moving: Moving[], part: Moving, reverse = false): void {
         const { mech } = part;
         if (mech.kind === 'press') {
+            if (!part.rebound) bench_sound.play('key_contact');
             part.target = -mech.depth;
             part.rebound = true;
             if (mech.toggle_slide) {
@@ -159,6 +162,7 @@ export class Mechanisms {
     /** One frame of easing; true while anything still moves. */
     public step(meshes: ReadonlyMap<string, THREE.Object3D>, is_instant: boolean): boolean {
         let is_moving = false;
+        const now = performance.now();
         for (const [item_id, parts] of this.live) {
             if (!meshes.has(item_id)) {
                 this.live.delete(item_id);
@@ -167,7 +171,11 @@ export class Mechanisms {
             for (const part of parts) {
                 const left = part.target - part.value;
                 if (left !== 0) {
-                    part.value = is_instant || Math.abs(left) < 1e-4 ? part.target : part.value + left * (part.mech.kind === 'press' ? 0.5 : 0.25);
+                    if (part.mech.kind === 'hinge' || part.mech.kind === 'slide') {
+                        this.travel(part, now, is_instant);
+                    } else {
+                        part.value = is_instant || Math.abs(left) < 1e-4 ? part.target : part.value + left * (part.mech.kind === 'press' ? 0.5 : 0.25);
+                    }
                     write(part.node, part.mech, part.base + part.value);
                     drive_followers(part);
                     is_moving = true;
@@ -179,5 +187,21 @@ export class Mechanisms {
             }
         }
         return is_moving;
+    }
+
+    private travel(part: Moving, now: number, instant: boolean): void {
+        const { mech, target } = part;
+        if (mech.kind !== 'hinge' && mech.kind !== 'slide') return;
+        if (part.travel?.to !== target) {
+            const range = mech.kind === 'hinge' ? mech.open_rad - mech.closed_rad : mech.travel;
+            const duration = (mech.kind === 'hinge' ? 320 : 220) * Math.abs((target - part.value) / (range || 1));
+            part.travel = { from: part.value, to: target, began: now, duration };
+        }
+        const { from, began, duration } = part.travel;
+        const t = instant || duration === 0 ? 1 : Math.min(1, (now - began) / duration);
+        part.value = t === 1 ? target : from + (target - from) * (t * t * (3 - 2 * t));
+        if (t !== 1) return;
+        delete part.travel;
+        if (mech.kind === 'hinge' && target === mech.closed_rad && !document.hidden) bench_sound.play('door_latch');
     }
 }

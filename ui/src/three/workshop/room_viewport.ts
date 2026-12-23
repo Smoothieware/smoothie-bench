@@ -74,10 +74,16 @@ export class RoomViewport {
         else { this.ring.visible = false; renderer.render(scene, eye.camera); }
     }
 
-    /** Capture the exact presentation used by the room. */
-    public photo(): string {
+    /** Capture the exact presentation used by the room (a PNG unless asked otherwise, full size unless `width` is less). */
+    public photo(type = 'image/png', width?: number): string {
         this.draw();
-        return this.host.canvas.toDataURL('image/png');
+        const { canvas } = this.host;
+        if (width === undefined || width >= canvas.width) return canvas.toDataURL(type, 0.75);
+        // Scaled down in the same task, before the drawing buffer is cleared.
+        const small = document.createElement('canvas');
+        small.width = width; small.height = Math.round(canvas.height * width / canvas.width);
+        small.getContext('2d')?.drawImage(canvas, 0, 0, small.width, small.height);
+        return small.toDataURL(type, 0.75);
     }
 
     /** Release the offscreen buffers before the renderer. */

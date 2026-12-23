@@ -1,8 +1,9 @@
 // Ours
-import type { Item } from '@shared-types/generated';
+import type { Item, MachineMount } from '@shared-types/generated';
 import { download_drawing, lay_out_drawing } from './drawing_png';
 import { height_sentence, tops_under } from './height_check';
 import { session_of_machine, type MachineAccess } from './machine_contents';
+import { pocket_note, tooling_change } from './machine_tooling';
 import { workpiece_id_of } from './machine_work';
 
 /** g/cm³ of the filaments the shop sells, as in the material table. */
@@ -29,17 +30,29 @@ export function use_machine_instruments({ services, items, catalogue, problem }:
     const session_of = (machine: Item): Promise<string | null> => session_of_machine(services, machine);
 
     /** A fitted hot-end nozzle or filament spool changes the printer: its diameter or material goes into the machine definition. */
-    async function fit_to_definition(machine: Item, part: Item): Promise<string | null> {
+    async function fit_to_definition(machine: Item, part: Item, taken_from?: MachineMount): Promise<string | null> {
         const entry = catalogue.value.find(candidate => candidate.id === part.catalogue_id);
         const machine_id = typeof machine.kind !== 'string' && 'machine' in machine.kind ? machine.kind.machine.machine_id : null;
         if (entry === undefined || machine_id === null) return null;
         const diameter = entry.subcategory === 'hot_end' && entry.tags.includes('nozzle') ? Number(/(\d+(?:\.\d+)?) mm/.exec(entry.name)?.[1]) : Number.NaN;
         const material = entry.compat.find(tag => tag.startsWith('material:'))?.slice('material:'.length);
         const density = material !== undefined && entry.compat.some(tag => tag.startsWith('spool:')) ? FILAMENT_DENSITY[material] : undefined;
-        if (!Number.isFinite(diameter) && density === undefined) return null;
+        const mount = taken_from ?? (typeof part.location !== 'string' && 'on_machine' in part.location ? part.location.on_machine.mount : null);
+        const pocket = mount !== null && typeof mount === 'object' && 'changer_slot' in mount ? mount.changer_slot.n : null;
+        const is_tooling = entry.tags.includes('tool_setter') || pocket !== null;
+        if (!Number.isFinite(diameter) && density === undefined && !is_tooling) return null;
         const stored = await services.definitions.get(machine_id);
         if (!stored.is_ok) { problem.value = stored.error; return null; }
         const { definition, revision } = stored.value;
+        if (pocket !== null) return pocket_note({ definition, entry, number: pocket });
+        if (is_tooling) {
+            const host = catalogue.value.find(candidate => candidate.id === machine.catalogue_id);
+            const changed = mount === null || host === undefined ? null : tooling_change(definition, entry, mount, host.size_mm, taken_from === undefined);
+            if (changed === null) return null;
+            const saved = await services.definitions.save({ definition, revision });
+            if (!saved.is_ok) { problem.value = saved.error; return null; }
+            return machine.state.powered ? `${changed} The running machine takes it at its next power-on.` : changed;
+        }
         const extruder = definition.peripherals.find(peripheral => peripheral.type === 'extruder');
         if (extruder === undefined) return null;
         let changed: string;

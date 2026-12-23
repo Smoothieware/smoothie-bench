@@ -27,8 +27,8 @@ import { room_orbit_target, type RoomOrbitTarget } from './room_orbit_target';
 import { hover_words } from './hover_words';
 import type { WorkshopSceneEvents } from './scene_events';
 import { DIAL_FEED } from './panel_dial';
-import { START, STOP } from './operator_panel';
-import { PAGE_POINTS } from '../../workshop/override_dial';
+import { LIGHT, PAUSE } from './operator_panel';
+import { PAGE_POINTS, dial_label } from '../../workshop/override_dial';
 import type { DialGesture } from './panel_dial_gesture';
 
 /** What the pointer handlers read and change in the room; the scene supplies it, so the handlers never reach into its fields. */
@@ -36,6 +36,8 @@ export interface ScenePointerHost {
     readonly canvas: HTMLCanvasElement;
     readonly events: WorkshopSceneEvents;
     readonly eye: RoomCamera;
+    readonly instrument: import('./component_label').ComponentLabel;
+    readonly tray: import('./pendant_tray').PendantTray;
     readonly beds: WorkBeds;
     readonly drawers: DrawerControl;
     readonly dials: DialGesture;
@@ -78,32 +80,40 @@ export class ScenePointer {
     /** The feed dial under the pointer: the keys act on it. */
     private dial_under: string | null = null;
     /** The push button held down, and where it rests. */
-    private pushed: { node: THREE.Object3D; rest_z: number } | null = null;
+    private pushed: (() => void) | null = null;
 
     public constructor(private readonly h: ScenePointerHost) {}
 
     /** A panel push button travels 1 mm into its bezel while it is held. */
-    private push(item_id: string, name: string): void {
+    private push(hit: RoomHit): void {
         this.release_push();
-        const node = this.h.item_meshes.get(item_id)?.getObjectByName(name)?.parent;
-        if (!node) return;
-        this.pushed = { node, rest_z: node.position.z };
-        node.position.z -= 0.001;
-        this.h.gate.wake();
+        const face = hit.face;
+        if (face instanceof THREE.Mesh && !face.matrixAutoUpdate && hit.panel?.startsWith('button:')) {
+            this.pushed = depress_face(face, this.h.raycaster.ray.direction);
+        } else if (hit.mesh === LIGHT || hit.mesh === PAUSE || hit.mesh === 'power') {
+            const node = face?.parent;
+            if (!node) return;
+            const rest = node.position.z;
+            this.pushed = () => { node.position.z = rest; };
+            node.position.z -= .001;
+        }
+        if (this.pushed) this.h.gate.wake();
     }
 
     public release_push(): void {
-        if (this.pushed) { this.pushed.node.position.z = this.pushed.rest_z; this.pushed = null; this.h.gate.wake(); }
+        if (this.pushed) { this.pushed(); this.pushed = null; this.h.gate.wake(); }
     }
 
     /** Keys for the dial under the pointer: arrows step by 1, Page keys by 5, Home restores 100%, Escape cancels. True when used. */
     public key(event: KeyboardEvent): boolean {
+        if (event.type !== 'keydown') return false;
         const id = this.dial_under;
         if (id === null) return false;
         const step = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: PAGE_POINTS, PageDown: -PAGE_POINTS }[event.key];
         if (step !== undefined) return this.h.dials.step(id, step);
         if (event.key === 'Home') return this.h.dials.reset(id);
-        if (event.key === 'Escape') { this.h.dials.cancel(); return true; }
+        if (event.key === 'Enter') { this.h.dials.enter(id); return true; }
+        if (event.key === 'Escape') { this.dial_under = null; this.h.dials.cancel(); return true; }
         return false;
     }
 
@@ -132,8 +142,12 @@ export class ScenePointer {
             if (pressed !== null) { this.h.canvas.style.cursor = CURSORS.grabbing; return; }
         }
         const hit = this.h.pick();
+        if (this.h.view?.kind === 'machine' && hit?.point && this.h.tray.press(this.h.item_meshes.get(hit.id), hit.mesh, hit.point, event)) {
+            this.h.events.on_pendant_lift?.();
+            return;
+        }
         if (hit?.mesh === DIAL_FEED) { this.h.dials.press(hit.id, event); return; }
-        if (hit && (hit.mesh === START || hit.mesh === STOP)) this.push(hit.id, hit.mesh);
+        if (hit) this.push(hit);
         if (!this.h.view && this.begin_room_orbit(event, hit)) return;
         // The machine in view is the stage: it is not picked up or moved.
         if (hit !== null && hit.id !== this.h.view?.item_id && !(this.h.view && this.h.workshop_items[hit.id]?.kind === 'pendant')) {
@@ -186,10 +200,11 @@ export class ScenePointer {
         const sample = hit?.surface ? this.h.parts.inspect(hit.surface) : null;
         const table = !this.h.view && !prop && !hit && this.h.table_under_pointer() >= 0;
         if (table) this.h.canvas.style.cursor = CURSORS.point;
-        const words = hover_words({
+        const words = hit?.mesh === DIAL_FEED ? 'Feed · ' + dial_label(this.h.dials.state(hit.id).confirmed) + ' · drag or use arrows' : hover_words({
             is_table: table, sample, is_stage, hit, prop_hint: prop === null ? null : this.h.world.props.hint(prop),
             is_free_camera: this.h.navigation.mode === 'free', hint: h => this.h.picking.hint(h, is_core, is_stage),
         });
+        if (this.h.instrument.target(is_stage ? hit : null, false)) return;
         this.h.events.on_hint?.(words === null ? null : { text: words, x: event.clientX - rect.left, y: event.clientY - rect.top });
         const id = is_stage ? null : (hit?.id ?? null);
         if (id === this.h.hovered) return;
@@ -200,6 +215,7 @@ export class ScenePointer {
 
     public pointer_move(event: PointerEvent): void {
         if (this.h.dials.is_busy) { this.h.dials.move(event); return; }
+        if (this.h.view?.kind === 'machine') { this.h.set_ray(event); if (this.h.tray.move(this.h.raycaster.ray, event) || this.h.rail.drag(event)) return; }
         if (this.h.orbit.move(event, (dx, dy) => {
             this.h.inspection.clear();
             if (this.h.view === null && this.room_target) {
@@ -232,6 +248,8 @@ export class ScenePointer {
     public pointer_up(event: PointerEvent): void {
         if (event.button !== 0) return;
         this.release_push();
+        if (this.h.tray.finish(id => this.h.events.on_item_click(id, false, 'core'))) return;
+        if (this.h.rail.release()) return;
         if (this.h.dials.is_busy) { this.h.dials.up(event); return; }
         if (this.h.orbit.finish(event, pressed => {
             this.h.set_ray(event);
@@ -245,6 +263,8 @@ export class ScenePointer {
                 }
                 return;
             }
+            if (!hit && this.h.instrument.dismiss()) return;
+            this.h.instrument.target(hit, true);
             this.h.inspection.click(hit, event);
             if (hit && hit.id === this.h.view?.item_id) this.h.picking.activate(hit, { shift: event.shiftKey, stage: true });
             else if (hit && this.h.workshop_items[hit.id]?.kind === 'pendant') this.h.events.on_item_click(hit.id, false, 'core');
@@ -281,4 +301,16 @@ export class ScenePointer {
         const group = this.h.item_meshes.get(item_id);
         return group === undefined || !this.h.raycaster.ray.intersectsBox(new THREE.Box3().setFromObject(group).expandByScalar(0.08));
     }
+}
+
+/** Authored machine caps use millimetres and their local Z normal. Keep the original transform exact. */
+export function depress_face(mesh: THREE.Mesh, direction: THREE.Vector3): () => void {
+    const rest = mesh.matrix.clone();
+    const geometry = mesh.geometry;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const depth = geometry.boundingBox?.getSize(new THREE.Vector3()).z ?? 0;
+    const sign = new THREE.Vector3(0, 0, 1).transformDirection(mesh.matrixWorld).dot(direction) < 0 ? -1 : 1;
+    mesh.matrix.multiply(new THREE.Matrix4().makeTranslation(0, 0, sign * Math.min(1, depth / 2)));
+    mesh.matrixWorldNeedsUpdate = true;
+    return () => { mesh.matrix.copy(rest); mesh.matrixWorldNeedsUpdate = true; };
 }

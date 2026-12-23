@@ -15,6 +15,7 @@ import type { SurfaceSampler } from './tile_seams';
 import { ColumnProjection, NO_TOP_LEVEL } from './column_projection';
 import { TilePlaneBatch } from './tile_planes';
 import { TileResidency } from './tile_residency_state';
+import { ViewClip } from './view_clip';
 import type { ResidencyHost } from './tile_residency_state';
 
 import { DEFAULT_MATERIAL_COLOR, is_wood, material_color } from './stock_color';
@@ -73,9 +74,6 @@ const RETIRED_DROP_MM = 0.01;
 const DECIMATION_PERIOD_MS = 100;
 /** Most tiles rebuilt per frame for a decimation change (keeps frames short while zooming). */
 const DECIMATION_BUDGET = 48;
-/** Scratch normal for the layer-view clip plane (Plane.set copies it). */
-const CLIP_NORMAL = new Vector3();
-
 /**
  * The workpiece in the 3D view: one mesh pair per tile column (`u/v` or `u/v@level`), updated in place, with
  * seams between levels, geomorph on level changes and client decimation (plan 12 AR-22). `root` lives in the
@@ -115,8 +113,7 @@ export class WorkpieceView {
     private readonly residency_host: ResidencyHost;
     private readonly level_materials: Map<number, MeshStandardMaterial> = new Map();
     /** Layer view: material above this part-frame height is hidden (`null`: everything shown). */
-    private clip_height_mm: number | null = null;
-    private readonly clip_plane: Plane = new Plane(new Vector3(0, 0, -1), 0);
+    public readonly clip = new ViewClip();
 
     /** Creates an empty view. */
     public constructor() {
@@ -387,31 +384,43 @@ export class WorkpieceView {
      * can be inspected layer by layer; `null` shows everything. The cut follows the workpiece when the bed moves.
      */
     public set_clip_height(height_mm: number | null): void {
-        this.clip_height_mm = height_mm !== null && Number.isFinite(height_mm) ? height_mm : null;
-        const planes = this.clip_height_mm === null ? [] : [this.clip_plane];
+        this.clip.set_height(height_mm);
+        this.apply_clip();
+        for (const tile of this.tiles.values()) tile.set_cap(this.clip.height_mm);
+    }
+
+    /** Section gauge (`ViewClip.set_section`, local frame); the inspection overlay draws its exact cap. */
+    public set_section(section: { axis: 0 | 1 | 2; local_mm: number; keep_positive: boolean } | null): void {
+        this.clip.set_section(section);
+        this.apply_clip();
+        for (const tile of this.tiles.values()) tile.set_cap(null);
+    }
+
+    private apply_clip(): void {
+        const planes = this.clip.planes();
         for (const material of [this.material, ...this.level_materials.values()]) {
+            const count = material.clippingPlanes?.length ?? 0;
             material.clippingPlanes = planes;
-            material.needsUpdate = true;
+            if (count !== planes.length) material.needsUpdate = true; // the plane itself moves in place
         }
         this.update_clip_plane();
-        for (const tile of this.tiles.values()) tile.set_cap(this.clip_height_mm);
     }
 
     /** Current layer view height, part frame mm (`null`: off). */
     public get clip_height(): number | null {
-        return this.clip_height_mm;
+        return this.clip.height_mm;
     }
 
-    /** The world-space clipping plane while the layer view is on (as of the last frame or height change). */
+    /** The world-space clipping plane while a cut is on (as of the last frame or change). */
     public get clip_plane_world(): Plane | null {
-        return this.clip_height_mm === null ? null : this.clip_plane;
+        return this.clip.is_on ? this.clip.world : null;
     }
 
-    /** Moves the world-space clipping plane to the layer height in the workpiece's current pose. */
+    /** Moves the world-space clipping plane to the cut in the workpiece's current pose. */
     private update_clip_plane(): void {
-        if (this.clip_height_mm === null) return;
+        if (!this.clip.is_on) return;
         this.root.updateWorldMatrix(true, false);
-        this.clip_plane.set(CLIP_NORMAL.set(0, 0, -1), this.clip_height_mm).applyMatrix4(this.root.matrixWorld);
+        this.clip.update(this.root.matrixWorld);
     }
 
     /** Shows or hides the resolution map: tiles tinted by their level instead of the stock colour. */
@@ -465,7 +474,7 @@ export class WorkpieceView {
     /** Reuse a known surface hit from the workshop's raycast. */
     public sample_at(world: Vector3): WorkpieceHover | null {
         const point = this.root.worldToLocal(world.clone());
-        if (this.clip_height_mm !== null && point.z > this.clip_height_mm) return null;
+        if (this.clip.hides(point)) return null;
         const entry = this.index.at(point.x, point.y);
         if (entry === undefined) return null;
         const column = entry.column;
@@ -494,7 +503,7 @@ export class WorkpieceView {
         if (material === undefined) {
             material = install_geomorph(new MeshStandardMaterial({
                 color: level < 0 ? 0x41c8ed : LEVEL_COLORS[level], roughness: 0.8, metalness: 0, side: DoubleSide,
-                clippingPlanes: this.clip_height_mm === null ? [] : [this.clip_plane],
+                clippingPlanes: this.clip.planes(),
             }), this.clock);
             this.level_materials.set(level, material);
         }
@@ -525,7 +534,7 @@ export class WorkpieceView {
                 morph_t0: morph === null ? NO_MORPH_T0 : morph.t0_ms,
                 palette: this.palette,
             });
-            tile.set_cap(this.clip_height_mm);
+            tile.set_cap(this.clip.height_mm);
             tile.set_material(this.material_for(column));
             this.residency.built(key, tile.bytes, this.clock.value);
         }

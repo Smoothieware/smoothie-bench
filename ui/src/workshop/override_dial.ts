@@ -192,3 +192,17 @@ export interface SpindleOverrideAdapter {
     read_percent(): number | null;
     write_percent(percent: number): string;
 }
+
+/** Prepare an absolute change only for a matching profile with a readable independent override. */
+export function spindle_change(adapter: SpindleOverrideAdapter | null, input: {
+    board_id: string; percent: number; serial: number; now_ms: number; last_sequence: number;
+}): { step: DialStep; command: string | null } | null {
+    if (!adapter || adapter.board_id !== input.board_id || typeof adapter.read_percent !== 'function'
+        || typeof adapter.write_percent !== 'function' || !Number.isInteger(adapter.min_percent)
+        || !Number.isInteger(adapter.max_percent) || adapter.min_percent > adapter.max_percent || !Number.isFinite(input.percent)) return null;
+    const confirmed = adapter.read_percent();
+    if (confirmed === null || !Number.isFinite(confirmed)) return null;
+    const proposed = Math.max(adapter.min_percent, Math.min(adapter.max_percent, Math.round(input.percent)));
+    const step = commit({ kind: 'editing', confirmed, proposed, serial: input.serial, pointer: null, last_input_ms: input.now_ms }, input);
+    return { step, command: step.state.kind === 'pending' ? adapter.write_percent(step.state.target) : null };
+}

@@ -10,7 +10,7 @@ import { createMemoryHistory, createRouter } from 'vue-router';
 // Ours
 import type { MachineDefinition, MachineSummary, ValidationReport } from '@shared-types/generated';
 import DefinitionPreviewViewport from '../components/configuration/DefinitionPreviewViewport.vue';
-import { PREVIEW_DELAY_MS, preview_sliders } from '../components/configuration/preview_joints';
+import { PREVIEW_DELAY_MS, preview_sliders, preview_values } from '../components/configuration/preview_joints';
 import { BUILDER_SECTIONS, section_badges, section_of_path } from '../components/configuration/section_registry';
 import ConfigurationPage from '../pages/ConfigurationPage.vue';
 import type { DefinitionDraft, EditorStorage } from '../persistence/editor_storage';
@@ -124,6 +124,17 @@ describe('section registry', () => {
 
     it('should offer sliders only for moving joints with limits, inside them', () => {
         expect(preview_sliders(machine, { x: 999 })).toEqual([{ joint_id: 'x', min: -10, max: 300, value: 300 }]);
+    });
+
+    it('keeps constant table translations while jogging the carriage', () => {
+        const definition = structuredClone(machine);
+        for (const value of [-150, -100, -90]) {
+            definition.tree.joints.push({
+                joint_id: String(value), parent_link: 'base', kind: 'prismatic',
+                axis_in_parent: [1, 0, 0], limits: null, scale: 2, offset: 5, value_source: { constant: { value } },
+            });
+        }
+        expect(preview_values(definition, preview_sliders(definition, { x: 12 }))).toEqual([12, 0, -295, -195, -175]);
     });
 });
 

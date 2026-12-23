@@ -24,6 +24,7 @@ export class TileRequestQueue {
     public constructor(
         private readonly request: (tile: string) => boolean,
         private readonly request_batch?: (tiles: string[]) => boolean,
+        private readonly live = false,
     ) {}
 
     /** Number of requests in flight (a batched read counts once), including reads draining from an older generation. */
@@ -75,7 +76,7 @@ export class TileRequestQueue {
             next_ms = Math.min(next_ms, this.cooldown.get(tile) ?? now);
             if (next_ms - now <= FETCH_INTERVAL_MS) break;
         }
-        if (Number.isFinite(next_ms)) this.timer = setTimeout(() => this.pump(), Math.max(FETCH_INTERVAL_MS, next_ms - now));
+        if (Number.isFinite(next_ms)) this.timer = setTimeout(() => this.pump(), Math.max(this.live ? 12 : FETCH_INTERVAL_MS, next_ms - now));
     }
 
     private pump(): void {
@@ -86,7 +87,7 @@ export class TileRequestQueue {
         }
         while (this.request_batch !== undefined && this.slots < MAX_IN_FLIGHT) {
             const ready = [...this.pending].filter(tile => !this.active.has(tile) && !this.cooldown.has(tile));
-            if (ready.length < BATCH_THRESHOLD) break;
+            if (ready.length < (this.live ? 2 : BATCH_THRESHOLD)) break;
             this.launch_batch(ready.slice(0, BATCH_MAX_TILES), now);
         }
         for (const tile of this.pending) {

@@ -47,7 +47,7 @@ function problem(error: ServiceError): WorkpieceProblem {
  * cursor, and the throttled tile fetching (coalesced, at most `MAX_IN_FLIGHT` requests, one pass every
  * `FETCH_INTERVAL_MS`). Changes arrive over the WebSocket; polling the journal covers a down socket.
  */
-export function create_workpiece_tracker() {
+export function create_workpiece_tracker(live = false) {
     const summary = shallowRef<WorkpieceSummary | null>(null);
     const last_create = shallowRef<WorkpieceCreate | null>(null);
     /** The stock being edited in the machine builder, for the preview picture. */
@@ -80,7 +80,7 @@ export function create_workpiece_tracker() {
     const layers: Map<string, LoadedTile> = new Map();
     const layer_tiles: Map<string, Set<string>> = new Map();
     const columns: Map<string, TileColumn> = new Map();
-    const tile_requests = new TileRequestQueue(start_fetch, start_batch_fetch);
+    const tile_requests = new TileRequestQueue(start_fetch, start_batch_fetch, live);
     const retries: Map<string, number> = new Map();
     let updates: WorkpieceUpdates = { is_cleared: false, columns: new Map() };
 
@@ -588,12 +588,12 @@ export function create_workpiece_tracker() {
     function queued_count(): number {
         return tile_requests.size;
     }
-
     return {
         summary, materials, last_create, edited_stock, estimate, is_estimating, is_busy, last_problem, revision, column_count, in_flight_count,
         origin_mm, has_workpiece, removed_ratio,
         start, stop, apply_summary, create, reset, remove, remove_body, request_estimate, export_url, take_updates, get_column,
         queued_count, handle_changes, refresh_tiles,
+        display_version: (): number | null => recovery === null && known_epoch !== null && tile_requests.size === 0 ? cursor : null,
     };
 }
-export const use_workpiece_store = defineStore('workpiece', create_workpiece_tracker);
+export const use_workpiece_store = defineStore('workpiece', () => create_workpiece_tracker());

@@ -21,10 +21,11 @@ describe('pendant map', () => {
         expect(press('start_pause', false, CONTEXT, {}).lines).toEqual([]);
         expect(press('start_pause', false, { ...CONTEXT, play_line: 'play /sd/a.gcode' }, {}).lines).toEqual(['play /sd/a.gcode']);
     });
-    it('steps feed and spindle by 10 within 10 to 1000', () => {
+    it('steps feed within range and never uses extrusion or laser scaling for spindle speed', () => {
         expect(press('feed_up', false, CONTEXT, {}).context.feed).toBe(110);
         expect(press('feed_down', false, { ...CONTEXT, feed: 10 }, {}).context.feed).toBe(10);
-        expect(press('spindle_up', false, { ...CONTEXT, spindle: 1000 }, {}).context.spindle).toBe(1000);
+        expect(press('spindle_up', false, CONTEXT, {}).lines).toEqual([]);
+        expect(press('spindle_down', false, CONTEXT, {}).lines).toEqual([]);
         expect(press('feed_up', false, CONTEXT, {}).lines).toEqual(['M220 S110']);
     });
     it('toggles the spindle and switches the wheel mode', () => {

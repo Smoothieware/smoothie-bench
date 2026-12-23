@@ -12,6 +12,8 @@ def run(w) -> None:
     w.order([mill_id])
     w.open_parcels()
     mill = w.item(mill_id)
+    # Unpacking creates the machine and attaches its board in later requests; a switch pressed before that starts no board.
+    w.wait("the mill to get its board", lambda: w.items()[mill]["kind"]["machine"]["board_ids"], 120)
     w.select(mill)
     page.click("[data-testid=item-power]")
     w.wait("the mill to run on the firmware", lambda: w.session() and board(w)["status"]["state"] == "running", 600)

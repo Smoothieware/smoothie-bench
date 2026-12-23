@@ -32,7 +32,7 @@ export function pulse_level(time_s: number, is_reduced_motion: boolean): number 
 }
 
 const SYMBOL: Record<MachinePhase, string> = {
-    off: '○', fault: '✕', starting: '…', no_data: '?', waiting: '⏸', paused: '⏸', caution: '!', running: '▶', ready: '✓',
+    off: '○', fault: '✕', starting: '…', no_data: '?', waiting: '⌛', paused: '⏸', caution: '!', running: '▶', ready: '✓',
 };
 /** The printed symbol that distinguishes phases when motion and colour are reduced. */
 export function phase_symbol(phase: MachinePhase): string { return SYMBOL[phase]; }
@@ -42,6 +42,7 @@ export function phase_symbol(phase: MachinePhase): string { return SYMBOL[phase]
  * only and never allocates. Returns true while the lamp pulses and needs another frame.
  */
 export function apply_phase(tower: THREE.Object3D, phase: MachinePhase, options: { time_s: number; is_reduced_motion: boolean }): boolean {
+    draw_symbol(tower, phase);
     const plan = lamp_plan(phase);
     const level = plan.pulses ? pulse_level(options.time_s, options.is_reduced_motion) : 1;
     for (const lamp of Object.keys(LENS_NAME) as Lamp[]) {
@@ -84,10 +85,51 @@ export class TowerLights {
         for (const [item_id, phase] of this.phases) {
             const tower = this.tower_of(item_id);
             if (tower === undefined) continue;
-            if (this.drawn.get(tower) === phase && phase !== 'starting') continue;
+            const changed = this.drawn.get(tower) !== phase;
+            if (phase === 'running' || changed) {
+                const stripe = tower.getObjectByName('running_stripe');
+                if (stripe) {
+                    stripe.visible = phase === 'running' && !this.is_reduced_motion();
+                    if (stripe.visible) {
+                        stripe.position.y = .078 + .017 * ((now_ms % 1200) / 1200);
+                        is_pulsing = true;
+                    }
+                }
+            }
+            if (!changed && phase !== 'starting') continue;
             this.drawn.set(tower, phase);
             is_pulsing = apply_phase(tower, phase, { time_s: now_ms / 1000, is_reduced_motion: this.is_reduced_motion() }) || is_pulsing;
         }
         return is_pulsing;
     }
+}
+
+/** One re-usable faceplate on the tower stem, legible without colour or pulse. */
+function draw_symbol(tower: THREE.Object3D, phase: MachinePhase): void {
+    if (typeof document === 'undefined' || tower.userData.drawn_phase === phase) return;
+    let plate = tower.getObjectByName('phase_plate') as THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | undefined;
+    if (!plate) {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 96;
+        const map = new THREE.CanvasTexture(canvas);
+        map.colorSpace = THREE.SRGBColorSpace;
+        plate = new THREE.Mesh(new THREE.PlaneGeometry(.04, .04), new THREE.MeshBasicMaterial({ map }));
+        plate.position.set(0, .036, .011);
+        plate.name = 'phase_plate';
+        plate.userData.ignore_pick = true;
+        tower.add(plate);
+    }
+    const map = plate.material.map;
+    if (!map) return;
+    const context = (map.image as HTMLCanvasElement).getContext('2d');
+    if (!context) return;
+    context.fillStyle = '#171a20';
+    context.fillRect(0, 0, 96, 96);
+    context.font = 'bold 72px sans-serif';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillStyle = '#fff';
+    context.fillText(phase_symbol(phase), 48, 51);
+    map.needsUpdate = true;
+    tower.userData.drawn_phase = phase;
 }

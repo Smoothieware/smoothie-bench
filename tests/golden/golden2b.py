@@ -48,6 +48,9 @@ def run(w) -> None:
     w.wait("plastic on the plate", lambda: w.pieces()[0]["volume_mm3"] > 0, 900)
     volume = w.steady("the print to finish", lambda: w.pieces()[0]["volume_mm3"])
     w.check(volume > 0.5, "the delta printer deposited onto its plate", volume_mm3=volume)
+    reading = w.pieces()[0]
+    w.check(not reading["milling_removed_mm3"] and reading["milling_tip_part_mm"] is None,
+            "deposition offers no milling chip source", added_mm3=reading["added_mm3"])
     bounds = w.get(f"/sessions/{w.session()}/workpieces/{plate['id']}/material_bounds")
     bed = w.page.locator("[data-testid=temperature-bed]")
     w.wait("the bed temperature field", lambda: bed.is_enabled(), 300)

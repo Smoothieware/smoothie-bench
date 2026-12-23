@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 
 import { Carry } from './carry';
+import { slot_under } from './rack_slots';
 import type { CarryHost, Release } from './carry';
 import { CURSORS } from './cursors';
 import type { Glide } from './glide';
@@ -199,8 +200,10 @@ export class Hand {
         this.drag(event);
         const outcome: Release = !carry.unchanged() || (stationary && before !== preview())
             ? { kind: 'cancel', reason: 'Placement changed' } : carry.release(items);
+        const machine = outcome.kind !== 'mount' ? undefined : this.host.meshes.get(outcome.machine_id);
+        const slot = machine === undefined || items[carry.item_id]?.kind !== 'tool' ? null : slot_under(machine, this.host.aim(event).ray);
         const place = outcome.kind !== 'mount' ? undefined
-            : { ...(carry.bed_place ?? { x_mm: 0, y_mm: 0 }), turn_deg: carry.turn_against(this.host.meshes.get(outcome.machine_id)) };
+            : { ...(carry.bed_place ?? { x_mm: 0, y_mm: 0 }), turn_deg: carry.turn_against(machine), ...(slot === null ? {} : { slot }) };
         this.let_go();
         this.finish(pressed.lead, outcome, place);
         return null;

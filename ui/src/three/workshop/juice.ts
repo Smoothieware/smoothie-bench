@@ -3,6 +3,13 @@ import * as THREE from 'three';
 
 /** One running animation: `at` goes from 0 to 1; returns nothing. */
 interface Tween { start: number; ms: number; at: (t: number) => void }
+export type LandingProfile = 'metal_contact' | 'wood_contact' | 'parcel_contact';
+
+const LANDINGS = {
+    metal_contact: { ms: 75, height: 0.001, compression: 0 },
+    wood_contact: { ms: 100, height: 0.002, compression: 0 },
+    parcel_contact: { ms: 120, height: 0, compression: 0.02 },
+} satisfies Record<LandingProfile, { ms: number; height: number; compression: number }>;
 
 /** Falling with two shrinking bounces: 1 at the start, 0 at rest. */
 export function bounce_height(t: number): number {
@@ -27,15 +34,30 @@ const DUST_COUNT = 14;
  */
 export class Juice {
     private tweens: Tween[] = [];
+    private readonly drops = new Map<THREE.Object3D, { tween: Tween; rest: number }>();
     private readonly puffs = new Set<THREE.Points>();
-    public is_reduced_motion = false;
+    private readonly landings = new Map<THREE.Object3D, { parent: THREE.Object3D; profile: LandingProfile; at: number }>();
+    private reduced = false;
+
+    public get is_reduced_motion(): boolean { return this.reduced; }
+
+    /** Settle current presentation transforms and retire any decorative dust. */
+    public set is_reduced_motion(value: boolean) {
+        this.reduced = value;
+        if (!value) return;
+        for (const tween of this.tweens) tween.at(1);
+        this.dispose();
+    }
 
     public constructor(private readonly scene: THREE.Scene, private readonly clock: () => number = () => performance.now()) {}
 
     /** Advances every animation; true while any is running. */
     public step(): boolean {
-        if (this.tweens.length === 0) return false;
         const now = this.clock();
+        for (const [body, landing] of this.landings) {
+            if (body.parent !== landing.parent || now >= landing.at + LANDINGS[landing.profile].ms) this.landings.delete(body);
+        }
+        if (this.tweens.length === 0) return this.landings.size > 0;
         const running: Tween[] = [];
         for (const tween of this.tweens) {
             const t = Math.min(1, Math.max(0, (now - tween.start) / tween.ms));
@@ -46,9 +68,39 @@ export class Juice {
         return true;
     }
 
-    private run(ms: number, at: (t: number) => void, delay = 0): void {
-        if (this.is_reduced_motion) return;
-        this.tweens.push({ start: this.clock() + delay, ms, at });
+    /** Start a brief presentation movement at an accepted landing. */
+    public land(body: THREE.Object3D, profile: LandingProfile): void {
+        if (!this.reduced && body.parent) this.landings.set(body, { parent: body.parent, profile, at: this.clock() });
+    }
+
+    /** Apply rebounds only during rendering, then restore the matrices used for picking and placement. */
+    public draw(render: () => void): void {
+        if (this.landings.size === 0) { render(); return; }
+        const now = this.clock();
+        const restore: { body: THREE.Object3D; y: number; sy: number }[] = [];
+        for (const [body, landing] of this.landings) {
+            if (body.parent !== landing.parent) continue;
+            const profile = LANDINGS[landing.profile];
+            const t = Math.min(1, (now - landing.at) / profile.ms);
+            const response = Math.sin(Math.PI * t);
+            restore.push({ body, y: body.position.y, sy: body.scale.y });
+            body.position.y += response * profile.height;
+            body.scale.y *= 1 - response * profile.compression;
+        }
+        try { render(); } finally {
+            for (const { body, y, sy } of restore) {
+                body.position.y = y;
+                body.scale.y = sy;
+                body.updateWorldMatrix(true, true);
+            }
+        }
+    }
+
+    private run(ms: number, at: (t: number) => void, delay = 0): Tween | null {
+        if (this.is_reduced_motion) return null;
+        const tween = { start: this.clock() + delay, ms, at };
+        this.tweens.push(tween);
+        return tween;
     }
 
     /** Lets a thing that just appeared fall from above and bounce where it belongs. */
@@ -57,10 +109,21 @@ export class Juice {
         const rest = group.position.y;
         group.position.y = rest + height;
         let has_landed = false;
-        this.run(700, t => {
+        const tween = this.run(700, t => {
             group.position.y = rest + bounce_height(t) * height;
             if (!has_landed && t >= 0.5) { has_landed = true; this.dust(new THREE.Vector3(group.position.x, rest, group.position.z)); }
         }, delay);
+        if (tween !== null) this.drops.set(group, { tween, rest });
+    }
+
+    /** Ends a thing's fall at once, leaving it at rest: something else is about to move it. */
+    public cancel_drop(group: THREE.Object3D): void {
+        const drop = this.drops.get(group);
+        if (drop === undefined) return;
+        this.drops.delete(group);
+        if (!this.tweens.includes(drop.tween)) return;
+        this.tweens = this.tweens.filter(tween => tween !== drop.tween);
+        group.position.y = drop.rest;
     }
 
     /** A wobble of the shape as something is set down or picked up. */
@@ -113,6 +176,8 @@ export class Juice {
 
     public dispose(): void {
         this.tweens = [];
+        this.drops.clear();
+        this.landings.clear();
         for (const points of this.puffs) { this.scene.remove(points); points.geometry.dispose(); (points.material as THREE.Material).dispose(); }
         this.puffs.clear();
     }

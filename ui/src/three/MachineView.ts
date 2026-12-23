@@ -1,5 +1,6 @@
 // External
-import { BoxGeometry, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
+import { Object3D, BoxGeometry, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
+import { carrier_mirrored } from '../workshop/table_axes';
 import type { BufferGeometry, Material } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -12,6 +13,8 @@ import { FrameImpact } from './FrameImpact';
 import { DeltaArms } from './DeltaArms';
 import { KinematicTransforms, transform_matrix } from './kinematics';
 import { linear_rgba, shape_geometry } from './shapes';
+import { MachineMeshes } from './machine_meshes';
+import type { ApiService } from '../services/ApiService';
 
 /** Radius of the tool tip marker, in mm. */
 const TOOL_MARKER_RADIUS_MM = 3;
@@ -36,7 +39,11 @@ export class MachineView {
     public readonly root: Group = new Group();
     public readonly impact: FrameImpact;
     /** Number of visuals drawn as placeholders (mesh files). */
-    public readonly placeholder_count: number;
+    public get placeholder_count(): number { return this.meshes.count; }
+    private readonly meshes = new MachineMeshes();
+
+    /** Fetch uploaded parts only when a view has an API client. */
+    public load_meshes(api: ApiService): Promise<string[]> { return this.meshes.load(api); }
     /** Number of tool tip markers (one per tool mount). */
     public readonly tool_marker_count: number;
     /**
@@ -62,14 +69,36 @@ export class MachineView {
         this.root.name = `machine:${definition.machine_id}`;
         this.root.matrixAutoUpdate = false;
         this.root.updateMatrix();
-        let placeholders = 0;
         for (const link of definition.tree.links) {
             const group = new Group();
             group.name = `link:${link.link_id}`;
             group.matrixAutoUpdate = false;
             // The plain view (the shop room) shares one material per colour and merges the parts that never move on their own.
             const still = new Map<MeshStandardMaterial, BufferGeometry[]>();
+            const pen = !has_markers && link.attachments.some(a => 'tool_mount' in a && a.tool_mount.mount_id === 'pen');
+            const reel = !has_markers && link.visual.some(v => v.material_name === 'spin:extruder'
+                && 'cylinder' in v.shape && v.shape.cylinder.radius > 35);
+            const hotend = !has_markers && link.attachments.some(a => 'tool_mount' in a && a.tool_mount.mount_id === 'hotend');
             for (const visual of link.visual) {
+                // Workshop plotters carry the actual catalogue pen. The legacy four cylinders
+                // represent a permanent pen, displaced 20 mm from its writing datum.
+                const xyz = visual.offset?.translation;
+                // Static pale guide segments on the spool frame end at the nominal carriage position.
+                if (reel && 'box' in visual.shape && visual.shape.box.size[1] === 3 && visual.shape.box.size[2] === 3
+                    && visual.color[0] > 0.75 && visual.color[2] > 0.75 && visual.shape.box.size[0] > 100) continue;
+                if (hotend && 'cylinder' in visual.shape && xyz) {
+                    const { radius, height } = visual.shape.cylinder;
+                    if (radius === 2 && height === 70 && xyz[2] === 130) continue;
+                    // Retain the highest inlet even when merging the tube meshes into the carriage.
+                    if ((radius === 2 && height === 20 && xyz[2] === 62) || (radius === 3 && height === 24 && xyz[2] === 112)) {
+                        const inlet = group.getObjectByName('filament_inlet') ?? new Object3D();
+                        inlet.name = 'filament_inlet';
+                        const top = xyz[2] + height / 2 - 1;
+                        if (top > inlet.position.z) inlet.position.set(xyz[0], xyz[1], top);
+                        if (!inlet.parent) group.add(inlet);
+                    }
+                }
+                if (pen && 'cylinder' in visual.shape && xyz?.[0] === 0 && xyz[1] === -20 && [1.5, 5.5, 48, 96].includes(xyz[2])) continue;
                 const { geometry, is_placeholder } = shape_geometry(visual.shape);
                 const color = linear_rgba(visual.color);
                 const key = `${visual.color.join()}|${visual.material_name ?? ''}|${is_placeholder}`;
@@ -86,7 +115,6 @@ export class MachineView {
                     this.materials.push(material);
                     this.shared_materials.set(key, material);
                 }
-                placeholders += is_placeholder ? 1 : 0;
                 if (!has_markers && !visual.material_name && !material.transparent && !is_placeholder) {
                     const placed = geometry.index === null ? geometry : geometry.toNonIndexed();
                     placed.applyMatrix4(transform_matrix(visual.offset));
@@ -100,6 +128,8 @@ export class MachineView {
                 mesh.matrixAutoUpdate = false;
                 mesh.matrix.copy(transform_matrix(visual.offset));
                 mesh.userData.tag = visual.material_name ?? null;
+                if (visual.material_name === 'fork:drawbar') mesh.name = 'drawbar_fork';
+                if ('mesh_file' in visual.shape) this.meshes.add(mesh, visual.shape.mesh_file);
                 group.add(mesh);
                 this.geometries.push(geometry);
             }
@@ -115,14 +145,13 @@ export class MachineView {
             this.link_groups.set(link.link_id, group);
             this.root.add(group);
         }
-        this.placeholder_count = placeholders;
         this.tool_marker_count = has_markers ? this.add_tool_markers() : 0;
         this.attach_part_frame();
         if (has_markers) {
             this.add_probe_markers();
             this.add_workholding();
-            this.add_stations();
         }
+        this.add_stations(has_markers);
         const { kinematics, tree } = definition;
         this.arms = kinematics === undefined ? null : new DeltaArms({ kinematics, tree, design: definition.design });
         if (this.arms !== null) {
@@ -221,32 +250,42 @@ export class MachineView {
             const { geometry, is_placeholder } = shape_geometry(holder.footprint);
             const mesh = this.ghost(geometry, new Color(0.45, 0.65, 1), is_placeholder);
             mesh.name = `fixture:${holder.workholding_id}`;
+            if ('mesh_file' in holder.footprint) this.meshes.add(mesh, holder.footprint.mesh_file);
             mesh.matrix.copy(transform_matrix(holder.mount_offset));
             group.add(mesh);
         }
     }
 
-    /** Marks every tool changer slot and feeder pick position, given in the machine frame, see-through. */
-    private add_stations(): void {
+    /** Preview markers and workshop picking share the carrier and the same local datum. */
+    private add_stations(has_markers: boolean): void {
         for (const device of this.definition.peripherals ?? []) {
-            if (device.type === 'tool_changer') {
-                for (const slot of device.slots) {
-                    const geometry = new CylinderGeometry(SLOT_RADIUS_MM, SLOT_RADIUS_MM, SLOT_HEIGHT_MM, 16).rotateX(Math.PI / 2);
-                    this.add_station(`slot:${device.peripheral_id}:${slot.slot_id}`, geometry, slot.position_mm, slot.occupied);
-                }
-            } else if (device.type === 'feeder') {
+            if (has_markers && device.type === 'feeder') {
                 const geometry = new BoxGeometry(FEEDER_SIZE_MM, FEEDER_SIZE_MM, FEEDER_SIZE_MM / 4);
-                this.add_station(`feeder:${device.peripheral_id}`, geometry, device.pick_position_mm, device.part_count > 0);
+                const marker = this.station_marker(geometry, device.part_count > 0);
+                marker.name = `feeder:${device.peripheral_id}`;
+                marker.matrix.setPosition(...device.pick_position_mm);
+                this.root.add(marker);
+            }
+            if (device.type !== 'tool_changer') continue;
+            const parent = device.attached_to ? this.link_groups.get(device.attached_to) : this.root;
+            if (!parent) continue;
+            const mirrored = carrier_mirrored(this.definition, device.attached_to ?? undefined);
+            for (const slot of device.slots) {
+                const anchor = has_markers
+                    ? this.station_marker(new CylinderGeometry(SLOT_RADIUS_MM, SLOT_RADIUS_MM, SLOT_HEIGHT_MM, 16).rotateX(Math.PI / 2), slot.occupied)
+                    : new Object3D();
+                anchor.name = `slot:${device.peripheral_id}:${slot.slot_id}`;
+                const [x, y, z] = slot.position_mm.map((value, axis) => (mirrored[axis] ? -value : value));
+                anchor.position.set(x ?? 0, y ?? 0, z ?? 0);
+                anchor.updateMatrix();
+                parent.add(anchor);
             }
         }
     }
 
-    /** One station marker: orange when it holds something, grey when empty. */
-    private add_station(name: string, geometry: BufferGeometry, position: readonly number[], is_loaded: boolean): void {
-        const mesh = this.ghost(geometry, is_loaded ? new Color(1, 0.6, 0.2) : new Color(0.5, 0.5, 0.55), false);
-        mesh.name = name;
-        mesh.matrix.setPosition(position[0] ?? 0, position[1] ?? 0, position[2] ?? 0);
-        this.root.add(mesh);
+    /** Preview markers use orange for occupied stations and grey for empty ones. */
+    private station_marker(geometry: BufferGeometry, is_loaded: boolean): Mesh {
+        return this.ghost(geometry, is_loaded ? new Color(1, 0.6, 0.2) : new Color(0.5, 0.5, 0.55), false);
     }
 
     /** Shows (or, with null, removes) the stock about to be created as a translucent box in the part frame. */
@@ -290,6 +329,7 @@ export class MachineView {
 
     /** Frees every geometry and material and detaches the root. */
     public dispose(): void {
+        this.meshes.dispose();
         this.impact.dispose();
         this.arms?.dispose();
         for (const geometry of this.geometries) {

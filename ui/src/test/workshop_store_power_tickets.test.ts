@@ -28,6 +28,16 @@ vi.mock('../services', () => ({
 
 describe('a newer power switch makes an older board reply stale', () => {
     beforeEach(() => { setActivePinia(createPinia()); acts.length = 0; });
+    it('clears startup notes when switching off after fitting a missing tool', async () => {
+        const store = use_workshop_store();
+        await store.load();
+        store.contents_notes = ['The pen holder is empty'];
+        const shutdown = store.set_power('m1', false);
+        await vi.waitFor(() => expect(acts.length).toBe(1));
+        acts[0]!.resolve({ is_ok: true, value: { board_id: 'b1' } });
+        await shutdown;
+        expect(store.contents_notes).toEqual([]);
+    });
     it('the older switch returns nothing, the newer one returns its board', async () => {
         const store = use_workshop_store();
         await store.load();

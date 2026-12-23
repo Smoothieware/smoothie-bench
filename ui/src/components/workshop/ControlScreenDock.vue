@@ -128,7 +128,7 @@ function on_shortcut(event: KeyboardEvent): void {
     event.preventDefault();
 }
 
-use_panel_buttons(() => props.directory, () => props.session_id);
+use_panel_buttons(() => props.directory, () => props.session_id, () => props.focused_item);
 
 const on_resize = (): void => control.set_viewport(window.innerWidth);
 onMounted(() => { if (import.meta.env.DEV) (window as unknown as { __control?: unknown }).__control = { press: (name: string, id: string) => control.press_button(name, id) };

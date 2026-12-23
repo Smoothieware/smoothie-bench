@@ -6,7 +6,6 @@ import type { UnboxPlan, UnboxStep } from '../../workshop/unbox_plan';
 import { step_hint } from '../../workshop/unbox_plan';
 import { CURSORS } from './cursors';
 import { FLAPS, FLAP_OPEN_RAD, PALLET_H } from './parcel/carton';
-import type { FlapName } from './parcel/carton';
 import { HeldTool, HintArrow } from './parcel/held_tool';
 import { TEAR_INSET, crate_screws, envelope_top } from './parcel/others';
 
@@ -49,9 +48,9 @@ interface Options {
 const ease = (t: number): number => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
 
 /**
- * Opening a parcel with the hands, on the parcel itself: the knife slits tape and cuts straps, flaps are lifted one
- * by one, screws are backed out with the screwdriver, a lid or sleeve is lifted off, a tear strip pulled, a cap
- * twisted off. State lives here and is applied to the parcel's meshes by name, so the room can be rebuilt at any
+ * Opening a parcel with the hands, on the parcel itself: the knife slits tape and cuts straps, screws are backed out
+ * with the screwdriver, a tear strip is pulled, a cap pulled off; after the last of these the flaps swing open or the
+ * lid or sleeve lifts off by itself. State lives here and is applied to the parcel's meshes by name, so the room can be rebuilt at any
  * time. `ready` turns true once the parcel stands open and the player had a look inside.
  */
 export class ParcelOpening {
@@ -63,7 +62,7 @@ export class ParcelOpening {
     private step_index = 0;
     private cut: Cut | null = null;
     private readonly straps_cut = new Map<number, number>();
-    private readonly flaps = new Map<FlapName, number>();
+    private readonly flaps = new Map<(typeof FLAPS)[number], number>();
     private lift_start: number | null = null;
     private tear = 0;
     private is_tearing = false;
@@ -162,9 +161,7 @@ export class ParcelOpening {
         this.tool.is_pressed = this.tool_for(this.current) === 'knife';
         this.last_point = null;
         const step = this.current;
-        if (step === 'flaps') this.open_flap(ray);
-        else if (step === 'lift') { if (this.hits(ray).length > 0 && this.lift_start === null) { this.lift_start = this.last_ms; this.options.sound('flap'); this.advance(); } }
-        else if (step === 'tear') this.grab_tear(ray);
+        if (step === 'tear') this.grab_tear(ray);
         else if (step === 'cap') this.grab_cap(ray);
         this.track(ray);
         return this.ready;
@@ -251,18 +248,26 @@ export class ParcelOpening {
         if (best !== null) { const [x, z] = spots[best]!; this.tool.aim(new THREE.Vector3(x, this.top + 0.0045 + this.screws[best]! * 0.03, z)); }
     }
 
-    /** With the tape slit, one lift opens the top: the long flaps swing out and the side flaps follow on their own. */
-    private open_flap(ray: THREE.Ray): void {
-        const touched = this.hits(ray).some(hit => hit.object.parent?.name.startsWith('strap:') !== true && hit.object.parent?.name !== 'fill');
-        if (!touched || this.flaps.size > 0) return;
-        for (const flap of FLAPS) this.flaps.set(flap, this.last_ms + (flap === 'flap:left' || flap === 'flap:right' ? SIDE_FLAP_DELAY_MS : 0));
-        this.options.sound('flap');
-        this.advance();
+    /**
+     * The last cut done, the parcel opens by itself: a carton's long flaps swing out and the side flaps follow; a
+     * crate's lid or a pallet's sleeve lifts off. A tear strip or a tube cap already left it open.
+     */
+    private open_by_itself(): void {
+        const at = this.last_ms;
+        if (this.plan.kind === 'carton' || this.plan.kind === 'strapped') {
+            for (const flap of FLAPS) this.flaps.set(flap, at + (flap === 'flap:left' || flap === 'flap:right' ? SIDE_FLAP_DELAY_MS : 0));
+            this.options.sound('flap');
+        } else if (this.plan.kind === 'crate' || this.plan.kind === 'pallet') {
+            this.lift_start = at;
+            this.options.sound('flap');
+        }
     }
 
-    private flap_of(object: THREE.Object3D): FlapName | null {
-        for (let node: THREE.Object3D | null = object; node !== null; node = node.parent) if ((FLAPS as readonly string[]).includes(node.name)) return node.name as FlapName;
-        return null;
+    /** How long the parcel takes to open by itself, plus a short look inside before the contents float out. */
+    private get reveal_ms(): number {
+        if (this.options.is_reduced_motion()) return 0;
+        const kind = this.plan.kind;
+        return kind === 'carton' || kind === 'strapped' ? SIDE_FLAP_DELAY_MS + 520 + 250 : kind === 'crate' || kind === 'pallet' ? 900 + 200 : 500;
     }
 
     private grab_tear(ray: THREE.Ray): void {
@@ -313,7 +318,7 @@ export class ParcelOpening {
         this.tool.use(this.tool_for(this.current));
         this.tool.turning = 0;
         this.place_resting_tool();
-        if (this.current === 'reveal') this.reveal_start = this.last_ms;
+        if (this.current === 'reveal') { this.reveal_start = this.last_ms; this.open_by_itself(); }
         this.dirty = true;
     }
 
@@ -350,10 +355,9 @@ export class ParcelOpening {
         moving = this.tool.step(this.options.is_reduced_motion()) || moving;
         this.show_hint();
         moving = this.arrow.step(now, this.options.is_reduced_motion()) || moving;
-        // A moment to look inside (the last flap swings for 0.52 s, then about a second open), then the room unpacks it.
+        // The parcel opens by itself, then the room unpacks it and the contents float out.
         if (this.reveal_start !== null && !this.ready) {
-            const wait = this.options.is_reduced_motion() ? 0 : 1600;
-            if (now - this.reveal_start >= wait) this.ready = true;
+            if (now - this.reveal_start >= this.reveal_ms) this.ready = true;
             else moving = true;
         }
         return moving;
@@ -479,13 +483,7 @@ export class ParcelOpening {
         } else if (step === 'straps') {
             const next = [0, 1].find(index => !this.straps_cut.has(index));
             if (next !== undefined) at = new THREE.Vector3(this.strap_x(next), top + 0.03, d * 0.15);
-        } else if (step === 'flaps') {
-            // Outer flaps first (the inner ones are under them), each at the edge you would get your fingers under.
-            const next = FLAPS.find(flap => !this.flaps.has(flap));
-            const spots: Record<FlapName, THREE.Vector3> = { 'flap:front': new THREE.Vector3(0, top + 0.03, d * 0.08), 'flap:back': new THREE.Vector3(0, top + 0.03, -d * 0.08), 'flap:left': new THREE.Vector3(-w * 0.25, top - 0.01, 0), 'flap:right': new THREE.Vector3(w * 0.25, top - 0.01, 0) };
-            at = next === undefined ? null : spots[next].clone();
-        } else if (step === 'lift') at = new THREE.Vector3(0, top + 0.05, 0);
-        else if (step === 'tear') at = new THREE.Vector3(w / 2 - TEAR_INSET, envelope_top(w / 2 - TEAR_INSET, d / 2 - this.tear * d, w, d, h) + 0.03, d / 2 - this.tear * d + 0.02);
+        } else if (step === 'tear') at = new THREE.Vector3(w / 2 - TEAR_INSET, envelope_top(w / 2 - TEAR_INSET, d / 2 - this.tear * d, w, d, h) + 0.03, d / 2 - this.tear * d + 0.02);
         else if (step === 'cap') { at = new THREE.Vector3(w / 2 + 0.03, 0, 0); from = new THREE.Vector3(-1, 0, 0); }
         else if (step === 'screws') {
             const spots = crate_screws(w, d);

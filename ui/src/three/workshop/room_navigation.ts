@@ -32,7 +32,9 @@ export function room_navigation({ scene, hand, events, picking, aim }: Navigatio
         event.preventDefault();
         // A wheel over a feed dial turns the dial, not the camera.
         const over = aim(event) && picking.hit();
-        if (over && over.mesh === DIAL_FEED) { scene.dials.step(over.id, delta < 0 ? WHEEL_POINTS : -WHEEL_POINTS); return; }
+        const points = event.shiftKey ? 1 : WHEEL_POINTS;
+        if (over?.mesh === DIAL_FEED && scene.dials.step(over.id, delta < 0 ? points : -points)) return;
+        if (scene.view?.kind === 'machine' && scene.rail.wheel(event)) return;
         if (scene.navigation.active) {
             const rect = canvas.getBoundingClientRect();
             if (event.clientX < rect.left || event.clientX >= rect.right - eye.covered_px || event.clientY < rect.top || event.clientY >= rect.bottom) return;
@@ -53,6 +55,7 @@ export function room_navigation({ scene, hand, events, picking, aim }: Navigatio
         aim(event);
         const hit = picking.hit();
         if (hit?.mesh === DIAL_FEED) { scene.dials.reset(hit.id); return; }
+        if (hit && picking.is_control(hit)) return;
         if (scene.view) {
             if (scene.view.kind === 'machine' && !scene.rail.held) scene.inspection.double(hit, event, () => scene.reset_view());
             return;

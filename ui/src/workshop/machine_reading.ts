@@ -1,5 +1,5 @@
 // Ours
-import type { Snapshot } from '@shared-types/generated';
+import type { ActuatorView, AxisView, PeripheralView, Snapshot } from '@shared-types/generated';
 import type { StatusReport } from './status_report';
 
 /** Live observations older than this (monotonic wall milliseconds) are stale. */
@@ -71,6 +71,9 @@ export interface MachineReading {
     is_moving: boolean;
     /** Spindle actual speed from the latest accepted snapshot, rpm, per peripheral id. */
     spindle_rpm: Record<string, number>;
+    axes: ReadonlyMap<string, AxisView>;
+    actuators: ReadonlyMap<string, ActuatorView>;
+    peripherals: ReadonlyMap<string, PeripheralView>;
     feed_override: ControlCapability & { percent: number | null };
     spindle_override: ControlCapability;
     memory: ReadingMemory;
@@ -103,7 +106,7 @@ function is_fresh(arrived_ms: number | undefined, now_ms: number): boolean {
 /** True when two joint vectors differ, over positive simulated elapsed time. */
 function joints_moved(previous: number[] | null, next: number[], elapsed_us: number | null): boolean {
     if (previous === null || elapsed_us === null || elapsed_us <= 0 || previous.length !== next.length) return false;
-    return next.some((value, index) => Number.isFinite(value) && value !== previous[index]);
+    return next.some((value, index) => Number.isFinite(value) && Number.isFinite(previous[index]) && value !== previous[index]);
 }
 
 /** Folds the workshop, simulator and firmware observations into one reading. Pure: the same input gives the same output. */
@@ -142,16 +145,26 @@ export function reduce_machine_reading(input: ReadingInput): MachineReading {
             last_joint_values: [...joints],
         };
     }
+    const machine = snapshot_fresh ? snapshot?.machine : null;
+    const axes = new Map(machine?.axes.map(axis => [axis.axis_id, axis]));
+    const actuators = new Map(machine?.actuators.map(motor => [JSON.stringify([motor.board_id, motor.actuator]), motor]));
+    const peripherals = new Map(machine?.peripherals.map(source => [source.peripheral_id, source]));
+    const processing = machine?.peripherals.some(p => p.is_on && ['laser', 'extruder', 'spindle'].includes(p.kind));
     if (snapshot?.machine && snapshot_fresh) {
         for (const peripheral of snapshot.machine.peripherals) {
             if (peripheral.kind !== 'spindle') continue;
             spindle_rpm[peripheral.peripheral_id] = peripheral.value;
-            if (peripheral.value > 0) is_moving_now = true;
+            // The simulated coast is exponential. Use the same stopped display threshold as the rotor.
+            if (Math.abs(peripheral.value) >= 1 || (peripheral.is_on && peripheral.value !== 0)) is_moving_now = true;
         }
     }
     if (is_moving_now) memory = { ...memory, last_motion_ms: now_ms };
     const is_moving = memory.last_motion_ms !== null && now_ms - memory.last_motion_ms <= MOTION_QUIET_MS;
 
+    // A recorded entry into Held outlives the hold. Live playback state below owns its lamp.
+    const warnings = snapshot_fresh ? snapshot?.warnings?.filter(warning => !warning.is_unsupported_notice && warning.code !== 'FLOW_HELD') ?? [] : [];
+    const problem = warnings.find(warning => warning.severity === 'problem');
+    const caution = item.caution ?? warnings.find(warning => warning.severity === 'caution')?.message;
     const alarm_text = status_fresh && status.report.state === 'Alarm' ? 'Alarm' : null;
     if (alarm_text !== null) memory = { ...memory, last_alarm: { text: alarm_text, at_ms: now_ms } };
     else if (status_fresh && status.report.state !== 'Alarm') memory = { ...memory, last_alarm: null };
@@ -166,15 +179,15 @@ export function reduce_machine_reading(input: ReadingInput): MachineReading {
 
     if (!item.is_powered && !item.is_power_requested) {
         phase = 'off'; label = 'Off';
-    } else if (session_state === 'failed' || alarm_text !== null) {
+    } else if (session_state === 'failed' || alarm_text !== null || problem) {
         phase = 'fault'; label = 'Fault';
-        detail = alarm_text ?? 'The simulation session failed';
+        detail = problem?.message ?? alarm_text ?? 'The simulation session failed';
     } else if (binding === null || (session_state === null && !has_live_data && item.is_power_requested)
         || session_state === 'starting' || session_state === 'waiting_for_board'
         || session_state === 'board_restarting' || session_state === 'recovering') {
         phase = 'starting';
         label = session_state === 'board_restarting' || session_state === 'recovering' ? 'Reconnecting' : 'Starting';
-    } else if (session_state === 'finished' || !has_live_data) {
+    } else if (session_state === 'finished' || !has_live_data || (memory.last_alarm !== null && !status_fresh)) {
         phase = 'no_data'; label = 'No live data';
         if (memory.last_alarm !== null) detail = 'Last alarm · connection lost';
     } else if (snapshot?.session.is_paused === true || is_held_by_firmware || session_state === 'held') {
@@ -182,9 +195,9 @@ export function reduce_machine_reading(input: ReadingInput): MachineReading {
         phase = is_explicit ? 'paused' : 'waiting';
         label = is_explicit ? 'Paused' : 'Waiting';
         detail = snapshot?.session.hold_causes.join(', ') || null;
-    } else if (item.caution !== null) {
-        phase = 'caution'; label = 'Caution'; detail = item.caution;
-    } else if (is_moving || is_job_active) {
+    } else if (caution) {
+        phase = 'caution'; label = 'Caution'; detail = caution;
+    } else if (is_moving || is_job_active || processing) {
         phase = 'running'; label = 'Running';
     } else {
         phase = 'ready'; label = 'Ready';
@@ -199,6 +212,6 @@ export function reduce_machine_reading(input: ReadingInput): MachineReading {
 
     return {
         identity, phase, label, detail, is_snapshot_fresh: snapshot_fresh, is_status_fresh: status_fresh, is_moving,
-        spindle_rpm, feed_override, spindle_override: SPINDLE_OVERRIDE_UNSUPPORTED, memory,
+        axes, actuators, peripherals, spindle_rpm, feed_override, spindle_override: SPINDLE_OVERRIDE_UNSUPPORTED, memory,
     };
 }

@@ -1,5 +1,8 @@
 """Golden scenario 2: buy a printer, spool, mill and cutter; print, remove the part, then machine it on the mill."""
 
+from golden115 import raw
+from inspect_api import survey
+
 PRINT = """G28
 M109 S200
 G90
@@ -33,6 +36,10 @@ def run(w) -> None:
     w.select(printer)
     w.page.click("[data-testid=item-power]")
     w.wait("the build plate", w.pieces)
+    # The laptop controls its nearest machine, here the mill: point it at the printer.
+    w.computer("control")
+    w.page.select_option("select[aria-label='Machine this device controls']", value=printer)
+    w.page.wait_for_timeout(1500)
     w.connect_control()
     w.page.click("[data-testid=preset-PLA]")
     w.wait("the temperature graph to show the target", lambda: "of 200" in (w.page.inner_text("[data-testid=temperature-graph]") if w.page.locator("[data-testid=temperature-graph]").count() else ""), 180)
@@ -50,6 +57,18 @@ def run(w) -> None:
     printed = w.steady("the plate to catch up", lambda: w.pieces()[0]["volume_mm3"])
     w.check(printed > 3, "plastic was deposited on the plate", volume_mm3=printed, commanded_mm3=deposited())
     w.screenshot("printing")
+    # Inspection of the print: everything in the section was added to an empty plate, and the trace extruded.
+    plate = w.pieces()[0]
+    pbase = f"/sessions/{w.session()}/workpieces/{plate['id']}"
+    pb = w.get(f"{pbase}/material_bounds")
+    seen = survey(w, pbase, (pb["min_mm"][2] + pb["max_mm"][2]) / 2, "print")
+    w.check(seen["baseline_cells"] == 0 and seen["section_cells"] > 0 and seen["classes"]["added"] == seen["section_cells"] and seen["classes"]["removed"] == 0,
+            "the print shows as added material over an empty plate", classes=seen["classes"])
+    w.check(plate.get("added_mm3", 0) > 3 and plate.get("removed_mm3", 0) == 0, "the plate totals count the print as added", added_mm3=plate.get("added_mm3"), removed_mm3=plate.get("removed_mm3"))
+    w.check("extruding" in seen["trace_kinds"], "the part trace records the extruding moves", kinds=seen["trace_kinds"])
+    lay = [r for r in seen["trace"]["records"] if r["category"] == "extruding"]
+    w.check(bool(lay) and all(abs(r["from_mm"][2] - lay[0]["from_mm"][2]) < 0.05 for r in lay), "extruding moves lie on one layer in part coordinates",
+            z_mm=sorted({round(r["from_mm"][2], 3) for r in lay})[:5])
     w.close_computer()
     w.select(printer)
     w.instrument(printer, 1)
@@ -101,6 +120,9 @@ def run(w) -> None:
     bounds = w.get(f"/sessions/{w.session()}/workpieces/{piece['id']}/material_bounds")
     centre = [piece["origin_in_machine_mm"][k] + (bounds["min_mm"][k] + bounds["max_mm"][k]) / 2 for k in range(2)]
     w.check(abs(centre[0] - 150) < 1 and abs(centre[1] + 150) < 1, "the printed shape arrived under the mill's tool", centre_mm=centre, bounds=bounds)
+    w.computer("control")
+    w.page.select_option("select[aria-label='Machine this device controls']", value=mill)
+    w.page.wait_for_timeout(1500)
     w.connect_control()
     w.home()
     w.run_program("trim.gcode", CUT, 30)
@@ -109,3 +131,13 @@ def run(w) -> None:
     # The top 0.2 mm of a 4.5 mm3, 0.3 mm tall print: about 3 mm3, and the optimized resolution may read it high.
     w.check(1.5 < removed < 12, "the top of the printed part was milled off", removed_mm3=removed)
     w.screenshot("milled")
+    # Inspection of the milled print: the starting stock is the imported printed shape, the cut shows as removed.
+    piece = w.pieces()[0]
+    mbase = f"/sessions/{w.session()}/workpieces/{piece['id']}"
+    status, _, body = raw(w, f"{mbase}/inspection/baseline?epoch={piece['epoch']}")
+    w.check(status == 200 and body[:4] == b"SBIB", "the imported printed shape is the starting stock", status=status, bytes=len(body))
+    low = survey(w, mbase, bounds["min_mm"][2] + 0.05, "milled print, bottom")
+    high = survey(w, mbase, bounds["max_mm"][2] - 0.05, "milled print, top")
+    w.check(low["baseline_cells"] > 0 and low["classes"]["removed"] == 0, "under the cut the printed lines are untouched", classes=low["classes"])
+    w.check(high["baseline_cells"] > 0 and high["classes"]["removed"] > 0 and high["classes"]["added"] == 0, "the milled top shows as removed from the imported shape", classes=high["classes"])
+    w.check("cutting" in high["trace_kinds"] and high["total_tip_mm"] > 0, "the mill's part trace records the cut", kinds=high["trace_kinds"], total_tip_mm=high["total_tip_mm"])

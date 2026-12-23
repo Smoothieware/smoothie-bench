@@ -15,7 +15,7 @@ function series(source: ModelSource): number {
 }
 
 /** A cut sector has walls down to the actual bore. Slots alternate which end remains joined. */
-function spring_shell(radius: number, height: number, bore: number): THREE.BufferGeometry {
+export function spring_shell(radius: number, height: number, bore: number): THREE.BufferGeometry {
     return cached('spring:'+ [radius,height,bore].join('/'), () => {
         const profile: Point[] = [[bore,0],[radius*0.68,0],[radius,0.68*height],[radius,0.72*height],
             [radius*0.79,0.73*height],[radius*0.79,0.83*height],[radius*0.96,0.84*height],

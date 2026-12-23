@@ -79,3 +79,20 @@ describe('feed dial', () => {
         expect(dial.reset_to_reference(state, { serial: 3, now_ms: 300 }).state).toMatchObject({ kind: 'editing', proposed: 100 });
     });
 });
+
+describe('synthetic independent spindle adapter', () => {
+    it('uses the declared range and a post-write reading, with no fallback on generic boards', () => {
+        const fixture = { board_id: 'fixture', min_percent: 60, max_percent: 125, read_percent: () => 100,
+            write_percent: (percent: number) => 'fixture-only ' + percent };
+        const input = { board_id: 'fixture', percent: 160, now_ms: 10, last_sequence: 4, serial: 1 };
+        for (const board_id of ['spindle', 'laser', 'extruder']) {
+            expect(dial.spindle_change(null, { ...input, board_id })).toBeNull();
+            expect(dial.spindle_change(fixture, { ...input, board_id })).toBeNull();
+        }
+        const change = dial.spindle_change(fixture, input);
+        expect(change?.command).toBe('fixture-only 125');
+        if (!change) throw new Error('fixture adapter refused');
+        expect(dial.observe_status(change.step.state, { percent: 125, sequence: 5, now_ms: 30 }).state).toEqual(idle(125));
+        expect(dial.spindle_change(fixture, { ...input, percent: 50 })?.command).toBe('fixture-only 60');
+    });
+});

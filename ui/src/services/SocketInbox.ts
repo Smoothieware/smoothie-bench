@@ -99,9 +99,14 @@ export class SocketInbox {
             this.mark_gap('reset', 0);
             this.log = null;
         }
-        const all = [...(this.log?.lines ?? []), ...message.lines];
-        const skipped = Math.max(0, all.length - LOG_LIMIT);
-        const lines = skipped === 0 ? all : all.slice(skipped);
+        // The inbox owns this array until drain hands it to the subscriber.
+        const lines = this.log?.lines ?? [];
+        const skipped = Math.max(0, lines.length + message.lines.length - LOG_LIMIT);
+        if (skipped > 0) lines.splice(0, skipped);
+        for (let i = Math.max(0, message.lines.length - LOG_LIMIT); i < message.lines.length; i++) {
+            const line = message.lines[i];
+            if (line !== undefined) lines.push(line);
+        }
         const first_kept = skipped === 0 ? 0 : lines[0]?.seq ?? 0;
         const lost_before = Math.max(first_kept, this.log?.dropped_before_seq ?? 0, message.dropped_before_seq ?? 0);
         if (skipped > 0) this.mark_gap('overflow', skipped);

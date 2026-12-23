@@ -44,6 +44,15 @@ describe('program drafts and card files', () => {
         expect(is_dirty(draft)).toBe(false);
     });
 
+    it('uploads a file chosen while the card is being read, instead of dropping it', async () => {
+        const programs = tab();
+        const reading = programs.refresh('b1');
+        expect(programs.card('b1').busy).toBe(true);
+        const both = [new File(['G0 X1\n'], 'a.nc'), new File(['G0 X2\n'], 'b.nc')].map(file => programs.upload('b1', file));
+        expect(await Promise.all([reading, ...both])).toEqual([true, true, true]);
+        expect([card.text('a.nc'), card.text('b.nc')]).toEqual(['G0 X1\n', 'G0 X2\n']);
+    });
+
     it('never overwrites an outside edit of the same length, and saves a copy instead', async () => {
         card.put('a.nc', 'G0 X1\n');
         const programs = tab();

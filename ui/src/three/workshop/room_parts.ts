@@ -3,12 +3,16 @@ import * as THREE from 'three';
 import { STLLoader } from 'three/examples/jsm/loaders/STLLoader.js';
 
 // Ours
+import { decode_sbms } from '../../format/sbms';
 import type { PrecisionWindowView, WorkpieceSummary } from '@shared-types/generated';
 import { material_color } from '../stock_color';
 import type { RoomTiles } from './room_tiles';
+import type { ProbeScene } from './caliper_probe';
+import { corners } from './auto_camera';
 import { STAGE_LAYER } from './stage_focus';
 
 interface Surface {
+    turning?: boolean;
     piece: WorkpieceSummary;
     frame: THREE.Object3D;
     mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
@@ -53,6 +57,9 @@ export class RoomParts {
         if (this.gauging) tiles.gauge(true);
     }
 
+    /** Leaving the close-up ends the live stock and its inspection at once, not at the next room rebuild. */
+    public leave(): void { this.release_focus(); }
+
     /** Drop the focused subscription without disturbing other machines. */
     private release_focus(): void {
         if (this.live?.stock) this.plain(this.live.stock, true);
@@ -62,10 +69,15 @@ export class RoomParts {
     }
 
     /** The measuring tool follows the same lifetime and part frame as the visible tiles. */
-    public measure(point: THREE.Vector3, commit: boolean): string | null {
-        this.cursor = point;
-        return this.live?.calipers.measure(point, commit) ?? null;
+    public measure(point: THREE.Vector3 | null, commit: boolean, scene?: ProbeScene): string | null {
+        if (point) this.cursor = point;
+        const live = this.live;
+        if (!live) return null;
+        return live.calipers.measure(point, commit, scene ? live.caliper_probe(scene) : undefined);
     }
+
+    /** The focused stock, for the inspection tools (section, comparison, trace). */
+    public get live_tiles(): RoomTiles | null { return this.live; }
 
     /** Put both jaws away when the tool returns to the rail. */
     public clear_measurement(): void { this.live?.calipers.clear(); }
@@ -82,18 +94,41 @@ export class RoomParts {
     /** Advance even while the rest of the room is idle, so arriving tiles wake the renderer. */
     public advance(now: number): boolean { return this.live?.advance(now) ?? false; }
 
+    /** The workpiece's corners in room metres, from the simulator's own bounds; null when there is none. */
+    public bounds(machine: string): THREE.Vector3[] | null {
+        const part = this.live?.machine === machine ? this.live : this.surfaces.get(machine);
+        if (!part) return null;
+        const { piece, frame } = part;
+        const origin = new THREE.Vector3(...piece.origin_in_machine_mm);
+        const box = new THREE.Box3(new THREE.Vector3(...piece.bounds_min_mm), new THREE.Vector3(...piece.bounds_max_mm)).translate(origin);
+        frame.updateWorldMatrix(true, false);
+        return corners(box).map(point => frame.localToWorld(point));
+    }
+
     /** The machine currently receiving incremental tile updates. */
     public get focused(): string | null { return this.live?.machine ?? null; }
 
     public constructor(private readonly groups: ReadonlyMap<string, THREE.Group>) {}
 
-    /** Binary STL already includes the part origin (bench_workpiece export.rs). Do not translate it again. */
-    public install(options: { machine: string; stock: string | null; frame: THREE.Object3D; piece: WorkpieceSummary; bytes: ArrayBuffer }): boolean {
+    /** The shared contour is stock-local. Exported STL already includes the part origin. */
+    public install(options: { machine: string; stock: string | null; frame: THREE.Object3D; piece: WorkpieceSummary; turning?: boolean; bytes: ArrayBuffer }): boolean {
         const { machine, stock, frame, piece, bytes } = options;
-        if (bytes.byteLength < 84) return false;
-        const triangles = new DataView(bytes).getUint32(80, true);
-        if (!triangles || 84 + 50 * triangles !== bytes.byteLength) return false;
-        const geometry = new STLLoader().parse(bytes);
+        let geometry: THREE.BufferGeometry;
+        if (options.turning) {
+            const data = decode_sbms(bytes, piece.epoch);
+            if (!data || data.version < piece.version) return false;
+            geometry = new THREE.BufferGeometry();
+            geometry.setAttribute('position', new THREE.BufferAttribute(data.positions, 3));
+            geometry.setAttribute('normal', new THREE.BufferAttribute(data.normals, 3, true));
+            geometry.setIndex(new THREE.BufferAttribute(data.indices, 1));
+            const offset = new THREE.Vector3(...piece.origin_in_machine_mm).add(new THREE.Vector3(...data.origin));
+            geometry.translate(offset.x, offset.y, offset.z);
+        } else {
+            if (bytes.byteLength < 84) return false;
+            const triangles = new DataView(bytes).getUint32(80, true);
+            if (!triangles || 84 + 50 * triangles !== bytes.byteLength) return false;
+            geometry = new STLLoader().parse(bytes);
+        }
         const material = new THREE.MeshStandardMaterial({
             color: material_color(piece.materials_present), metalness: 0.35, roughness: 0.45, flatShading: true,
         });
@@ -104,7 +139,7 @@ export class RoomParts {
         mesh.layers.enable(STAGE_LAYER);
         this.remove_overview(machine);
         frame.add(mesh);
-        this.surfaces.set(machine, { mesh, stock, frame, piece });
+        this.surfaces.set(machine, { mesh, stock, frame, piece, turning: options.turning });
         return true;
     }
 
@@ -125,6 +160,8 @@ export class RoomParts {
         if (this.live && this.live.machine !== focused) this.release_focus();
         for (const stock of this.consumed.values()) this.plain(stock, carries(stock));
         const live = this.live;
+        const surface = live && this.surfaces.get(live.machine);
+        if (live) live.turned = surface?.turning && surface.piece.removed_mm3 > 0 ? surface : null;
         const showing = live !== null && live.show(!live.stock || !carries(live.stock));
         if (live?.stock) {
             this.plain(live.stock, !showing);
@@ -134,6 +171,7 @@ export class RoomParts {
             const { mesh, stock } = surface;
             if (stock && stock !== live?.stock && !carries(stock)) this.align(stock, surface);
             const detailed = showing && machine === focused;
+            if (detailed && live?.turned?.mesh === mesh) continue;
             mesh.visible = !detailed && (focused === null || machine === focused) && (!stock || !carries(stock));
             if (stock) this.plain(stock, !mesh.visible && !detailed);
         }

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 
 // Ours
 import type { Item, ShopEntry } from '@shared-types/generated';
+import type { PendantTray } from './pendant_tray';
 import { alignment } from '../../workshop/placement_guides';
 import type { Guides } from '../../workshop/placement_guides';
 import { part_of } from './part_role';
@@ -89,7 +90,7 @@ export class WorkBeds {
     }
 
     /** A single receiver-local placement drives both the shadow and the command. */
-    public follow(options: {
+    public follow_pointer(options: {
         machine_id: string; item_id: string; group: THREE.Group; ray: THREE.Ray; grip: BedGrip; fine: boolean;
         local: THREE.Vector3; height: number; lift: number; camera: THREE.Camera; canvas: HTMLCanvasElement;
         previous: Guides; bypass: boolean;
@@ -100,7 +101,8 @@ export class WorkBeds {
         const entry = this.entry_of(machine_id);
         const size = this.size_of(item_id);
         const pointer = this.point_on(machine_id, ray, options.height);
-        if ((kind !== 'stock' && kind !== 'workholding') || !host || !entry || !size || !pointer) return null;
+        const stands = kind === 'stock' || kind === 'workholding' || this.entry_of(item_id)?.tags.includes('tool_setter') === true;
+        if (!stands || !host || !entry || !size || !pointer) return null;
         const hand = grip.move(machine_id, pointer, fine);
         const turn = group.rotation.y - host.rotation.y;
         const delta = offset_of(options.local, { x: 0, z: 0 }, -turn);
@@ -127,6 +129,14 @@ export class WorkBeds {
         return { at: new THREE.Vector3(at.x, bed, at.z), place, guides };
     }
 
+    /** Reapply remote table motion without reclaiming a part being carried. */
+    public follow(carried: (id: string) => boolean): void {
+        for (const [id, group] of this.meshes) {
+            const item = this.item_of(id);
+            if (item && !carried(id)) this.stand_on_bed(group, item);
+        }
+    }
+
     /** A thing on a work area stands where it was put: its mount plus the player's offset, turned with the machine. */
     public stand_on_bed(group: THREE.Group, item: Item): void {
         const location = item.location;
@@ -137,17 +147,23 @@ export class WorkBeds {
         if (host === undefined || entry === undefined || typeof mount !== 'object' || !('work_area' in mount)) return;
         const placed = item.state.table_placement;
         const offset = { x_mm: mount.work_area.x_mm - entry.size_mm[0] / 2 + (placed?.shift_x_mm ?? 0), y_mm: mount.work_area.y_mm - entry.size_mm[1] / 2 + (placed?.shift_y_mm ?? 0) };
-        // On a drawn model the thing stands on the bed itself.
-        const at = point_of(offset, this.bed_centre(host), host.rotation.y);
         const size = this.size_of(item.item_id);
         const bed = this.bed_of(host);
-        const height = bed === undefined || size === undefined ? group.position.y : host.position.y + bed.top_m + (size[2] / 2) * MM;
-        group.position.set(at.x, height, at.z);
-        group.rotation.y = host.rotation.y + ((placed?.turn_deg ?? 0) * Math.PI) / 180;
+        const product = this.entry_of(item.item_id);
+        const supports_sheet = product?.category === 'laser' && product.subcategory === 'beds';
+        const centre = this.bed_centre(host);
+        const lift = bed && size ? (supports_sheet ? -0.5 : 0.5) * size[2] * MM : 0;
+        const top = bed && size ? host.position.y + bed.top_m : group.position.y;
+        group.quaternion.copy(host.quaternion);
+        const rotation = bed?.rotation;
+        if (rotation) group.quaternion.multiply(new THREE.Quaternion(...rotation));
+        group.position.set(offset.x_mm * MM, lift, -offset.y_mm * MM).applyQuaternion(group.quaternion);
+        group.position.add(new THREE.Vector3(centre.x, top, centre.z));
+        group.rotateY(((placed?.turn_deg ?? 0) + mount.work_area.yaw_deg) * Math.PI / 180);
     }
 
     /** Lays the loose blanks and workholding on a mat in front of the machine in view. */
-    public lay_tray(room: THREE.Group, machine_id: string, loose: readonly Item[]): void {
+    public lay_tray(room: THREE.Group, machine_id: string, loose: readonly Item[], tray: PendantTray, workshop: string): void {
         const host = this.meshes.get(machine_id);
         const entry = this.entry_of(machine_id);
         if (host === undefined || entry === undefined) return;
@@ -171,6 +187,10 @@ export class WorkBeds {
             group.position.set(at.x, mat.position.y + (sizes[index]?.[2] ?? 0) / 2 + 0.006, at.z);
             group.rotation.set(0, yaw, 0);
             group.userData.tray_for = machine_id;
+            if (item.kind === 'pendant') {
+                const [w, d] = sizes[index]!;
+                tray.bind(JSON.stringify([workshop, machine_id, item.item_id]), group, new THREE.Vector3(Math.max(0, width - w), 0, Math.max(0, depth - d)));
+            }
         });
     }
 

@@ -88,6 +88,7 @@ export class Carry {
     private readonly grab_up: number;
     private readonly followers: Follower[] = [];
     private readonly shadows: Record<View, THREE.Mesh>;
+    private readonly clip = [new THREE.Plane(), new THREE.Plane(), new THREE.Plane(), new THREE.Plane()];
     private shadow: THREE.Mesh | null = null;
     private landing: Landing | null = null;
     private proposal: PlacementProposal | null = null;
@@ -286,7 +287,7 @@ export class Carry {
             if (this.bed_key !== bed_key) this.bed_guides = {};
             this.bed_key = bed_key;
             this.face_bed(this.mount_id);
-            const bed = this.host.beds().follow({
+            const bed = this.host.beds().follow_pointer({
                 machine_id: this.mount_id, item_id: this.item_id, group: this.group, ray: ray.ray, grip: this.grip, fine,
                 local: this.local, height: this.grab_up, lift: this.lift, camera: ray.camera, canvas: this.host.canvas,
                 previous: this.bed_guides, bypass: this.bypass || this.host.is_grid_on(),
@@ -450,8 +451,41 @@ export class Carry {
         shadow.position.copy(at);
         if (view === 'top') shadow.position.y += 0.002;
         shadow.rotation.y = view === 'top' ? turn : 0;
-        tint_shadow(shadow, is_ok);
+        if (view === 'front') tint_shadow(shadow, is_ok);
+        else {
+            const material = shadow.material as THREE.MeshBasicMaterial;
+            const height = this.group.position.y - this.size[2] * MM / 2 - at.y;
+            material.opacity = 0.28 - 0.2 * THREE.MathUtils.clamp(height / 0.1, 0, 1);
+            material.clippingPlanes = this.receiver_clip(at);
+        }
         this.host.room.add(shadow);
+    }
+
+    /** Clip the dark silhouette to the current receiver, independently of the placement outline. */
+    private receiver_clip(at: THREE.Vector3): THREE.Plane[] | null {
+        const to = this.landing?.to;
+        const bed = this.mount_id ? this.host.beds().bed_quad(this.mount_id) : null;
+        if (bed) return this.clip_rectangle(bed.x, bed.z, bed.half_x_m, bed.half_z_m, bed.turn);
+        if (!to || typeof to === 'string' || 'floor' in to) return null;
+        const frame = this.bench_at(at.x);
+        if (!frame) return null;
+        if ('drawer' in to) {
+            const size = frame.drawer_inner_mm[to.drawer.drawer];
+            if (!size) return null;
+            const half_x = size.x * MM / 2;
+            const half_z = size.y * MM / 2;
+            return this.clip_rectangle(drawer_left_x(frame) + half_x, frame.depth / 2 + DRAWER_LIP_M + half_z, half_x, half_z, 0);
+        }
+        return this.clip_rectangle(frame.left_x + frame.width / 2, 0, frame.width / 2, frame.depth / 2, 0);
+    }
+
+    /** Planes point into the visible rectangle. */
+    private clip_rectangle(x: number, z: number, half_x: number, half_z: number, turn: number): THREE.Plane[] {
+        const c = Math.cos(turn), s = Math.sin(turn);
+        for (const [index, [dx, dz, reach]] of [[c, -s, half_x], [-c, s, half_x], [s, c, half_z], [-s, -c, half_z]].entries()) {
+            this.clip[index]!.setComponents(dx!, 0, dz!, reach! - dx! * x - dz! * z);
+        }
+        return this.clip;
     }
 
     private lead_followers(): void {
@@ -493,8 +527,11 @@ export class Carry {
     public release(items: Record<string, Item | undefined>): Release {
         if (this.roots.size > 1 && !this.proposal) return { kind: 'cancel', reason: 'Move the group onto one bench' };
         if (this.is_on_bin) return { kind: 'bin' };
-        const kind = items[this.item_id]?.kind;
-        if (this.mount_id && !this.bed_place && (kind === 'stock' || kind === 'workholding'))
+        const item = items[this.item_id];
+        const kind = item?.kind;
+        // The tool height sensor stands on the bed too: without a spot it would silently land in the middle.
+        const is_setter = this.host.entry_of(item?.catalogue_id ?? '')?.tags.includes('tool_setter') === true;
+        if (this.mount_id && !this.bed_place && (kind === 'stock' || kind === 'workholding' || is_setter))
             return { kind: 'cancel', reason: 'Outside the machine bed' };
         if (this.mount_id !== null) return { kind: 'mount', machine_id: this.mount_id };
         if (this.host.stage() !== null) {

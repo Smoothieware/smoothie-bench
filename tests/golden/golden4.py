@@ -32,7 +32,7 @@ def run(w) -> None:
     origin = piece["origin_in_machine_mm"]
     low = [min(p[i] for p in points) + origin[i] for i in (0, 1)]
     high = [max(p[i] for p in points) + origin[i] for i in (0, 1)]
-    w.check(bool(strokes) and all(s["color"] == [25, 25, 25] for s in strokes), "the strokes are in the marker's ink", strokes=len(strokes))
+    w.check(bool(strokes) and all(s["color"] == [25, 25, 25] for s in strokes), "the strokes are in the marker's ink", strokes=len(strokes), colors=[s["color"] for s in strokes], length=length, bounds=[low, high])
     # 50 mm along X, then 30 mm along Y; the travels with the pen up must leave nothing.
     w.check(75 < length < 85, "only the two lines were drawn", length_mm=length)
     w.check(math.dist(low, [150, 150]) < 0.5 and math.dist(high, [200, 180]) < 0.5, "the lines are where the program put them", low=low, high=high)

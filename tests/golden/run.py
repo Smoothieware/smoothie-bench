@@ -116,6 +116,7 @@ def run_scenario(name: str, options: argparse.Namespace) -> bool:
             try:
                 importlib.import_module(name).run(workshop)
             except Exception:
+                emit("warning", browser_errors=workshop.errors[-10:])
                 workshop.screenshot("failure")
                 console = workshop.page.locator("[data-testid=control-console]")
                 if console.count():

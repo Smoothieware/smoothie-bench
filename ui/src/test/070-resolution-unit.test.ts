@@ -100,6 +100,20 @@ describe('view hint service', () => {
         expect(sent).toHaveLength(2);
     });
 
+    it('renews a stationary view while visible and lets it expire after leaving', () => {
+        const look = () => service.submit_camera('s1', camera(0), VIEWPORT, 'machine');
+        look();
+        timers.advance(4999);
+        look();
+        expect(sent).toHaveLength(1);
+        timers.advance(1);
+        look();
+        expect(sent[1]?.hint.seq).toBe(2);
+        service.dispose();
+        timers.advance(15000);
+        expect(sent).toHaveLength(2);
+    });
+
     it('should send at most 10 hints per second and the final pose within 100 ms', () => {
         for (let i = 1; i <= 20; i += 1) {
             service.submit_camera('s1', camera(i * 10), VIEWPORT, 'machine');

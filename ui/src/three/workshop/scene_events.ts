@@ -8,7 +8,9 @@ import type { PropName } from './room_props';
 /** What the scene reports to the page; the scene never calls the server. */
 export interface WorkshopSceneEvents {
     is_pending?: (id: string) => boolean;
-    rail_state?: (problem: string | null, following: boolean, detail: string | null) => void;
+    rail_state?: (problem: string | null, following: boolean, detail: string | null, auto: boolean) => void;
+    /** The auto camera button changed the choice to remember. */
+    on_auto_camera?: (wanted: boolean) => void;
     views?: import('./machine_navigation').ViewStorage;
     navigation_note?: (text: string) => void;
     /** An item was clicked without dragging: on its frame, or on the part you work with. */
@@ -38,13 +40,14 @@ export interface WorkshopSceneEvents {
     /** Whether a dragged item can be fitted to a machine, and the drop that does it. */
     can_mount?: (item_id: string) => boolean;
     /** A drop on a machine, with the place on its bed that was pointed at. */
-    on_item_mount?: (item_id: string, machine_id: string, place: Offset & { turn_deg: number }) => void;
+    on_item_mount?: (item_id: string, machine_id: string, place: Offset & { turn_deg: number; slot?: number }) => void;
     /** A fitted thing was put down on the tray in front of the machine in view. */
     on_tray_drop?: (item_id: string) => void;
     /** The tape, screws or straps of the parcel in view are all done. */
     /** Resolves true when the parcel is still sealed afterwards (the unpack was refused), so it is shown again. */
     on_unboxed?: (item_id: string) => Promise<boolean> | void;
     /** The player clicked away from what is in view. */
+    on_pendant_lift?: () => void;
     on_leave_request?: () => void;
     /** A refresh removed the subject, so the room has already left the close-up. */
     on_view_lost?: () => void;

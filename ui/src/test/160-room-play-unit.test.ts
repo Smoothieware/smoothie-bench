@@ -1,9 +1,10 @@
 // External
 import { describe, expect, it } from 'vitest';
+import { Group, Scene } from 'three';
 
 // Ours
 import type { Item, Workshop } from '@shared-types/generated';
-import { bounce_height, squash } from '../three/workshop/juice';
+import { Juice, bounce_height, squash } from '../three/workshop/juice';
 import { has_switch } from '../three/workshop/power_rocker';
 import { clock_angles, room_span } from '../three/workshop/room_shell';
 import { instruments_for, use_tool } from '../three/workshop/tool_rail';
@@ -19,6 +20,23 @@ describe('room game feel', () => {
         expect(bounce_height(0)).toBeCloseTo(1);
         expect(bounce_height(1)).toBeCloseTo(0);
         expect(squash(1, 0.2)).toEqual(squash(0, 0));
+    });
+
+    it('draws a metal rebound without moving its resting or picking transform', () => {
+        let now = 0;
+        const scene = new Scene();
+        const tool = new Group();
+        scene.add(tool);
+        tool.position.y = 1;
+        const juice = new Juice(scene, () => now);
+        juice.land(tool, 'metal_contact');
+        now = 37.5;
+        expect(juice.step()).toBe(true);
+        juice.draw(() => expect(tool.position.y).toBeCloseTo(1.001, 6));
+        expect(tool.position.y).toBe(1);
+        expect(tool.matrixWorld.elements[13]).toBe(1);
+        juice.is_reduced_motion = true;
+        expect(juice.step()).toBe(false);
     });
 
     it('builds a room wider than its bench row', () => {

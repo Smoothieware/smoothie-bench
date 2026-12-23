@@ -26,7 +26,7 @@
         <Button v-if="can.unlock && state === 'connected'" size="small" label="Unlock" data-testid="control-unlock" @click="send_line(UNLOCK)" />
       </div>
       <TemperatureGraph v-if="Object.keys(heat_history).length > 0" :history="heat_history" />
-      <ControlTool v-if="linked !== null && !is_printer" :loaded="loaded_tool" :disabled="state !== 'connected' || !can.jog" @send="send_line" />
+      <ControlTool v-if="linked !== null && !is_printer" :loaded="loaded_tool" :has_rack="has_rack" :disabled="state !== 'connected' || !can.jog" @send="send_line" />
       <ControlChecklist v-if="linked !== null" :lines="checklist" />
       <ControlWorkZero :disabled="!can.jog || state !== 'connected'" @send="send_line" />
       <ControlFiles v-if="board !== null" :board_id="board.definition.board_id" :machine="linked?.catalogue_id ?? ''" :can_play="can.play && state === 'connected'" :is_connected="state === 'connected'" :machine_name="target?.name ?? linked?.name" @play="start_file" @note="note" />
@@ -53,6 +53,7 @@ import type { PlayEvent, PlayPhase } from '../../workshop/play_phase';
 // Ours
 import { ui_preferences_key } from '../../stores/ui_preferences';
 import { loose_start_warning } from '../../workshop/hands_off';
+import { spindle_item } from '../../workshop/spindle_contents';
 import type { BoardView, Item } from '@shared-types/generated';
 import { ABORT, HOLD, RESUME, UNLOCK, allowed, is_grbl_config } from '../../workshop/control_commands';
 import { use_services } from '../../services';
@@ -120,8 +121,13 @@ const target_evidence = computed<TargetEvidence>(() => {
 // A machine is recent once its firmware has really answered this laptop.
 const recents = use_workshop_recents();
 watch(() => evidence.value.has_report ? props.target?.item_id : undefined, id => { if (id !== undefined && props.device !== undefined) recents.note_machine(props.device, id); });
-const loaded_tool = computed(() => linked.value === null ? null : store.items.find(item => typeof item.location !== 'string' && 'on_machine' in item.location
-    && item.location.on_machine.machine === linked.value?.item_id && item.location.on_machine.mount === 'tool_mount')?.name ?? null);
+const loaded_tool = computed(() => linked.value === null ? null
+    : spindle_item(store.items, entry_id => store.catalogue.find(entry => entry.id === entry_id), linked.value.item_id)?.name ?? null);
+
+/** A machine with tools standing in a rack changes them itself (M6). */
+const has_rack = computed(() => store.items.some(item => typeof item.location !== 'string' && 'on_machine' in item.location
+    && item.location.on_machine.machine === linked.value?.item_id
+    && typeof item.location.on_machine.mount === 'object' && 'changer_slot' in item.location.on_machine.mount));
 const heat_history = ref<HeatHistory>({});
 const play_phase = ref<PlayPhase>('none');
 let play_timer: ReturnType<typeof setTimeout> | null = null;

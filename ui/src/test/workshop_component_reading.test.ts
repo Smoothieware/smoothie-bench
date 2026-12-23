@@ -31,6 +31,15 @@ describe('component readings', () => {
         expect(lines.map(line => line.value)).toEqual(['100 rpm', null, null]);
         expect(describe_lines(lines)).toContain('Target: Unavailable');
     });
+    it('keeps an unreported heater distinct from a measured zero', async () => {
+        const { is_peripheral_view } = await import('../services/guards');
+        const bed = { peripheral_id: 'bed', kind: 'heater', value: 0, is_on: false, detail: '', heater: { actual_c: null, target_c: 60 } };
+        expect(is_peripheral_view(bed)).toBe(true);
+        expect(is_peripheral_view({ ...bed, heater: {} })).toBe(false);
+        expect(is_peripheral_view({ ...bed, heater: undefined })).toBe(true);
+        const lines = component_lines({ kind: 'heater', peripheral_id: 'bed', controller: 'B' }, { ...machine, peripherals: [bed] }, null);
+        expect(lines.map(line => line.value)).toEqual([null, '60.0 °C', 'Off']);
+    });
     it('does not call an off heater cycle a fault, and falls back to the controller report', () => {
         const lines = component_lines({ kind: 'heater', peripheral_id: 'bed', controller: 'B' }, machine, null);
         expect(lines.map(line => line.value)).toEqual(['61.0 °C', '60.0 °C', 'Off']);

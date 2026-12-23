@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 // Ours
 import type { LampPose, LampSpec } from './task_lamp_pose';
-import { REST_POSE, forward } from './task_lamp_pose';
+import { REST_POSE, SHOULDER_MARGIN_RAD, forward, head_height } from './task_lamp_pose';
 import { add_grips } from './task_lamp_grips';
 
 /** How the head of a lamp is built. */
@@ -222,18 +222,28 @@ export function lamp_source(rig: LampRig): { bulb: THREE.Vector3; axis: THREE.Ve
 /** Poses the user left lamps in, kept between visits. */
 const POSE_KEY = 'smoothie-bench.lamp-poses';
 
-export function saved_pose(item_id: string): LampPose | null {
+/** Restore only the lamp in this workshop, with joint limits for its current model. */
+export function saved_pose(workshop: string, item_id: string, spec: LampSpec): LampPose | null {
     try {
         const all = JSON.parse(localStorage.getItem(POSE_KEY) ?? '{}') as Record<string, LampPose>;
-        const pose = all[item_id];
-        return pose !== undefined && [pose.yaw, pose.shoulder, pose.elbow, pose.tilt].every(Number.isFinite) ? pose : null;
+        const pose = all[JSON.stringify([workshop, item_id])] ?? (workshop === 'default' ? all[item_id] : undefined);
+        if (!pose || ![pose.yaw, pose.shoulder, pose.elbow, pose.tilt].every(Number.isFinite)) return null;
+        const shoulder = Math.max(SHOULDER_MARGIN_RAD, Math.min(Math.PI - SHOULDER_MARGIN_RAD, pose.shoulder));
+        const limited = {
+            yaw: Math.atan2(Math.sin(pose.yaw), Math.cos(pose.yaw)),
+            shoulder,
+            elbow: Math.max(shoulder - (Math.PI - spec.min_elbow), Math.min(shoulder, pose.elbow)),
+            tilt: Math.max(-Math.PI * 0.49, Math.min(Math.PI * 0.49, pose.tilt)),
+        };
+        return head_height(spec, limited) >= spec.min_head_m ? limited : null;
     } catch { return null; }
 }
 
-export function save_pose(item_id: string, pose: LampPose): void {
+/** Save a lamp's settled joints, scoped to the workshop and item. */
+export function save_pose(workshop: string, item_id: string, pose: LampPose): void {
     try {
         const all = JSON.parse(localStorage.getItem(POSE_KEY) ?? '{}') as Record<string, LampPose>;
-        all[item_id] = pose;
+        all[JSON.stringify([workshop, item_id])] = { yaw: pose.yaw, shoulder: pose.shoulder, elbow: pose.elbow, tilt: pose.tilt };
         localStorage.setItem(POSE_KEY, JSON.stringify(all));
     } catch { /* A full or blocked store only means the pose is not remembered. */ }
 }

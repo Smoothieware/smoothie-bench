@@ -10,6 +10,7 @@ export function use_machine_rail({ bench_index, work_note, pendant_id }: {
 }) {
     const control_screen = use_control_screen_store();
     const following = ref(false);
+    const auto_camera = ref(true);
     const detail_label = ref<string | null>(null);
     const follow_problem = ref<string | null>('Waiting for tool position');
     const dock_sizes = new Map<string, number | null>();
@@ -29,5 +30,5 @@ export function use_machine_rail({ bench_index, work_note, pendant_id }: {
         }
     }
 
-    return { following, detail_label, follow_problem, prepare_machine };
+    return { auto_camera, following, detail_label, follow_problem, prepare_machine };
 }

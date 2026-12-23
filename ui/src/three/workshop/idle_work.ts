@@ -16,6 +16,7 @@ const TIMEOUT_MS = 400;
 
 export class IdleWork {
     private readonly jobs = new Map<string, () => void>();
+    private readonly delays = new Map<string, ReturnType<typeof setTimeout>>();
     private handle: number | null = null;
     private readonly request: IdleRequest;
     private readonly cancel_request: (handle: number) => void;
@@ -28,17 +29,31 @@ export class IdleWork {
     }
 
     /** Queues a job under a key, replacing any job waiting under the same key. */
-    public schedule(key: string, job: () => void): void {
-        this.jobs.delete(key); // Re-inserting moves it to the back: older keys run first.
+    public schedule(key: string, job: () => void, quiet_ms = 0): void {
+        this.cancel(key);
+        if (quiet_ms > 0) {
+            this.delays.set(key, setTimeout(() => {
+                this.delays.delete(key);
+                this.schedule(key, job);
+            }, quiet_ms));
+            return;
+        }
         this.jobs.set(key, job);
         this.handle ??= this.request(budget => this.run(budget), { timeout: TIMEOUT_MS });
     }
 
     /** Drops a waiting job. */
-    public cancel(key: string): void { this.jobs.delete(key); }
+    public cancel(key: string): void {
+        const delay = this.delays.get(key);
+        if (delay !== undefined) {
+            clearTimeout(delay);
+            this.delays.delete(key);
+        }
+        this.jobs.delete(key);
+    }
 
     /** Number of waiting jobs (for development counters and tests). */
-    public get pending(): number { return this.jobs.size; }
+    public get pending(): number { return this.jobs.size + this.delays.size; }
 
     private run(budget: IdleBudget): void {
         this.handle = null;
@@ -54,6 +69,8 @@ export class IdleWork {
     }
 
     public dispose(): void {
+        for (const delay of this.delays.values()) clearTimeout(delay);
+        this.delays.clear();
         this.jobs.clear();
         if (this.handle !== null) this.cancel_request(this.handle);
         this.handle = null;

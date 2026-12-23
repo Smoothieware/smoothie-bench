@@ -15,6 +15,29 @@ const definition: ViewDefinition = {
 };
 
 describe('preview ghosts', () => {
+    it.each([true, false])('keeps the pocket on its carriage across full travel with markers=%s', markers => {
+        const view = new MachineView({
+            machine_id: 'mill',
+            tree: {
+                root: 'base',
+                links: [
+                    { link_id: 'base', origin: identity, visual: [], attachments: [] },
+                    { link_id: 'table', parent_joint: 'slide', origin: identity, visual: [], attachments: [] },
+                ],
+                joints: [{ joint_id: 'slide', parent_link: 'base', kind: 'prismatic', axis_in_parent: [0, 1, 0] }],
+            } as unknown as ViewDefinition['tree'],
+            peripherals: [{ type: 'tool_changer', peripheral_id: 'rack', attached_to: 'table',
+                slots: [{ slot_id: 't1', position_mm: [40, 285, -92], occupied: false }] }] as unknown as NonNullable<ViewDefinition['peripherals']>,
+        }, markers);
+        const slot = view.root.getObjectByName('slot:rack:t1')!;
+        expect(slot.parent).toBe(view.link_group('table'));
+        for (const y of [0, 285, 300, 0]) {
+            view.update([y]);
+            expect(slot.getWorldPosition(new Vector3()).toArray()).toEqual([40, y - 285, -92]);
+        }
+        view.dispose();
+    });
+
     it('should draw fixtures and the edited stock see-through, and replace the stock', () => {
         const view = new MachineView(definition);
         const fixture = view.root.getObjectByName('fixture:vise') as Mesh;

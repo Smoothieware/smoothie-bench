@@ -19,6 +19,9 @@ export interface CentreContext {
 /** World centre of an item: on a bench, wall or drawer from the layout, on a machine from the machine's own group. */
 export function item_world_centre(context: CentreContext, item: Item, entry: ShopEntry): { x: number; y: number; z: number } | null {
     if (typeof item.location !== 'string' && 'on_machine' in item.location) {
+        // The moving head already draws the vacuum nozzle.
+        const vacuum = entry.tags?.includes('pick and place') && entry.tags.includes('nozzle');
+        if (item.location.on_machine.mount === 'tool_mount' && vacuum) return null;
         const host = context.meshes.get(item.location.on_machine.machine);
         const host_entry = context.entry_of(item.location.on_machine.machine);
         if (host === undefined || host_entry === undefined) return null;

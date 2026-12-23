@@ -13,8 +13,23 @@ export function has_log_restarted(kept: readonly FirmwareLogLine[], incoming: re
     return Date.parse(first.at) > Date.parse((overlap ?? last).at);
 }
 
+/** Checks that a batch can be appended without sorting or resolving duplicate sequence numbers. */
+function increasing(lines: readonly FirmwareLogLine[], previous = -Infinity): boolean {
+    for (const line of lines) {
+        if (!(line.seq > previous)) return false;
+        previous = line.seq;
+    }
+    return true;
+}
+
 /** Adds newer lines to the kept ones, in order and without repeats, keeping the newest `LOG_LIMIT`. */
 export function merge_lines(kept: readonly FirmwareLogLine[], more: readonly FirmwareLogLine[]): FirmwareLogLine[] {
+    if (increasing(more, kept.at(-1)?.seq) && increasing(kept)) {
+        if (more.length >= LOG_LIMIT) return more.slice(-LOG_LIMIT);
+        const lines = kept.slice(more.length - LOG_LIMIT);
+        for (const line of more) lines.push(line);
+        return lines;
+    }
     const by_seq = new Map(kept.map(line => [line.seq, line]));
     for (const line of more) by_seq.set(line.seq, line);
     return [...by_seq.values()].sort((a, b) => a.seq - b.seq).slice(-LOG_LIMIT);

@@ -1,11 +1,12 @@
 <template>
-  <nav class="plate" aria-label="Machine camera" :style="{ maxWidth: 'calc(100% - ' + (covered + 16) + 'px)' }">
+  <nav class="plate" data-camera-cover="top" aria-label="Machine camera" :style="{ maxWidth: 'calc(100% - ' + (covered + 16) + 'px)' }">
     <button type="button" title="Leave Machine View (Esc)" aria-label="Leave Machine View" data-testid="machine-view-leave" @click="emit('exit')"><IconArrowBackUp /></button>
     <button v-if="previous" type="button" :title="'Previous · ' + previous.label + ' (Page Up)'" :aria-label="'Previous machine ' + previous.label" @pointerdown="pressed = previous.id" @click="visit($event, previous.id)"><IconChevronLeft /></button>
     <strong :title="name">{{ name }}</strong>
     <button v-if="next" type="button" :title="'Next · ' + next.label + ' (Page Down)'" :aria-label="'Next machine ' + next.label" @pointerdown="pressed = next.id" @click="visit($event, next.id)"><IconChevronRight /></button>
     <button type="button" title="Front and fit (Home)" aria-label="Front and fit" @click="emit('action', 'home')"><IconHome /></button>
-    <button type="button" :title="problem ?? (following ? 'Stop following (F)' : 'Follow tool (F)')" :aria-disabled="!!problem" :aria-pressed="following" aria-label="Follow tool" @click="!problem && emit('action', 'follow')"><IconCrosshair /></button>
+    <button type="button" :title="auto ? 'Auto camera is on: keeps the workpiece in view' : 'Auto camera: frame the workpiece'" :aria-pressed="auto" aria-label="Auto camera" data-testid="machine-view-auto" @click="emit('action', 'auto')"><IconViewfinder /></button>
+    <button type="button" :title="problem ?? (following ? 'Stop following (F)' : 'Follow the endmill / nozzle (F)')" :aria-disabled="!!problem" :aria-pressed="following" aria-label="Follow tool" @click="!problem && emit('action', 'follow')"><IconCrosshair /></button>
     <button v-if="detail" type="button" :title="'Focus ' + detail" :aria-label="'Focus ' + detail" @click="emit('action', 'focus')"><IconZoomIn /></button>
     <button v-for="mode in backgrounds" :key="mode.name" type="button" :title="mode.name" :aria-label="mode.name" :aria-pressed="backdrop === mode.value" @click="emit('background', mode.value)"><component :is="mode.icon" /></button>
     <button type="button" :title="sound ? 'Mute sound' : 'Enable sound'" :aria-label="sound ? 'Mute sound' : 'Enable sound'" @click="emit('mute')"><IconVolume v-if="sound"/><IconVolumeOff v-else/></button>
@@ -15,14 +16,14 @@
 
 <script setup lang="ts">
 // External
-import { IconArrowBackUp, IconSettings, IconVolume, IconVolumeOff, IconBlur, IconSun, IconMoon, IconChevronLeft, IconChevronRight, IconHome, IconCrosshair, IconZoomIn } from '@tabler/icons-vue';
+import { IconArrowBackUp, IconSettings, IconVolume, IconVolumeOff, IconBlur, IconSun, IconMoon, IconChevronLeft, IconChevronRight, IconHome, IconCrosshair, IconZoomIn, IconViewfinder } from '@tabler/icons-vue';
 
 // Ours
 import type { Destination } from '../../workshop/machine_destinations';
 
 const backgrounds = [{ name: 'Blur workshop', icon: IconBlur, value: 0 }, { name: 'White backdrop', icon: IconSun, value: 1 }, { name: 'Dark backdrop', icon: IconMoon, value: -1 }];
-defineProps<{ sound?: boolean; backdrop?: number; name: string; previous?: Destination; next?: Destination; covered: number; problem: string | null; following: boolean; detail: string | null }>();
-const emit = defineEmits<{ exit: []; background: [mode: number]; mute: []; settings: []; visit: [id: string]; action: [name: 'home' | 'follow' | 'focus'] }>();
+defineProps<{ sound?: boolean; backdrop?: number; name: string; previous?: Destination; next?: Destination; covered: number; problem: string | null; following: boolean; auto: boolean; detail: string | null }>();
+const emit = defineEmits<{ exit: []; background: [mode: number]; mute: []; settings: []; visit: [id: string]; action: [name: 'home' | 'follow' | 'focus' | 'auto'] }>();
 let pressed: string | null = null;
 /** A changed ordering between press and release must not select a different machine. */
 function visit(event: MouseEvent, id: string): void {

@@ -13,7 +13,7 @@ import type { PlacementStep } from './placement';
 export type FittedThing = { item_id: string; name: string; place: string; is_stock: boolean; hold: string };
 
 /** A spot on a bed, from its centre, and the turn there. */
-export type Place = { x_mm: number; y_mm: number; turn_deg: number };
+export type Place = { x_mm: number; y_mm: number; turn_deg: number; slot?: number };
 
 /** Fitting things to machines and working with what is on them, with the sentence each action leaves behind. */
 export function use_machine_fitting(store: ReturnType<typeof use_workshop_store>) {
@@ -61,7 +61,7 @@ export function use_machine_fitting(store: ReturnType<typeof use_workshop_store>
     }
     function mount_place(item: Item): string {
         const mount = typeof item.location !== 'string' && 'on_machine' in item.location ? item.location.on_machine.mount : null;
-        return mount === 'tool_mount' ? 'in the tool holder' : mount === 'spool' ? 'on the spool holder' : typeof mount === 'object' && mount !== null && 'feeder' in mount ? `in feeder lane ${mount.feeder.lane}` : 'on the work area';
+        return mount === 'tool_mount' ? 'in the tool holder' : mount === 'spool' ? 'on the spool holder' : typeof mount === 'object' && mount !== null && 'feeder' in mount ? `in feeder lane ${mount.feeder.lane + 1}` : typeof mount === 'object' && mount !== null && 'changer_slot' in mount ? `in rack slot ${mount.changer_slot.n}` : 'on the work area';
     }
     /** The lowest feeder lane (0 to 7) with nothing in it on this machine. */
     function free_lane_of(machine_id: string): number {
@@ -82,7 +82,13 @@ export function use_machine_fitting(store: ReturnType<typeof use_workshop_store>
         const entry = store.catalogue.find(candidate => candidate.id === item.catalogue_id);
         const host_entry = machine === undefined ? undefined : store.catalogue.find(candidate => candidate.id === machine.catalogue_id);
         if (machine === undefined || entry === undefined || host_entry === undefined) return;
-        const mount = mount_for(entry.kind, host_entry.size_mm, entry.compat, entry.tags, free_lane_of(machine_id));
+        const is_setter = entry.tags.includes('tool_setter');
+        const fitted = mount_for(entry.kind, host_entry.size_mm, entry.compat, entry.tags, free_lane_of(machine_id));
+        // A cutter dropped on a rack slot goes there; the height sensor stands where it was put down.
+        const mount = place?.slot !== undefined && entry.kind === 'tool' && !is_setter ? { changer_slot: { n: place.slot } }
+            : is_setter && place !== undefined && fitted !== null && typeof fitted === 'object' && 'work_area' in fitted
+                ? { work_area: { ...fitted.work_area, x_mm: fitted.work_area.x_mm + place.x_mm, y_mm: fitted.work_area.y_mm + place.y_mm } }
+                : fitted;
         const ticket = ++operation;
         if (mount === null || await hands_off(machine, ticket)) return;
         // The player's spot goes with the move, so a running simulator creates the workpiece there.
@@ -90,8 +96,9 @@ export function use_machine_fitting(store: ReturnType<typeof use_workshop_store>
         const accepted = await store.send([{ move_item: { item_id: item.item_id, to: { on_machine: { machine: machine_id, mount } } } }, ...placed]);
         if (accepted.is_ok && item.kind === 'stock' && machine.state.powered) report(ticket, await store.create_workpiece(machine, item));
         if (accepted.is_ok && mount === 'spool' && machine.state.powered) report(ticket, await store.load_spool(machine));
-        if (accepted.is_ok && (mount === 'tool_mount' || mount === 'spool')) {
-            const note = await store.fit_to_definition(machine, item);
+        const moved = store.workshop?.items[item.item_id];
+        if (accepted.is_ok && moved !== undefined && (mount === 'tool_mount' || mount === 'spool' || is_setter || (typeof mount === 'object' && 'changer_slot' in mount))) {
+            const note = await store.fit_to_definition(machine, moved);
             if (note !== null) report(ticket, note);
         }
         if (accepted.is_ok && mount === 'tool_mount' && machine.state.powered) report(ticket, await store.sync_spindle(machine));
@@ -106,7 +113,9 @@ export function use_machine_fitting(store: ReturnType<typeof use_workshop_store>
         const is_running_spool = machine !== undefined && machine.state.powered && item !== undefined && typeof item.location !== 'string'
             && 'on_machine' in item.location && item.location.on_machine.mount === 'spool';
         if (is_running_spool && !await store.keep_spool(machine)) return;
+        const was = item !== undefined && typeof item.location !== 'string' && 'on_machine' in item.location ? item.location.on_machine.mount : null;
         const accepted = await store.send([{ take_off: { item_id } }]);
+        if (accepted.is_ok && machine !== undefined && item !== undefined && was !== null) await store.fit_to_definition(machine, item, was);
         if (accepted.is_ok && is_running_part) await store.remove_workpiece(machine, item);
     }
     /** Empties a running machine's spindle before its tool item leaves; false when the spindle refuses, so the tool stays. */

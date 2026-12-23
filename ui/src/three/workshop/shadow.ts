@@ -62,6 +62,11 @@ function paint(triangles: readonly Triangle[], min: THREE.Vector2, span: THREE.V
         pen.fill();
         pen.stroke();
     }
+    if (!is_up_flipped) {
+        brush.filter = `blur(${Math.max(1, rim / 3)}px)`;
+        brush.drawImage(solid, 0, 0);
+        return out;
+    }
     for (let step = 0; step < 16; step += 1) {
         const angle = (step / 16) * Math.PI * 2;
         brush.drawImage(solid, Math.cos(angle) * rim, Math.sin(angle) * rim);
@@ -82,7 +87,7 @@ export function build_shadow(group: THREE.Object3D, view: View): THREE.Mesh {
     if (triangles.length === 0) bounds.set(new THREE.Vector2(-0.05, -0.05), new THREE.Vector2(0.05, 0.05));
     const span = bounds.getSize(new THREE.Vector2());
     const picture = paint(triangles, bounds.min, span, view === 'front');
-    const material = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    const material = new THREE.MeshBasicMaterial({ color: view === 'top' ? 0x141512 : 0xffffff, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     if (picture === null) material.opacity = 0.3;
     else material.map = new THREE.CanvasTexture(picture);
     const plane = new THREE.PlaneGeometry(span.x + 4 * RIM_M, span.y + 4 * RIM_M);

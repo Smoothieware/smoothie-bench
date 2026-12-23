@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 // Ours
 import type { Slot } from '@shared-types/generated';
 import { blend, level_above, pose_for } from '../three/workshop/camera_levels';
-import { bench_frames, bench_slot_of, drawer_at, item_centre, surface_position_mm, wall_cell_at, drawer_rows } from '../three/workshop/workshop_layout';
+import { bench_frames, bench_slot_of, drawer_at, item_centre, on_machine_centre, surface_position_mm, wall_cell_at, drawer_rows } from '../three/workshop/workshop_layout';
 
 /** A standard bench slot as the server sends it. */
 function slot(slot_id: string): Slot {
@@ -15,6 +15,11 @@ function slot(slot_id: string): Slot {
 }
 
 describe('workshop layout', () => {
+    it('keeps the reel over the bench beside a tall printer', () => {
+        const centre = on_machine_centre({ x: 0, y: 1.3, z: 0 }, [500, 500, 800], 'spool', [200, 70, 200]);
+        expect(centre.x).toBeCloseTo(0.37);
+        expect(centre.y - 0.1 - 0.015).toBeCloseTo(0.9);
+    });
     it('centres the benches on x = 0 with a gap between them', () => {
         const frames = bench_frames([slot('a'), slot('b')]);
         expect(frames).toHaveLength(2);

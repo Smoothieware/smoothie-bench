@@ -143,7 +143,7 @@ describe('workshop machine definitions loader', () => {
 
     it('reads each machine once, in parallel, and publishes the stored copy before the server one', async () => {
         const stored = { name: 'mill (stored)' } as unknown as MachineDefinition;
-        const store: MachineDefinitionStore = { load: vi.fn(async () => ({ definition: stored, text: JSON.stringify(stored) })), save: vi.fn(async () => true) };
+        const store: MachineDefinitionStore = { load: vi.fn(async () => ({ definition: stored, text: JSON.stringify(stored) })), load_all: vi.fn(async () => []), save: vi.fn(async () => true) };
         const read = vi.fn(async () => ok(definition));
         const loader = new MachineDefinitionLoader({ read_server: read, store, now: () => 0 });
         const heard: string[] = [];
@@ -156,8 +156,23 @@ describe('workshop machine definitions loader', () => {
         expect(store.save).toHaveBeenCalledWith('m1', JSON.stringify(definition));
         expect(loader.peek('m1')?.source).toBe('server');
     });
+    it('publishes every stored copy at once, without machine ids, and never over a known copy', async () => {
+        const stored = { name: 'mill (stored)' } as unknown as MachineDefinition;
+        const rows = [{ machine_id: 'm1', definition: stored, text: JSON.stringify(stored) }, { machine_id: 'm2', definition: stored, text: JSON.stringify(stored) }];
+        const store: MachineDefinitionStore = { load: vi.fn(async () => null), load_all: vi.fn(async () => rows), save: vi.fn(async () => true) };
+        const loader = new MachineDefinitionLoader({ read_server: async () => ok(definition), store, now: () => 0 });
+        await loader.request('m2');
+        const heard: string[] = [];
+        loader.subscribe(id => heard.push(id));
+        await loader.preload_stored();
+        expect(heard).toEqual(['m1']);
+        expect(loader.peek('m1')?.source).toBe('stored');
+        expect(loader.peek('m2')?.source).toBe('server');
+        await loader.request('m1');
+        expect(store.load).not.toHaveBeenCalledWith('m1');
+    });
     it('does not publish again when the server sends what was stored', async () => {
-        const store: MachineDefinitionStore = { load: vi.fn(async () => ({ definition, text: JSON.stringify(definition) })), save: vi.fn(async () => true) };
+        const store: MachineDefinitionStore = { load: vi.fn(async () => ({ definition, text: JSON.stringify(definition) })), load_all: vi.fn(async () => []), save: vi.fn(async () => true) };
         const loader = new MachineDefinitionLoader({ read_server: async () => ok(definition), store, now: () => 0 });
         const heard = vi.fn();
         loader.subscribe(heard);

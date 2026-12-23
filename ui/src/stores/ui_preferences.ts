@@ -64,5 +64,5 @@ export const use_ui_preferences_store = defineStore('ui_preferences', () => {
         else pending_patch = { ...pending_patch, ...patch };
     }
 
-    return { read_machine_view: storage.read_machine_view.bind(storage), save_machine_view: storage.save_machine_view.bind(storage), value, is_loaded, load_error, saving_state: autosave.saving_state, load, update, flush: autosave.flush };
+    return { read_workshop_view: storage.read_workshop_view.bind(storage), save_workshop_view: storage.save_workshop_view.bind(storage), read_machine_view: storage.read_machine_view.bind(storage), save_machine_view: storage.save_machine_view.bind(storage), value, is_loaded, load_error, saving_state: autosave.saving_state, load, update, flush: autosave.flush };
 });

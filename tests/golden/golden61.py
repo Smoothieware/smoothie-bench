@@ -47,18 +47,19 @@ def run(w) -> None:
     w.check(page.evaluate("id => window.__workshop.lamp_head(id, 'yaw')", other) is not None, "grips exist on every lamp")
     # Each grip turns its own joint and nothing else.
     import json
+    pose_key = json.dumps(["default", swing], separators=(",", ":"))
 
     def drag_grip(joint, dx, dy):
         spot = page.evaluate("([id, joint]) => window.__workshop.lamp_head(id, joint)", [swing, joint])
         w.check(spot is not None, f"the {joint} grip shows on the lamp", spot=spot)
-        start = json.loads(poses())[swing]
+        start = json.loads(poses())[pose_key]
         page.mouse.move(corner["x"] + spot["x"], corner["y"] + spot["y"])
         page.wait_for_timeout(300)
         page.mouse.down()
         page.mouse.move(corner["x"] + spot["x"] + dx, corner["y"] + spot["y"] + dy, steps=12)
         page.mouse.up()
         page.wait_for_timeout(800)
-        return start, json.loads(poses())[swing]
+        return start, json.loads(poses())[pose_key]
 
     for joint, dx, dy in (("yaw", 60, 0), ("shoulder", 30, -40), ("elbow", 40, 30), ("tilt", 0, 40)):
         start, end = drag_grip(joint, dx, dy)
@@ -66,3 +67,10 @@ def run(w) -> None:
         allowed = {"yaw": {"yaw"}, "shoulder": {"shoulder", "elbow"}, "elbow": {"elbow"}, "tilt": {"tilt"}}[joint]
         w.check(joint in changed and set(changed) <= allowed, f"dragging the {joint} grip turns only that joint", start=start, end=end)
     w.screenshot("lamp-grips-dragged")
+    saved_head = page.evaluate("id => window.__workshop.lamp_head(id)", swing)
+    page.reload()
+    page.wait_for_function(
+        "([id, saved]) => { const p = window.__workshop?.lamp_head(id); return p && Math.hypot(p.x - saved.x, p.y - saved.y) < 3; }",
+        arg=[swing, saved_head], timeout=300_000,
+    )
+    w.check(True, "the lamp head returns to its saved pose after reload", head=saved_head)

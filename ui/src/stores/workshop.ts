@@ -17,10 +17,11 @@ import { board_of, session_of_machine, DEFAULT_WORKSHOP_ID, use_machine_contents
 import { use_machine_instruments } from '../workshop/machine_instruments';
 import { provision_design, provision_machine } from '../workshop/machine_provisioning';
 import { session_ready } from '../workshop/session_ready';
+import { take_workshop_read } from '../workshop/early_reads';
 
 export { DEFAULT_WORKSHOP_ID };
 import { bench_sound } from '../sound';
-import { cue_for_commands } from '../sound/command_cues';
+import { contact_cue, cue_for_commands, type PlacementContact } from '../sound/command_cues';
 
 /** Server state of the workshop and the actions that change it. Every change is a validated command batch. */
 export const use_workshop_store = defineStore('workshop', () => {
@@ -55,7 +56,6 @@ export const use_workshop_store = defineStore('workshop', () => {
 
     /** Loads the workshop and the shop catalogue. */
     function load(): Promise<void> {
-        performance.mark('store:load:' + (new Error().stack ?? '').split('\n')[2]?.trim().slice(0, 60)); // TMP-DIAG
         const run = load_once();
         latest_load = run;
         return run;
@@ -66,12 +66,14 @@ export const use_workshop_store = defineStore('workshop', () => {
 
     async function load_once(): Promise<void> {
         const ticket = reads.begin('workshop');
-        const [state, shop] = await Promise.all([services.workshop.get(DEFAULT_WORKSHOP_ID), services.workshop.catalogue()]);
+        // The first load may take the read app start began for this page (`early_reads`).
+        const early = take_workshop_read(DEFAULT_WORKSHOP_ID);
+        const { state, shop } = early !== null ? await early
+            : await Promise.all([services.workshop.get(DEFAULT_WORKSHOP_ID), services.workshop.catalogue()]).then(([state, shop]) => ({ state, shop }));
         // A newer load started while this one was in flight: its answer is the one to keep.
         const is_current = reads.is_current(ticket);
         reads.end(ticket);
         if (!is_current) { await latest_load; return; }
-        performance.mark('store:set'); // TMP-DIAG
         if (state.is_ok) workshop.value = state.value; else problem.value = state.error;
         if (shop.is_ok) catalogue.value = shop.value.items;
     }
@@ -84,7 +86,7 @@ export const use_workshop_store = defineStore('workshop', () => {
     /** A queued placement may only consume the rows shown during the drag. */
     const pending = new Map<string, { kind: 'pending'; proposal: number }>();
     const is_pending = (id: string): boolean => pending.has(id);
-    async function place(proposal: PlacementProposal): Promise<{ is_ok: boolean; changed: string[] }> {
+    async function place(proposal: PlacementProposal, contact?: (event: PlacementContact) => void): Promise<{ is_ok: boolean; changed: string[] }> {
         const ids = proposal.sources.map(([id]) => id);
         if (proposal.reason || ids.some(id => pending.has(id))) return { is_ok: false, changed: [] };
         for (const id of ids) pending.set(id, { kind: 'pending', proposal: proposal.serial });
@@ -96,7 +98,7 @@ export const use_workshop_store = defineStore('workshop', () => {
                     return null;
                 }
                 return [placement_command(proposal)];
-            });
+            }, contact);
             if (accepted.is_ok && proposal.roots.some(([id, , target]) =>
                 JSON.stringify(workshop.value?.items[id]?.location) !== JSON.stringify(target))) {
                 announcement.value = { text: 'Placement adjusted to the saved position.' };
@@ -116,8 +118,8 @@ export const use_workshop_store = defineStore('workshop', () => {
     const waiting = ref(0);
     const busy = computed(() => waiting.value > 0);
     let queue: Promise<unknown> = Promise.resolve();
-    function send_with(build: () => WorkshopCommand[] | null): Promise<{ is_ok: boolean; changed: string[] }> {
-        return in_order(() => send_now(build));
+    function send_with(build: () => WorkshopCommand[] | null, contact?: (event: PlacementContact) => void): Promise<{ is_ok: boolean; changed: string[] }> {
+        return in_order(() => send_now(build, contact));
     }
     /** Runs a job after every earlier command, undo and redo has finished, so none of them overlaps another. */
     function in_order<T>(job: () => Promise<T>): Promise<T> {
@@ -127,12 +129,13 @@ export const use_workshop_store = defineStore('workshop', () => {
         return run;
     }
 
-    async function send_now(build: () => WorkshopCommand[] | null): Promise<{ is_ok: boolean; changed: string[] }> {
+    async function send_now(build: () => WorkshopCommand[] | null, contact?: (event: PlacementContact) => void): Promise<{ is_ok: boolean; changed: string[] }> {
         const expected = workshop.value?.revision ?? null;
         const commands = build();
         if (commands === null) return { is_ok: false, changed: [] };
         if (await refuse_hands(reached_machines(commands, workshop.value?.items ?? {}))) return { is_ok: false, changed: [] };
-        const result = await services.workshop.apply(DEFAULT_WORKSHOP_ID, next_command_id(), commands, expected);
+        const command = next_command_id();
+        const result = await services.workshop.apply(DEFAULT_WORKSHOP_ID, command, commands, expected);
         if (!result.is_ok) {
             problem.value = result.error;
             // The server may have committed even if the response was lost. Read, never replay.
@@ -141,8 +144,19 @@ export const use_workshop_store = defineStore('workshop', () => {
         }
         problem.value = null;
         const cue = cue_for_commands(commands, workshop.value);
-        if (cue !== null) bench_sound.play(cue);
+        const primary = commands[0];
+        const root = primary && 'move_formation' in primary ? primary.move_formation.roots[0] : undefined;
+        const move = !contact || !primary ? undefined : 'move_item' in primary ? [primary.move_item.item_id, primary.move_item.to] as const
+            : root ? [root[0], root[2]] as const : undefined;
+        if (cue !== null && !move) bench_sound.play(cue);
         await load();
+        if (cue !== null && move) {
+            const [item, destination] = move;
+            const owner = workshop.value?.items[item];
+            const entry = catalogue.value.find(candidate => candidate.id === owner?.catalogue_id);
+            contact?.({ workshop: DEFAULT_WORKSHOP_ID, revision: result.value.revision, command, item,
+                destination, cue: contact_cue(cue, entry), mass_g: entry?.mass_g ?? null });
+        }
         return { is_ok: true, changed: result.value.changed };
     }
 
@@ -280,6 +294,7 @@ export const use_workshop_store = defineStore('workshop', () => {
 
     /** Switches an item on or off; a machine's board follows. A board that fails to start leaves the item off. */
     async function set_power(item_id: string, on: boolean): Promise<BoardView | null> {
+        contents_notes.value = [];
         const item = workshop.value?.items[item_id];
         const board_id = item !== undefined && typeof item.kind !== 'string' && 'machine' in item.kind ? item.kind.machine.board_ids[0] : undefined;
         if (!on && item !== undefined && !await keep_parts_on(item)) return null;

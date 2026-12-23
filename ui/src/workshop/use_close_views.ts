@@ -93,10 +93,9 @@ export function use_close_views(store: ReturnType<typeof use_workshop_store>, sc
     function open_laptop(item: Item, part: ItemPart): boolean {
         const room = scene();
         if (room === null || !has_lid(item.catalogue_id)) return true;
-        if (room.is_lid_open(item.item_id) && part === 'core') return true;
+        if (room.is_lid_open(item.item_id) && part === 'core') return room.can_use_lid(item.item_id);
         const is_opening = !room.is_lid_open(item.item_id);
         room.set_lid(item.item_id, is_opening);
-        bench_sound.play(is_opening ? 'laptop_open' : 'laptop_close');
         return false;
     }
 
@@ -104,8 +103,11 @@ export function use_close_views(store: ReturnType<typeof use_workshop_store>, sc
     async function mount(item_id: string, machine_id: string, place: Place): Promise<void> {
         const item = store.workshop?.items[item_id];
         if (item === undefined) return;
-        const is_there = typeof item.location !== 'string' && 'on_machine' in item.location && item.location.on_machine.machine === machine_id;
-        await (is_there ? actions.move_on_bed(item_id, place) : actions.put_on_machine(item, machine_id, place));
+        // Only what lies on the work area slides there; a tool in the collet or the rack is fitted afresh where it is put.
+        const at = typeof item.location !== 'string' && 'on_machine' in item.location ? item.location.on_machine : undefined;
+        const slides = at?.machine === machine_id && typeof at.mount === 'object' && 'work_area' in at.mount && place.slot === undefined
+            && !store.catalogue.some(entry => entry.id === item.catalogue_id && entry.tags.includes('tool_setter'));
+        await (slides ? actions.move_on_bed(item_id, place) : actions.put_on_machine(item, machine_id, place));
     }
 
     /** Things on the bed, then things on the tray: what N and P walk through in a machine view. */
@@ -128,7 +130,8 @@ export function use_close_views(store: ReturnType<typeof use_workshop_store>, sc
         const machine = view_machine.value;
         if (machine === null) return false;
         const navigation = scene()?.navigation;
-        if (!held && navigation && !scene()?.has_gesture && !event.altKey && ['+', '=', '-', 'j', 'k', 'l', 'i'].includes(event.key.toLowerCase())) {
+        // Held tools leave these keys alone (they use arrows, Enter, Space and B), so the part can be turned while it is inspected.
+        if (navigation && !scene()?.has_gesture && !event.altKey && ['+', '=', '-', 'j', 'k', 'l', 'i'].includes(event.key.toLowerCase())) {
             event.preventDefault();
             const key = event.key.toLowerCase();
             const dx = key === 'j' ? -20 : key === 'l' ? 20 : 0;

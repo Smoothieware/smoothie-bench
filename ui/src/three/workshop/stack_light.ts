@@ -46,6 +46,12 @@ export function build_stack_light(state: StackLightState): THREE.Group {
     const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.0225, 0.0225, 0.008, 18), black);
     collar.position.y = 0.006 + tube_height + 0.004;
     group.add(collar);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(.012, .003, .001), new THREE.MeshStandardMaterial({ color: 0xb5ffca }));
+    stripe.name = 'running_stripe';
+    stripe.userData.ignore_pick = true;
+    stripe.visible = false;
+    stripe.position.set(0, .087, .023);
+    group.add(stripe);
     const lens_height = 0.0255;
     const first = 0.006 + tube_height + 0.008;
     // The lowest lamp of the list is the lowest on the tower: green at the bottom, red on top.

@@ -7,23 +7,22 @@ import { use_services } from '../services';
 import type { BoardConnection } from '../services/BoardControlService';
 import { use_control_screen_store } from '../stores/control_screen';
 import { use_workshop_store } from '../stores/workshop';
-import { board_endpoints } from './control_screen';
-import { panel_command } from './panel_actions';
+import { board_endpoints, board_instance } from './control_screen';
+import { bed_confirmed, bed_target, panel_command } from './panel_actions';
 import { powered_target } from './links';
 import { STATUS, parse_status } from './control_commands';
-import { parse_report } from './status_report';
+import { BoardFrames, parse_report } from './status_report';
 
 interface Pending {
     close: () => void;
 }
 
 /** A button operates the board under the finger even if a different screen is docked. */
-export function use_panel_buttons(directory: () => ReadonlyMap<string, BoardView> | undefined, expected: () => string | undefined) {
+export function use_panel_buttons(directory: () => ReadonlyMap<string, BoardView> | undefined, expected: () => string | undefined, focused: () => string | undefined) {
     const control = use_control_screen_store();
     const store = use_workshop_store();
     const services = use_services();
     const pending = new Map<string, Pending>();
-    const last_session = new Map<string, string>();
 
     /** The closed dock still needs to explain a refusal. */
     function tell(id: string, text: string): void {
@@ -42,6 +41,7 @@ export function use_panel_buttons(directory: () => ReadonlyMap<string, BoardView
         if (!target || !item || item.location === 'trash') { tell(id, 'Switch the machine on to use its panel.'); return; }
         if (pending.has(id)) { tell(id, 'Waiting for the previous panel button.'); return; }
         const { board_id } = target;
+        const captured = board_instance(directory()?.get(board_id));
         if (control.machine_id === id || !control.machine_id) control.notice = null;
         let connection: BoardConnection | null = null;
         const request = new AbortController();
@@ -70,8 +70,9 @@ export function use_panel_buttons(directory: () => ReadonlyMap<string, BoardView
             const now = store.workshop?.items[id];
             const boards = directory();
             if (!now || now.location === 'trash' || powered_target(now)?.board_id !== board_id ||
-                (session && boards && boards.get(board_id)?.session_id !== session)) {
+                (session && boards && (boards.get(board_id)?.session_id !== session || board_instance(boards.get(board_id)) !== captured))) {
                 operation.close();
+                tell(id, 'The machine or board changed. Check its current state before trying again.');
                 return false;
             }
             return true;
@@ -86,7 +87,7 @@ export function use_panel_buttons(directory: () => ReadonlyMap<string, BoardView
             const boards = directory();
             const board = boards ? boards.get(board_id) : await store.find_board(board_id);
             if (!active()) return;
-            const session = board?.session_id;
+            const session = board?.session_id ?? undefined;
             if (!board || !session || board.status.state !== 'running') return refuse('The board is not running yet.');
             if (expected() && session !== expected()) return refuse('The board is now attached to a different session.');
             const ws = board_endpoints(board).ws;
@@ -106,7 +107,6 @@ export function use_panel_buttons(directory: () => ReadonlyMap<string, BoardView
             if (!active(session)) return;
             let turn_on = !was_on;
             const accept = (): void => {
-                last_session.set(key, session);
                 control.button_on = { ...control.button_on, [key]: turn_on };
                 operation.close();
             };
@@ -116,18 +116,29 @@ export function use_panel_buttons(directory: () => ReadonlyMap<string, BoardView
                 const state = await services.api.get_state(session, request.signal);
                 observing = false;
                 if (!active(session) || !state.is_ok) return;
-                if (observed_output(name, state.value.machine?.peripherals ?? []) === turn_on) accept();
+                const outputs = state.value.machine?.peripherals ?? [];
+                if (name === 'bed' ? bed_confirmed(outputs, turn_on) : observed_output(name, outputs) === turn_on) accept();
             };
             let observing = false;
+            const frames = new BoardFrames();
             connection = services.board_control.connect(ws, {
                 on_open: () => { if (active(session)) connection?.send(STATUS); },
-                on_text: text => {
+                on_text: chunk => {
+                    const sent_before = sent;
+                    for (const text of frames.take(chunk)) {
+                        if (!sent_before && sent) break;
+                        receive(text);
+                    }
+                },
+                on_close: reason => refuse(`Panel connection closed. ${reason}`),
+            });
+            function receive(text: string): void {
                     if (!active(session)) return;
                     const state = parse_status(text);
                     if (sent) {
                         if (/\b(error|alarm|failed)\b/i.test(text)) return refuse(text.trim());
                         if (name === 'pause') {
-                            if (state && state !== 'unknown' && (state === 'hold') === turn_on) accept();
+                            if (turn_on ? state === 'hold' : state === 'idle' || state === 'run') accept();
                         } else if (/^ok\b/im.test(text) && !is_acknowledged) {
                             is_acknowledged = true;
                             // Completion is the simulated output showing the requested state, not the acknowledgement.
@@ -137,6 +148,7 @@ export function use_panel_buttons(directory: () => ReadonlyMap<string, BoardView
                         return;
                     }
                     if (!state) return;
+                    if (state === 'unknown') return refuse('The board did not report a recognised state.');
                     if (state === 'alarm') return refuse('The board is in alarm. Check its control screen.');
                     if (name === 'pause') turn_on = state !== 'hold';
                     if (name === 'bed') {
@@ -152,9 +164,7 @@ export function use_panel_buttons(directory: () => ReadonlyMap<string, BoardView
                         confirm = setInterval(() => { if (active(session)) connection?.send(STATUS); }, 300);
                         connection?.send(STATUS);
                     }
-                },
-                on_close: reason => refuse(`Panel connection closed. ${reason}`),
-            });
+            }
         } catch (error) {
             refuse(error instanceof Error ? error.message : 'Panel connection failed.');
         }
@@ -162,17 +172,20 @@ export function use_panel_buttons(directory: () => ReadonlyMap<string, BoardView
 
     watch(() => control.press, next => { if (next) void press(next.machine_id, next.name); }, { flush: 'sync' });
     watch(() => control.machine_id, () => { control.notice = null; });
-    onBeforeUnmount(() => { for (const operation of pending.values()) operation.close(); });
+    const retire = (): void => { for (const operation of pending.values()) operation.close(); };
+    const hide = (): void => { if (document.hidden) retire(); };
+    document.addEventListener('visibilitychange', hide);
+    watch(focused, retire);
+    onBeforeUnmount(() => { retire(); document.removeEventListener('visibilitychange', hide); });
 }
 
 /** Feedback from other hosts wins over the previous local press. Heater duty alone is not the target. */
 function observed_output(name: string, outputs: readonly PeripheralView[]): boolean | null {
     if (name === 'fan') {
         const fans = outputs.filter(one => one.kind === 'fan');
-        const fan = fans.length === 1 ? fans[0] : fans.find(one => one.peripheral_id === 'fan');
+        const fan = fans.length === 1 ? fans[0] : undefined;
         return fan?.is_on ?? null;
     }
-    const bed = outputs.find(one => one.kind === 'heater' && /bed/i.test(one.peripheral_id));
-    const target = /(?:^|\s)target=([\d.]+)/.exec(bed?.detail ?? '');
-    return target ? Number(target[1]) > 0 : null;
+    const target = bed_target(outputs);
+    return target === null ? null : target > 0;
 }

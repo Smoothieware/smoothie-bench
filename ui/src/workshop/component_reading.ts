@@ -4,11 +4,12 @@ import type { StatusReport } from './status_report';
 
 /** What a hit on a machine component resolves to. */
 export type ComponentRef =
-    | { kind: 'motor'; board_id: string; actuator: number; label: string }
+    | { kind: 'motor'; board_id: string; actuator: number; label: string; unit?: string }
     | { kind: 'axis'; axis_id: string; is_rotary: boolean }
     | { kind: 'heater'; peripheral_id: string; controller: string | null }
     | { kind: 'spindle'; peripheral_id: string }
-    | { kind: 'sensor'; sensor_id: string };
+    | { kind: 'sensor'; sensor_id: string; input_id?: string }
+    | { kind: 'changer' };
 
 /** One line of a label. `value` is null when unavailable; an authentic zero stays a number. */
 export interface ReadingLine {
@@ -41,7 +42,7 @@ export function component_lines(ref: ComponentRef, machine: MachineStateView | n
             return [
                 { name: `${ref.label} steps`, value: format_number(actuator.steps, 0, '') },
                 { name: 'Forward / backward', value: `${actuator.forward_total} / ${actuator.backward_total}` },
-                { name: 'Motor position', value: format_number(actuator.position, 2, 'mm') },
+                { name: 'Motor position', value: format_number(actuator.position, 2, ref.unit ?? 'mm') },
             ];
         }
         case 'axis': {
@@ -58,11 +59,13 @@ export function component_lines(ref: ComponentRef, machine: MachineStateView | n
         case 'heater': {
             const peripheral = machine.peripherals.find(one => one.peripheral_id === ref.peripheral_id);
             const controller = ref.controller === null ? undefined : report?.temperatures.find(one => one.name === ref.controller);
-            const actual = peripheral?.value ?? controller?.current_c ?? null;
-            const target = controller?.target_c ?? parse_target(peripheral?.detail);
+            const measured = peripheral?.heater ? peripheral.heater.actual_c : peripheral?.value;
+            const actual = measured ?? controller?.current_c ?? null;
+            const setpoint = peripheral?.heater ? peripheral.heater.target_c : parse_target(peripheral?.detail);
+            const target = setpoint ?? controller?.target_c ?? null;
             return [
-                { name: 'Temperature', value: format_number(actual, 1, '°C') },
-                { name: 'Target', value: format_number(target, 1, '°C') },
+                { name: measured == null && controller ? 'Firmware temperature' : 'Temperature', value: format_number(actual, 1, '°C') },
+                { name: setpoint == null && controller ? 'Firmware target' : 'Target', value: format_number(target, 1, '°C') },
                 { name: 'Output', value: peripheral === undefined ? null : peripheral.is_on ? 'Heating' : 'Off' },
             ];
         }
@@ -76,9 +79,13 @@ export function component_lines(ref: ComponentRef, machine: MachineStateView | n
                 { name: 'Cutting ready', value: spindle === undefined ? null : spindle.cutting_ready ? 'Yes' : 'No' },
             ];
         }
+        case 'changer': return [
+            { name: 'Selected tool', value: format_number(machine.tool.selected_tool_number, 0, '') },
+            { name: 'Mounted tool', value: machine.tool.active_tool ?? null },
+        ];
         case 'sensor': {
             const sensor = [...machine.endstops, ...machine.probes].find(one => one.id === ref.sensor_id);
-            const input = machine.inputs.find(one => one.input_id === ref.sensor_id);
+            const input = machine.inputs.find(one => one.input_id === (ref.input_id ?? ref.sensor_id));
             if (sensor === undefined && input === undefined) return [{ name: ref.sensor_id, value: null }];
             // The simulated input and the firmware's acknowledgement are separate facts.
             return [

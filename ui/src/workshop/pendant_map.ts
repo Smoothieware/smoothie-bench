@@ -96,10 +96,8 @@ export function press(button_id: string, fn_held: boolean, context: PendantConte
             const feed = clamp(context.feed + (button.id === 'feed_up' ? STEP : -STEP));
             return { ...same, lines: [`M220 S${feed}`], context: { ...context, feed } };
         }
-        case 'spindle_up': case 'spindle_down': {
-            const spindle = clamp(context.spindle + (button.id === 'spindle_up' ? STEP : -STEP));
-            return { ...same, lines: [`M221 S${spindle}`], context: { ...context, spindle } };
-        }
+        // M221 can change laser power or extrusion. No generic spindle override exists.
+        case 'spindle_up': case 'spindle_down': return same;
         case 'spindle_toggle': return { ...same, lines: [context.spindle_on ? 'M5' : 'M3 S10000'], context: { ...context, spindle_on: !context.spindle_on } };
         case 'continuous': return { ...same, mode: 'continuous' };
         case 'step': return { ...same, mode: 'step' };

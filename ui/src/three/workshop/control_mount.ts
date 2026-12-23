@@ -414,8 +414,10 @@ function has_front_panel(item: THREE.Object3D): boolean {
 /**
  * (Re)places the machine's signal tower and operator box, both children of `item` named `TOWER` and `PANEL`, on its
  * current model. Call again whenever the model changes. A tower on a bridge becomes a child of the bridge so it travels with it.
+ * `key` names the model (same key, same spots); `at_rest` runs a job with the model in its resting pose, for the idle
+ * recheck of a mount restored from a previous visit.
  */
-export function mount_controls(item: THREE.Group, key?: string): Mounting | null {
+export function mount_controls(item: THREE.Group, key?: string, at_rest: (job: () => void) => void = job => job()): Mounting | null {
     release_controls(item);
     const tower = item.getObjectByName(TOWER);
     const panel = item.getObjectByName(PANEL);
@@ -426,7 +428,9 @@ export function mount_controls(item: THREE.Group, key?: string): Mounting | null
     if (tower === undefined && panel === undefined) return null;
     if (panel !== undefined && !is_dials_only) hide_own_estop(item);
     for (const part of [tower, panel]) { part?.position.set(0, 0, 0); part?.rotation.set(0, 0, 0); part?.scale.setScalar(1); }
-    const cached = key === undefined ? undefined : CACHE.get(key);
+    const how = { has_tower: tower !== undefined, has_panel: panel !== undefined, is_dials_only, at_rest };
+    const cached = key === undefined ? undefined : CACHE.get(key) ?? restore_mount(key);
+    if (key !== undefined && cached !== undefined && unchecked.has(key)) check_mount(key, cached, item, how);
     if (cached !== undefined) {
         const mover = cached.tower_parent === null ? null : item.getObjectByName(cached.tower_parent);
         if (cached.tower_parent === null || mover !== undefined) {
@@ -435,33 +439,114 @@ export function mount_controls(item: THREE.Group, key?: string): Mounting | null
             return cached.mounting;
         }
     }
-    const solids = solids_of(item);
-    if (solids.length === 0) return null;
-    const box = box_of(solids);
-    const size = box.getSize(new THREE.Vector3());
-    // Bigger machines get bigger boxes (a router's operator box is read from a metre away), small ones smaller.
-    const scale = Math.min(1.5, Math.max(0.7, Math.min(size.x, size.z) / 0.6));
-    const placed_tower = tower === undefined ? null : find_tower(solids, box, scale);
-    const placed_panel = panel === undefined ? null : (is_dials_only && beside_controls(solids, box, scale)) || find_panel(solids, box, scale, placed_tower?.point ?? null);
+    const found = find_spots(item, tower !== undefined, panel !== undefined, is_dials_only);
+    if (found === null) return null;
+    const { scale, placed_tower, placed_panel } = found;
     if (tower !== undefined && placed_tower !== null) {
         tower.scale.setScalar(scale);
         tower.position.copy(placed_tower.point);
         if (placed_tower.mover !== null) { item.updateMatrixWorld(true); placed_tower.mover.attach(tower); }
     }
     if (panel !== undefined && placed_panel !== null) apply_panel(panel, placed_panel);
-    const mounting: Mounting = {
-        tower: { point: placed_tower?.point ?? new THREE.Vector3(), on: placed_tower?.on ?? 'fallback' },
-        panel: placed_panel ?? { point: new THREE.Vector3(), support: 0, on: 'fallback', standoff: 0, face: 'front', scale },
-    };
+    const mounting = mounting_of(found);
     if (key !== undefined && tower !== undefined && placed_tower !== null) {
         tower.updateMatrix();
-        CACHE.set(key, { mounting, tower_parent: placed_tower.mover?.name ?? null, tower_matrix: tower.matrix.clone() });
+        const entry = { mounting, tower_parent: placed_tower.mover?.name ?? null, tower_matrix: tower.matrix.clone() };
+        CACHE.set(key, entry);
+        bakes?.save(key, { mounting, tower_parent: entry.tower_parent, tower_matrix: [...entry.tower_matrix.elements] });
     }
     return mounting;
 }
 
+/** Where the tower and the operator box go on a model (no change to it), or null when it has no solid part. */
+function find_spots(item: THREE.Group, has_tower: boolean, has_panel: boolean, is_dials_only: boolean): { scale: number; placed_tower: TowerSpot | null; placed_panel: Mounting['panel'] | null } | null {
+    const solids = solids_of(item);
+    if (solids.length === 0) return null;
+    const box = box_of(solids);
+    const size = box.getSize(new THREE.Vector3());
+    // Bigger machines get bigger boxes (a router's operator box is read from a metre away), small ones smaller.
+    const scale = Math.min(1.5, Math.max(0.7, Math.min(size.x, size.z) / 0.6));
+    const placed_tower = has_tower ? find_tower(solids, box, scale) : null;
+    const placed_panel = has_panel ? (is_dials_only && beside_controls(solids, box, scale)) || find_panel(solids, box, scale, placed_tower?.point ?? null) : null;
+    return { scale, placed_tower, placed_panel };
+}
+
+/** The mount report of found spots. */
+function mounting_of(found: { scale: number; placed_tower: TowerSpot | null; placed_panel: Mounting['panel'] | null }): Mounting {
+    return {
+        tower: { point: found.placed_tower?.point ?? new THREE.Vector3(), on: found.placed_tower?.on ?? 'fallback' },
+        panel: found.placed_panel ?? { point: new THREE.Vector3(), support: 0, on: 'fallback', standoff: 0, face: 'front', scale: found.scale },
+    };
+}
+
 /** What a model's mount found, kept so a rebuilt room costs nothing: keyed by model, not by item. */
-const CACHE = new Map<string, { mounting: Mounting; tower_parent: string | null; tower_matrix: THREE.Matrix4 }>();
+interface MountEntry { mounting: Mounting; tower_parent: string | null; tower_matrix: THREE.Matrix4 }
+const CACHE = new Map<string, MountEntry>();
+
+/** How mounts are kept between visits (see `connect_mount_bakes`). */
+export interface MountBakes {
+    /** The stored mount of a model key, as saved. */
+    stored(key: string): unknown;
+    /** Stores a mount as plain data (null forgets it). */
+    save(key: string, data: unknown): void;
+    /** Runs a job in idle time; the same key replaces a waiting job. */
+    later(key: string, job: () => void): void;
+    /** A stored mount no longer matched the code: the room should be rebuilt. */
+    stale(): void;
+}
+let bakes: MountBakes | null = null;
+
+/**
+ * Keeps mounts between visits: a stored mount is used at once (the costly surface search skipped) and searched again in
+ * idle time; when the result differs (the model or the placement code changed) it is forgotten and the room rebuilt.
+ */
+export function connect_mount_bakes(next: MountBakes | null): void { bakes = next; }
+
+/** Stops keeping mounts between visits, unless a newer room has connected its own link since. */
+export function release_mount_bakes(link: MountBakes): void { if (bakes === link) bakes = null; }
+
+/** Keys of mounts restored from storage and not yet searched again in this page. */
+const unchecked = new Set<string>();
+
+/** A stored mount for this model as a cache entry (to be checked), or undefined when there is none or it is malformed. */
+function restore_mount(key: string): MountEntry | undefined {
+    const data = bakes?.stored(key) as { mounting?: Mounting; tower_parent?: unknown; tower_matrix?: unknown } | null | undefined;
+    if (bakes === null || data === null || data === undefined || data.mounting === undefined) return undefined;
+    const { tower, panel } = data.mounting;
+    if (typeof tower?.point !== 'object' || typeof panel?.point !== 'object' || !Array.isArray(data.tower_matrix) || data.tower_matrix.length !== 16) return undefined;
+    if (data.tower_parent !== null && typeof data.tower_parent !== 'string') return undefined;
+    const vector = (point: { x: number; y: number; z: number }): THREE.Vector3 => new THREE.Vector3(point.x, point.y, point.z);
+    const entry: MountEntry = {
+        mounting: { tower: { ...tower, point: vector(tower.point) }, panel: { ...panel, point: vector(panel.point) } },
+        tower_parent: data.tower_parent, tower_matrix: new THREE.Matrix4().fromArray(data.tower_matrix as number[]),
+    };
+    CACHE.set(key, entry);
+    unchecked.add(key);
+    return entry;
+}
+
+/**
+ * Queues the search that confirms a restored mount, on the item as it is now (each new mount of the key re-aims it: a
+ * room rebuild replaces item groups). A different result forgets the stored mount and asks for a rebuild.
+ */
+function check_mount(key: string, entry: MountEntry, item: THREE.Group, how: { has_tower: boolean; has_panel: boolean; is_dials_only: boolean; at_rest: (job: () => void) => void }): void {
+    const link = bakes;
+    link?.later(`mount:${key}`, () => {
+        // A group no longer in the room was replaced; its successor's mount queued its own check.
+        if (item.parent === null || CACHE.get(key) !== entry || !unchecked.has(key)) return;
+        // Searched in the pose of the first search (a machine at rest), not wherever its axes are now.
+        let fresh: string | null = null;
+        how.at_rest(() => {
+            const found = find_spots(item, how.has_tower, how.has_panel, how.is_dials_only);
+            fresh = found === null ? null : JSON.stringify([mounting_of(found), found.placed_tower?.mover?.name ?? null]);
+        });
+        unchecked.delete(key);
+        if (fresh === JSON.stringify([entry.mounting, entry.tower_parent])) return;
+        CACHE.delete(key);
+        link.save(key, null);
+        link.stale();
+    });
+}
 
 function apply_panel(panel: THREE.Object3D, spot: Mounting['panel']): void {
     panel.scale.setScalar(spot.scale);

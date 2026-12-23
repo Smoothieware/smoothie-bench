@@ -1,11 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import type { MaterialView, ShopEntry } from '@shared-types/generated';
-import { FALLBACK_MATERIAL, mount_for, workpiece_id_of, pen_load, printed_shape, workpiece_request } from '../workshop/machine_work';
+import { FALLBACK_MATERIAL, mount_for, workpiece_id_of, pen_load, printed_shape, requires_mounted_stock, workpiece_request } from '../workshop/machine_work';
 
 const entry = { size_mm: [100, 80, 20], material: 'steel_mild', kind: 'stock' } as unknown as ShopEntry;
 const materials = [{ id: 'steel_mild' }, { id: 'aluminum_6061' }] as unknown as MaterialView[];
 
 describe('machine work', () => {
+    it('should display the printer’s own plate without admitting detached stock or another plate', () => {
+        expect(requires_mounted_stock('wk_build_item_4', 'item_4')).toBe(false);
+        expect(requires_mounted_stock('wk_build_item_4', 'item_5')).toBe(true);
+        expect(requires_mounted_stock('wk_item_6', 'item_4')).toBe(true);
+        expect(requires_mounted_stock('sample', 'item_4')).toBe(false);
+    });
+
+    it('centres a rectangular blank on the tilting table even when the cutter parks off the platter', () => {
+        const request = workpiece_request('i', 'x', entry, materials, [0, -300, -20], true);
+        expect(request.body.origin_in_machine_mm).toEqual([-50, -40, 0]);
+        expect(request.placement_note).toBeNull();
+    });
+
     it('should centre stock under the resting tool, or set it beside a tool that rests lower than the stock is tall', () => {
         const origin = (rest_z: number) => workpiece_request('i', 'x', { ...entry, size_mm: [100, 100, 20] } as ShopEntry, materials, [150, -150, rest_z]).body.origin_in_machine_mm;
         expect(origin(40)).toEqual([100, -200, 0]);
@@ -20,6 +33,7 @@ describe('machine work', () => {
         expect(body.id).toBe(workpiece_id_of('item_7'));
         expect(body.shape).toEqual({ kind: 'box', size_mm: [100, 80, 20] });
         expect(body.material).toBe('steel_mild');
+        expect(body).not.toHaveProperty('pitch_mm');
         expect(material_note).toBeNull();
     });
     it('falls back to a known material and says so', () => {

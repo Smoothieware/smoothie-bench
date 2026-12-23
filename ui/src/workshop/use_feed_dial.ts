@@ -1,85 +1,130 @@
+// External
+import { onBeforeUnmount, watch } from 'vue';
+
 // Ours
-import type { Item } from '@shared-types/generated';
+import type { BoardView } from '@shared-types/generated';
 import type { Services } from '../services';
 import type { BoardConnection } from '../services/BoardControlService';
 import type { use_workshop_store } from '../stores/workshop';
 import type { DialGesture } from '../three/workshop/panel_dial_gesture';
-import { board_endpoints } from './control_screen';
+import { board_endpoints, board_instance } from './control_screen';
 import { STATUS } from './control_commands';
 import { feed_command } from './override_dial';
 import { powered_target } from './links';
-import { parse_report } from './status_report';
+import { BoardFrames, parse_report } from './status_report';
 
 /** What the feed dial's board traffic needs. */
 export interface FeedDialDeps {
     store: ReturnType<typeof use_workshop_store>;
     services: Services;
+    board: (item_id: string) => BoardView | undefined;
+    focus: () => string | undefined;
     dials: () => DialGesture | null;
 }
 
-/** How long one write-and-read-back connection may live once it is open (opening a board's socket can itself take seconds). */
-const LIFETIME_MS = 2600;
-
-/** The longest a connection may take to open before it is given up, ms (a board's first connection after boot can take over ten seconds). */
-const OPEN_LIMIT_MS = 30000;
-
-/**
- * The only path the feed dial uses to reach a board: one short connection per request that sends `M220 S<n>` when writing,
- * then asks for a status report and hands every answer, numbered in arrival order, to the dial. The dial decides what
- * confirms a write; this file never decides success, and never resends.
- */
+/** One live transaction per item, including the asynchronous board lookup. */
 export function use_feed_dial(deps: FeedDialDeps) {
-    const open = new Map<string, BoardConnection>();
-    /** Machines with a read under way, from the request until its connection ends. */
-    const reading = new Set<string>();
+    const open = new Map<string, () => void>();
+    let sequence = 0;
 
-    async function run(item_id: string, line: string | null): Promise<void> {
-        if (line === null && reading.has(item_id)) return;
-        if (line === null) reading.add(item_id);
-        try { await send(item_id, line); } catch (error) { reading.delete(item_id); throw error; }
+    /** Close the old owner before retiring its socket, even for synchronous close callbacks. */
+    function cancel(id: string | null): void {
+        if (id !== null) open.get(id)?.();
+        else for (const close of open.values()) close();
     }
 
-    async function send(item_id: string, line: string | null): Promise<void> {
-        const item: Item | undefined = deps.store.workshop?.items[item_id];
-        const target = item === undefined ? null : powered_target(item);
-        if (target === null) { reading.delete(item_id); deps.dials()?.failed(item_id); return; }
-        // A write supersedes any older connection, whose answers would arrive out of order.
-        open.get(item_id)?.close();
-        const board = await deps.store.find_board(target.board_id);
-        const ws = board ? board_endpoints(board).ws : null;
-        if (!board || !ws || board.status.state !== 'running') { reading.delete(item_id); if (line !== null) deps.dials()?.failed(item_id); return; }
-        let sequence = 0;
-        let is_closed = false;
-        const end = (): void => { if (is_closed) return; is_closed = true; reading.delete(item_id); connection.close(); if (open.get(item_id) === connection) open.delete(item_id); };
-        const connection = deps.services.board_control.connect(ws, {
-            on_open: () => {
-                // A deliberate close makes no callback, so the map entry is dropped here.
-                setTimeout(end, LIFETIME_MS);
-                if (line !== null) connection.send(line);
-                connection.send(STATUS);
-            },
-            on_text: text => {
-                const report = parse_report(text);
-                if (report === null) { if (line !== null && /\b(error|alarm)\b/i.test(text)) deps.dials()?.failed(item_id); return; }
-                sequence += 1;
-                deps.dials()?.observe(item_id, report.override_percent, sequence);
-            },
-            on_close: () => { is_closed = true; reading.delete(item_id); if (open.get(item_id) === connection) open.delete(item_id); },
-        });
-        open.set(item_id, connection);
-        setTimeout(end, OPEN_LIMIT_MS);
+    /** Retire pending writes too, including sockets still waiting to open. */
+    function retire(): void {
+        for (const id of open.keys()) {
+            cancel(id);
+            deps.dials()?.forget(id);
+        }
+        deps.dials()?.cancel();
+    }
+    const hide = (): void => { if (document.hidden) retire(); };
+    document.addEventListener('visibilitychange', hide);
+    watch(deps.focus, retire, { flush: 'sync' });
+    onBeforeUnmount(() => {
+        document.removeEventListener('visibilitychange', hide);
+        retire();
+    });
+
+    /** Writes own their readback. A hover cannot supersede a pending write. */
+    async function run(id: string, line: string | null): Promise<void> {
+        // A deadline retires the write socket before a single read-only resync.
+        if (!line && open.has(id) && deps.dials()?.state(id).kind !== 'unconfirmed') return;
+        cancel(id);
+        const identity = board_instance(deps.board(id));
+        const target = powered_target(deps.store.workshop?.items[id] ?? null);
+        const dial = deps.dials();
+        if (!target || !identity || !dial) { dial?.failed(id); return; }
+        let connection: BoardConnection | null = null;
+        let sent = false;
+        const close = (): void => {
+            if (open.get(id) !== close) return;
+            open.delete(id);
+            clearTimeout(timer);
+            connection?.close();
+        };
+        const active = (): boolean => {
+            if (open.get(id) !== close) return false;
+            if (board_instance(deps.board(id)) === identity && deps.dials() === dial && !document.hidden) return true;
+            close();
+            dial.forget(id);
+            return false;
+        };
+        const fail = (): void => {
+            if (!active()) return;
+            close();
+            if (line && !sent) dial.failed(id);
+        };
+        open.set(id, close);
+        const timer = setTimeout(fail, 6000);
+        const frames = new BoardFrames();
+        try {
+            const board = await deps.store.find_board(target.board_id);
+            const ws = board && board_endpoints(board).ws;
+            if (!active()) return;
+            if (!board || !ws || board.status.state !== 'running' || board_instance(board) !== identity) return fail();
+            connection = deps.services.board_control.connect(ws, {
+                on_open: () => {
+                    if (!active() || !connection || sent) return;
+                    if (line) {
+                        if (dial.state(id).kind !== 'pending') return close();
+                        connection.send(line);
+                        sent = true;
+                        dial.sent(id);
+                    }
+                    connection.send(STATUS);
+                },
+                on_text: chunk => {
+                    let received = false;
+                    for (const frame of frames.take(chunk)) {
+                        if (!active()) return;
+                        const report = parse_report(frame);
+                        if (!report) continue;
+                        if (report.state.toLowerCase() === 'alarm') { close(); dial.forget(id); return; }
+                        received = true;
+                        dial.observe(id, report.override_percent, ++sequence);
+                    }
+                    if (received && active() && (!line || dial.state(id).kind !== 'pending')) close();
+                },
+                on_close: fail,
+            });
+        } catch { fail(); }
     }
 
     return {
+        cancel,
         bridge: {
-            request_read: (item_id: string): void => { void run(item_id, null); },
-            commit: (item_id: string, percent: number): void => {
+            request_read: (id: string): void => { void run(id, null); },
+            commit: (id: string, percent: number): void => {
                 const line = feed_command(percent);
-                if (line === null) { deps.dials()?.failed(item_id); return; }
-                void run(item_id, line);
+                if (!line) { deps.dials()?.failed(id); return; }
+                deps.dials()?.opening(id);
+                void run(id, line);
             },
             announce: (text: string): void => { deps.store.announcement = { text }; },
         },
-        close_all: (): void => { for (const connection of open.values()) connection.close(); open.clear(); },
     };
 }

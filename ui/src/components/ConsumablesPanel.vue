@@ -6,7 +6,8 @@
         <span class="consumables__id">{{ row.id }}</span>
         <span>{{ describe(row) }}</span>
         <span v-if="is_spent(row)" class="consumables__spent">Spent</span>
-        <button v-if="row.kind === 'cutter'" type="button" :disabled="wear.is_saving" :data-testid="`save-wear-${row.id}`" @click="wear.save(row.id, row.used)">Save wear to the tool library</button>
+        <span v-if="row.kind === 'cutter' && row.id.includes(':')">Assembly wear in this session</span>
+        <button v-else-if="row.kind === 'cutter'" type="button" :disabled="wear.is_saving" :data-testid="`save-wear-${row.id}`" @click="wear.save(row.id, row.used)">Save wear to the tool library</button>
       </li>
     </ul>
     <p v-if="wear.message" role="status">{{ wear.message }}</p>

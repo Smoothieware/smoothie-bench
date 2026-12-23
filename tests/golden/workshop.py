@@ -167,6 +167,7 @@ class Workshop:
         raise AssertionError("parcels stayed sealed")
 
     def select(self, item_id: str) -> None:
+        self.page.wait_for_function("() => typeof window.__workshop?.select === 'function'", timeout=300_000)
         self.page.evaluate("id => window.__workshop.select(id)", item_id)
         self.page.wait_for_timeout(600)
 

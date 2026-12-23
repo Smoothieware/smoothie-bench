@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 
 // Ours
+import { bench_sound } from '../../sound';
+import type { PlacementContact } from '../../sound/command_cues';
 import type { Workshop } from '@shared-types/generated';
 import type { DaylightMode } from './daylight';
 import { Juice } from './juice';
@@ -26,7 +28,7 @@ export class RoomWorld {
     /** Items seen at the last sync with their powered state; null before the first one, so nothing rains in on load. */
     private seen: Map<string, boolean> | null = null;
     private readonly sun: THREE.DirectionalLight;
-    private set_down: string | null = null;
+    private readonly heard = new Set<string>();
 
     public constructor(scene: THREE.Scene, renderer: THREE.WebGLRenderer) {
         renderer.shadowMap.enabled = true;
@@ -73,16 +75,29 @@ export class RoomWorld {
             }
         }
         this.seen = next;
-        const placed = this.set_down === null ? undefined : items.get(this.set_down);
-        if (placed !== undefined) {
-            this.juice.squash(placed);
-            this.juice.dust(placed.position.clone().setY(new THREE.Box3().setFromObject(placed).min.y));
-        }
-        this.set_down = null;
     }
 
-    /** The next rebuild shows this thing landing where it was put. */
-    public landed(item_id: string): void { this.set_down = item_id; }
+    /** Contact belongs to the accepted command after its destination is displayed. */
+    public landed(contact: PlacementContact, group: THREE.Group): boolean {
+        const key = JSON.stringify([contact.workshop, contact.command, contact.item]);
+        if (this.heard.has(key)) return false;
+        this.heard.add(key);
+        if (this.heard.size > 256) {
+            const oldest = this.heard.values().next().value;
+            if (oldest !== undefined) this.heard.delete(oldest);
+        }
+        const mass = contact.mass_g;
+        const tuning = mass !== null && Number.isFinite(mass) && mass > 0
+            ? { gain: THREE.MathUtils.clamp(1 + Math.log10(mass / 500) * 0.13, 0.65, 1.2), pitch: 1 - 0.2 * THREE.MathUtils.clamp(Math.log10(mass / 500) / 2, 0, 1) }
+            : undefined;
+        bench_sound.play(contact.cue, tuning);
+        if (!this.juice.is_reduced_motion) {
+            if (contact.cue === 'metal_contact' || contact.cue === 'wood_contact' || contact.cue === 'parcel_contact') this.juice.land(group, contact.cue);
+            const bounds = new THREE.Box3().setFromObject(group);
+            this.juice.dust(group.getWorldPosition(new THREE.Vector3()).setY(bounds.min.y));
+        }
+        return true;
+    }
 
     public set_state(state: PropState): void { this.props.set_state(state); }
 

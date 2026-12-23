@@ -1,5 +1,5 @@
 // External
-import { Line, type Points } from 'three';
+import { Line, PointsMaterial, type Points } from 'three';
 import { describe, expect, test } from 'vitest';
 
 // Ours
@@ -40,6 +40,12 @@ describe('laser dose', () => {
         expect(drawn.root.children).toHaveLength(1);
         const points = drawn.root.children[0] as Points;
         expect(Array.from(points.geometry.getAttribute('position').array)).toEqual([1.5, 2, 4]);
+        const room = new DosePoints(true);
+        room.set(map, 4, true);
+        const ink = room.root.children[0] as Points;
+        expect(ink.material).toBeInstanceOf(PointsMaterial);
+        expect((ink.material as PointsMaterial).sizeAttenuation).toBe(false);
+        room.dispose();
         drawn.set(null, 4);
         expect(drawn.root.children).toHaveLength(0);
     });

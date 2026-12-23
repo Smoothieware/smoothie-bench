@@ -45,6 +45,7 @@ import type { PlotterStroke } from '../services/plotter_guards';
 import type { JointKind, MaterialView, PrecisionWindowView, ProbeResult, Snapshot, ToolPathPoint, ViewCamera, ViewportPx, WorkpieceSummary } from '@shared-types/generated';
 import { read_preference, write_preference } from '../services/local_preferences';
 import { diagnostics_key } from '../services/diagnostics_service';
+import { services_key } from '../services';
 import type { UiPreferences } from '../persistence/ui_preferences';
 import { JointInterpolator } from '../three/interpolation';
 import { MachineScene, is_camera_pose } from '../three/MachineScene';
@@ -120,6 +121,7 @@ const emit = defineEmits<{
 
 const container_ref = ref<HTMLElement | null>(null);
 const diagnostics = inject(diagnostics_key, null);
+const mesh_services = inject(services_key, null);
 const toast = diagnostics === null ? null : useToast();
 const render_error = ref<string | null>(null);
 const is_context_lost = ref(false);
@@ -217,6 +219,14 @@ function build_view(): void {
     machine_view.set_ghost_stock(props.ghost_stock ?? null);
     view.value = machine_view;
     placeholder_count.value = machine_view.placeholder_count;
+    if (mesh_services && machine_view.placeholder_count) {
+        void machine_view.load_meshes(mesh_services.api).then(() => {
+            if (view.value !== machine_view) return;
+            placeholder_count.value = machine_view.placeholder_count;
+            current_scene.invalidate_shadows();
+            current_scene.invalidate();
+        }).catch((error: unknown) => { if (view.value === machine_view) render_error.value = String(error); });
+    }
     interpolator.set_joints(props.joint_kinds);
     const saved = read_preference(camera_key(), is_camera_pose);
     if (saved === null) {
@@ -584,16 +594,4 @@ watch(() => props.clip_height_mm, height => {
 watch(() => props.playback_speed, speed => interpolator.set_speed(speed), { immediate: true });
 </script>
 
-<style scoped>
-.machine-canvas { position: relative; width: 100%; height: 100%; min-height: 320px; overflow: hidden; background: #15171a; }
-.machine-canvas :deep(canvas) { display: block; position: absolute; inset: 0; width: 100%; height: 100%; }
-.machine-canvas > [class^="machine-canvas__"] { z-index: 1; }
-.machine-canvas__error, .machine-canvas__empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 0.5rem; color: var(--bench-text-muted, #9aa3ad); }
-.machine-canvas__error { color: #ffb4a8; background: #15171add; z-index: 1; }
-.machine-canvas__note { position: absolute; left: 0.5rem; bottom: 0.5rem; display: flex; align-items: center; gap: 0.25rem; font-size: 0.75rem; color: #9aa3ad; }
-.machine-canvas__warning { position: absolute; top: 0.5rem; right: 0.5rem; z-index: 1; pointer-events: none; margin: 0; padding: 0.3rem 0.5rem; border-radius: 0.25rem; background: #2b2530; color: #ffda8b; font-size: 0.8rem; }
-.machine-canvas__sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; }
-.machine-canvas__resolution { position: absolute; right: 0.5rem; bottom: 0.5rem; pointer-events: none; padding: 0.25rem 0.45rem; border-radius: 0.25rem; background: #222830; color: #dce5ef; font-size: 0.75rem; }
-.machine-canvas--pick :deep(canvas) { cursor: crosshair; }
-.machine-canvas__selection { position: absolute; top: 0.5rem; left: 0.5rem; display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem; border-radius: 0.25rem; background: #222830; color: #dce5ef; font-size: 0.8rem; }
-</style>
+<style scoped src="./MachineCanvas.css"></style>

@@ -1,2 +1,22 @@
 <!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>smoothie-bench</title>    <link rel="icon" type="image/svg+xml" href="/src/assets/bench-icon.svg">
-  </head><body><div id="app"></div><script type="module" src="/src/main.ts"></script></body></html>
+  </head><body><div id="app"></div>
+    <script>
+      // The last picture of the workshop, shown before any module loads (src/workshop/room_still.ts saves it and fades
+      // it out). Only for the same window size, within 40 minutes of the time of day it was taken (the daylight follows
+      // the clock) and for a week; the page normally fades it out within 6 s.
+      (function () {
+        try {
+          if (!/^\/workshop\/?$/.test(location.pathname)) return;
+          var still = JSON.parse(localStorage.getItem('workshop.room-still') || 'null');
+          if (!still || still.window.width !== innerWidth || still.window.height !== innerHeight) return;
+          var age = Date.now() - still.saved_at, day = 86400000, minutes = (age % day + day) % day / 60000;
+          if (age < 0 || age > 7 * day || Math.min(minutes, 1440 - minutes) > 40) return;
+          var image = document.createElement('img');
+          image.id = 'room-still'; image.alt = ''; image.src = still.image; image.setAttribute('aria-hidden', 'true');
+          image.style.cssText = 'position:fixed;pointer-events:none;object-fit:fill;left:' + still.rect.left + 'px;top:' + still.rect.top + 'px;width:' + still.rect.width + 'px;height:' + still.rect.height + 'px';
+          document.body.appendChild(image);
+          setTimeout(function () { image.remove(); }, 10000); // Never left behind if the page does not take it over.
+        } catch (error) { console.warn('Warning in index.html: the room picture was not shown', error); }
+      })();
+    </script>
+    <script type="module" src="/src/main.ts"></script></body></html>

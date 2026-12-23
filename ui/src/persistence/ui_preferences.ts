@@ -15,6 +15,8 @@ export interface UiPreferences {
     temperature_unit: 'C' | 'F';
     viewport_quality: 'low' | 'medium' | 'high' | 'auto';
     is_trail_enabled: boolean;
+    /** The machine view frames the workpiece by itself. */
+    is_auto_camera: boolean;
     trail_length_seconds: number;
     shown_overlays: string[];
     tile_gpu_budget_mb: number;
@@ -50,6 +52,7 @@ export function default_ui_preferences(): UiPreferences {
         temperature_unit: 'C',
         viewport_quality: 'auto',
         is_trail_enabled: true,
+        is_auto_camera: true,
         trail_length_seconds: 60,
         shown_overlays: ['axes', 'limits', 'origin'],
         tile_gpu_budget_mb: 512,
@@ -76,6 +79,7 @@ export function serialize_ui_preferences(value: UiPreferences): UiPreferencesRec
         temperature_unit: value.temperature_unit,
         viewport_quality: value.viewport_quality,
         is_trail_enabled: value.is_trail_enabled,
+        is_auto_camera: value.is_auto_camera,
         trail_length_seconds: value.trail_length_seconds,
         shown_overlays: value.shown_overlays,
         tile_gpu_budget_mb: value.tile_gpu_budget_mb,
@@ -127,6 +131,7 @@ export function deserialize_ui_preferences(value: unknown): UiPreferences {
         temperature_unit: choice(value.temperature_unit, ['C', 'F'], defaults.temperature_unit),
         viewport_quality: choice(value.viewport_quality, ['low', 'medium', 'high', 'auto'], defaults.viewport_quality),
         is_trail_enabled: toggle(value.is_trail_enabled, defaults.is_trail_enabled),
+        is_auto_camera: toggle(value.is_auto_camera, defaults.is_auto_camera),
         trail_length_seconds: bounded(value.trail_length_seconds, [5, 600], defaults.trail_length_seconds),
         shown_overlays: Array.isArray(value.shown_overlays)
             ? value.shown_overlays.filter((item): item is string => typeof item === 'string')
@@ -164,7 +169,29 @@ export function machine_key(workshop: string, item: string): string {
     return JSON.stringify(['machine_view', workshop, item]);
 }
 
+export interface WorkshopPresentation {
+    focus: { slot: string; level: 'row' | 'overview' | 'surface' | 'wall' | 'drawers' } | null;
+    drawers: Record<string, number>;
+}
+
+/** Read the room state from a plain record, validating individual entries. */
+function workshop_presentation(value: unknown): WorkshopPresentation {
+    if (!is_record(value)) return { focus: null, drawers: {} };
+    const drawers = Object.fromEntries(is_record(value.drawers) ? Object.entries(value.drawers).flatMap(
+        ([id, index]) => typeof index === 'number' && Number.isSafeInteger(index) && index >= 0 ? [[id, index] as const] : [],
+    ) : []);
+    const levels = ['row', 'overview', 'surface', 'wall', 'drawers'] as const;
+    const focus = is_record(value.focus) && typeof value.focus.slot === 'string'
+        ? { slot: value.focus.slot, level: choice(value.focus.level, levels, 'overview') }
+        : null;
+    return { focus, drawers };
+}
+
 class UiDatabase extends Dexie {
+    public tray_positions!: Table<[number, number], string>;
+    public work_lights!: Table<boolean, string>;
+    public chip_residue!: Table<ChipResidue, string>;
+    public workshop_views!: Table<WorkshopPresentation, string>;
     public machine_views!: Table<MachineBookmark, string>;
     public ui_preferences!: Table<UiPreferencesRecord, string>;
     public warning_ack!: Table<WarningAckRecord, [string, string]>;
@@ -178,6 +205,10 @@ class UiDatabase extends Dexie {
             }));
         this.version(3).stores({ warning_ack: '[session_id+warning_id], session_id' });
         this.version(4).stores({ machine_views: '' });
+        this.version(5).stores({ workshop_views: '' });
+        this.version(6).stores({ chip_residue: '' });
+        this.version(7).stores({ work_lights: '' });
+        this.version(8).stores({ tray_positions: '' });
     }
 }
 
@@ -209,6 +240,25 @@ export class DexieUiPreferences {
         const write = previous.catch(() => undefined).then(() => this.database.run(async database => {
             if (row) await database.machine_views.put(row, key);
             else await database.machine_views.delete(key);
+        }));
+        this.writes.set(key, write);
+        try { await write; }
+        finally { if (this.writes.get(key) === write) this.writes.delete(key); }
+    }
+
+    /** Reads the saved focus and drawers of one workshop. */
+    public async read_workshop_view(workshop: string): Promise<WorkshopPresentation> {
+        await this.writes.get(JSON.stringify(['workshop_view', workshop]));
+        return workshop_presentation(await this.database.run(database => database.workshop_views.get(workshop)));
+    }
+
+    /** Serialize writes so a delayed open cannot overwrite a more recent close. */
+    public async save_workshop_view(workshop: string, value: WorkshopPresentation): Promise<void> {
+        const key = JSON.stringify(['workshop_view', workshop]);
+        const plain = JSON.parse(JSON.stringify(workshop_presentation(value))) as WorkshopPresentation;
+        const previous = this.writes.get(key) ?? Promise.resolve();
+        const write = previous.catch(() => undefined).then(() => this.database.run(async database => {
+            await database.workshop_views.put(plain, workshop);
         }));
         this.writes.set(key, write);
         try { await write; }
@@ -247,4 +297,69 @@ export class DexieWarningAcknowledgements {
         const row = { session_id, warning_id, acknowledged_at_ms: Date.now() };
         await this.database.run(database => database.warning_ack.put(row));
     }
+}
+
+export interface ChipResidue {
+    geometry: string;
+    chips: readonly { x: number; z: number; angle: number; color: number }[];
+}
+
+/** Machine lighting is a browser-only preference scoped to the workshop and item. */
+export async function read_work_light(key: string): Promise<boolean> {
+    let legacy: string | null = null;
+    try { legacy = localStorage.getItem(key); } catch { /* Storage can be restricted. */ }
+    try {
+        return await presentation_database.run(database => database.transaction('rw', database.work_lights, async () => {
+            const value = await database.work_lights.get(key);
+            if (typeof value === 'boolean') return value;
+            if (legacy === 'true' || legacy === 'false') await database.work_lights.put(legacy === 'true', key);
+            return legacy === 'true';
+        }));
+    } catch { return legacy === 'true'; }
+}
+
+/** Save the requested light without touching the machine's power state. */
+export async function save_work_light(key: string, enabled: boolean): Promise<void> {
+    try { await presentation_database.run(database => database.work_lights.put(enabled, key)); }
+    catch { /* The in-memory preference remains available for this visit. */ }
+}
+
+/** Browser storage for the per-item presentation records. */
+const presentation_database = new PageDatabase(() => new UiDatabase('smoothie_bench_ui'));
+
+/** Reads the small, presentation-only residue record of one machine. */
+export async function read_chip_residue(key: string): Promise<ChipResidue | null> {
+    try {
+        const value: unknown = await presentation_database.run(database => database.chip_residue.get(key));
+        if (!is_record(value) || typeof value.geometry !== 'string' || !Array.isArray(value.chips)) return null;
+        return {
+            geometry: value.geometry,
+            chips: value.chips.slice(0, 128).flatMap(chip => {
+                if (!is_record(chip) || typeof chip.x !== 'number' || typeof chip.z !== 'number'
+                    || typeof chip.angle !== 'number' || typeof chip.color !== 'number') return [];
+                return [{ x: chip.x, z: chip.z, angle: chip.angle, color: chip.color }];
+            }),
+        };
+    } catch { return null; }
+}
+
+/** Writes one immutable snapshot so a sweep immediately replaces saved residue. */
+export async function save_chip_residue(key: string, value: ChipResidue | null): Promise<void> {
+    try {
+        if (value === null) await presentation_database.run(database => database.chip_residue.delete(key));
+        else await presentation_database.run(database => database.chip_residue.put({
+            geometry: value.geometry,
+            chips: value.chips.slice(0, 128).map(({ x, z, angle, color }) => ({ x, z, angle, color })),
+        }, key));
+    } catch { /* The in-memory catcher remains usable if browser storage is unavailable. */ }
+}
+
+/** Fractions of the usable tray, independent of the workshop engine's item location. */
+export async function tray_position(key: string, write?: [number, number]): Promise<[number, number] | undefined> {
+    try {
+        return await presentation_database.run(async database => {
+            if (write) await database.tray_positions.put([write[0], write[1]], key);
+            return write ?? await database.tray_positions.get(key);
+        });
+    } catch { return undefined; }
 }

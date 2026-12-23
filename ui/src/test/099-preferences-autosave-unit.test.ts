@@ -8,12 +8,29 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // Ours
 import { use_autosave } from '../composables/use_autosave';
 import { display_unit } from '../format/units';
-import { default_ui_preferences, DexieUiPreferences, serialize_ui_preferences } from '../persistence/ui_preferences';
+import { default_ui_preferences, DexieUiPreferences, read_work_light, save_work_light, serialize_ui_preferences } from '../persistence/ui_preferences';
 import { use_dialog_host } from '../stores/dialog_host';
 
 afterEach(() => vi.useRealTimers());
 
 describe('UI preferences', () => {
+    it('migrates the old work-light setting and keeps saved choices scoped', async () => {
+        const key = JSON.stringify(['bench-a', 'mill', 'work_light']);
+        const other = JSON.stringify(['bench-b', 'mill', 'work_light']);
+        localStorage.setItem(key, 'true');
+        try {
+            expect(await read_work_light(key)).toBe(true);
+            localStorage.removeItem(key);
+            expect(await read_work_light(key)).toBe(true);
+            expect(await read_work_light(other)).toBe(false);
+            await save_work_light(key, false);
+            localStorage.setItem(key, 'true');
+            expect(await read_work_light(key)).toBe(false);
+        } finally {
+            localStorage.removeItem(key);
+        }
+    });
+
     it('migrates an old row and stores a reactive edit as a plain preferences record', async () => {
         const name = 'ui-preferences-migration-test';
         const legacy = new Dexie(name);
@@ -28,7 +45,7 @@ describe('UI preferences', () => {
         edited.shown_overlays.push('endstops');
         expect(Object.keys(serialize_ui_preferences(edited))).toEqual([
             'id', 'theme_variant', 'density', 'length_unit', 'feed_unit', 'temperature_unit', 'viewport_quality',
-            'is_trail_enabled', 'trail_length_seconds', 'shown_overlays', 'tile_gpu_budget_mb', 'geomorph_ms',
+            'is_trail_enabled', 'is_auto_camera', 'trail_length_seconds', 'shown_overlays', 'tile_gpu_budget_mb', 'geomorph_ms',
             'is_resolution_map_shown', 'camera_refresh_fps', 'warnings_toast_min_severity', 'confirm_destructive',
             'developer_mode', 'selected_session_id', 'panel_widths', 'workshop_screen', 'updated_at_ms',
         ]);
