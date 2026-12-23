@@ -150,6 +150,8 @@ impl ConvexStamp {
 impl PreparedBody {
     pub(crate) fn convex_components(&self, mut visit: impl FnMut(ConvexStamp)) {
         match &self.shape {
+            // A ring is non-convex. Its outer cylinder alone would erase the core.
+            PreparedShape::Ring { .. } => {}
             PreparedShape::Box { centre, inverse, half } => {
                 visit(ConvexStamp::Box { centre: *centre, inverse: *inverse, half: *half });
             }
@@ -191,6 +193,13 @@ impl PreparedBody {
             })
         };
         match &self.shape {
+            PreparedShape::Ring { tip, inverse, inside, outside } => {
+                let local = *inverse * (centre - *tip);
+                let r = local.x.hypot(local.y);
+                local.z > radius && local.z + radius < outside.f.h1 &&
+                    r + radius < outside.f.r0 &&
+                    r > inside.f.r0 + inside.k * local.z + radius * inside.k.hypot(1.0)
+            }
             PreparedShape::Box { centre: origin, inverse, half } => {
                 ((*inverse * (centre - *origin)).abs() + DVec3::splat(radius)).cmplt(*half).all()
             }

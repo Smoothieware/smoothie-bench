@@ -30,6 +30,7 @@ const CACHE_BYTES: usize = 256 * 1024 * 1024;
 
 #[derive(PartialEq)]
 struct MeshKey {
+    turning: bool,
     session: String,
     workpiece: String,
     store_id: u64,
@@ -84,11 +85,14 @@ fn cache_size(key: &MeshKey, payload: usize) -> usize {
 
 #[derive(Debug, Deserialize)]
 pub(super) struct MeshQuery {
+    #[serde(default)]
+    turning: bool,
     region: String,
     max_triangles: Option<usize>,
 }
 
 struct Extraction {
+    turning: bool,
     handle: SessionHandle,
     summary: WorkpieceSummary,
     dims: LatticeDims,
@@ -239,7 +243,7 @@ pub(super) async fn region_mesh(
     let region = parse_region(&query.region)?;
     respond(
         state,
-        Extraction { handle, summary, dims, region, level: None, required_tile: None, budget },
+        Extraction { turning: query.turning, handle, summary, dims, region, level: None, required_tile: None, budget },
         headers,
     )
     .await
@@ -276,6 +280,7 @@ pub(super) async fn tile_mesh(
     respond(
         state,
         Extraction {
+            turning: false,
             handle,
             summary,
             dims,
@@ -334,7 +339,7 @@ fn entity_tag(body: &[u8], epoch: u32, version: u64, level: i8) -> String {
 }
 
 fn extract(jobs: &SurfaceJobs, input: Extraction) -> Result<(axum::body::Bytes, String), ApiError> {
-    let Extraction { handle, summary, dims, region, level, required_tile, budget } = input;
+    let Extraction { turning, handle, summary, dims, region, level, required_tile, budget } = input;
     let halo = DVec3::splat(3.0 * dims.pitch_at(level.filter(|level| *level >= 0).unwrap_or(COARSEST_LEVEL)));
     let neighborhood = Aabb { min: region.min - halo, max: region.max + halo };
     let (store_id, epoch, tiles) = handle
@@ -350,7 +355,10 @@ fn extract(jobs: &SurfaceJobs, input: Extraction) -> Result<(axum::body::Bytes, 
         return Err(ApiError::not_found("tile_not_found", format!("tile {tile} is not published")));
     }
     let level = level.unwrap_or_else(|| versions.iter().map(|(id, _)| id.level).min().unwrap_or(0));
+    let turning = turning && region.min.cmple(dims.origin).all()
+        && region.max.cmpge(dims.origin + dims.extent).all();
     let key = MeshKey {
+        turning,
         session: handle.id,
         workpiece: summary.id,
         store_id,
@@ -366,9 +374,17 @@ fn extract(jobs: &SurfaceJobs, input: Extraction) -> Result<(axum::body::Bytes, 
     }
     let records = decode_tiles(tiles, epoch)?;
     let views: Vec<&dyn TileView> = records.iter().map(|tile| tile as &dyn TileView).collect();
+    if turning {
+        if let Some(mesh) = bench_workpiece::shm::turning::bar_mesh(&views, &dims, epoch, budget) {
+            let bytes = axum::body::Bytes::from(mesh.encode());
+            let tag = entity_tag(&bytes, epoch, mesh.version, mesh.level);
+            jobs.insert(key, bytes.clone(), tag.clone());
+            return Ok((bytes, tag));
+        }
+    }
     let last_level = required_tile.map_or(COARSEST_LEVEL, |tile| tile.level);
     for output_level in level..=last_level {
-        let mesh = if output_level < FINEST_LEVEL {
+        let mesh = if turning || output_level < FINEST_LEVEL {
             let Some(mesh) =
                 contour_region_bounded(&views, &dims, output_level, epoch, region, MAX_FINE_CANDIDATES)
             else {

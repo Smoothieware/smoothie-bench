@@ -262,3 +262,33 @@ async fn cors_only_for_the_dev_origin() {
     let response = call(&fx, Method::OPTIONS, "/api/v1/health", "", &other).await;
     assert_ne!(response.status(), StatusCode::NO_CONTENT);
 }
+
+/// Compare repeated in-process requests on the same router, excluding setup and the cold request.
+#[tokio::test]
+async fn repeated_static_documents_keep_the_same_bytes() {
+    let fx = fixture("static_documents", |_| {});
+    let app = router(Arc::clone(&fx.state));
+    for path in ["/api/v1/openapi.json", "/api/v1/design/catalogue", "/api/v1/shop/catalogue"] {
+        let request = || {
+            Request::builder().uri(path).header(header::HOST, "127.0.0.1").body(Body::empty()).unwrap()
+        };
+        let first = app.clone().oneshot(request()).await.unwrap();
+        assert_eq!(first.status(), StatusCode::OK);
+        let expected = to_bytes(first.into_body(), 1 << 24).await.unwrap();
+        let mut times = Vec::new();
+        for _ in 0..31 {
+            let start = std::time::Instant::now();
+            let response = app.clone().oneshot(request()).await.unwrap();
+            assert_eq!(response.headers()[header::CONTENT_TYPE], "application/json");
+            let body = to_bytes(response.into_body(), 1 << 24).await.unwrap();
+            times.push(start.elapsed().as_nanos());
+            assert_eq!(body, expected);
+        }
+        times.sort_unstable();
+        println!(
+            r#"{{"type":"result","path":"{path}","median_ns":{},"bytes":{}}}"#,
+            times[15],
+            expected.len()
+        );
+    }
+}

@@ -6,7 +6,7 @@ use axum::extract::{Path, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::Json;
-use bench_workshop::catalogue::{self, ShopEntry};
+use bench_workshop::catalogue;
 use bench_workshop::command::{CommandBatch, CommandOutcome};
 use bench_workshop::model::{Workshop, WorkshopId};
 use bench_workshop::store::StoreError;
@@ -164,7 +164,12 @@ pub async fn redo(
 }
 
 /// `GET /shop/catalogue`: every item kind; the shop lists those with `for_sale`.
-pub async fn shop_catalogue() -> Json<serde_json::Value> {
-    let items: Vec<&ShopEntry> = catalogue::entries().iter().collect();
-    Json(json!({ "items": items }))
+pub async fn shop_catalogue() -> impl IntoResponse {
+    use axum::body::Bytes;
+    static BODY: std::sync::OnceLock<Bytes> = std::sync::OnceLock::new();
+    let body = BODY.get_or_init(|| {
+        let value = json!({ "items": catalogue::entries() });
+        Bytes::from(serde_json::to_vec(&value).expect("JSON value"))
+    });
+    ([(header::CONTENT_TYPE, "application/json")], body.clone())
 }

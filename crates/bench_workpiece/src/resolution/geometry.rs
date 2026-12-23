@@ -106,8 +106,10 @@ pub fn is_ray_in_level(i: i64, j: i64, from: i8, to: i8) -> bool {
     if d <= 0 {
         return true;
     }
-    let m = 1i64 << d.min(62);
-    i.rem_euclid(m) == 0 && j.rem_euclid(m) == 0
+    // Both indices must be multiples of the power-of-two spacing. The low
+    // bits test works for negative coordinates as well.
+    let mask = (1i64 << d.min(62)) - 1;
+    (i | j) & mask == 0
 }
 
 /// Index at level `to` of the ray with index `i` at level `from` (`None` when it does not exist there).
@@ -262,6 +264,20 @@ impl CellLevels {
 mod tests {
     use super::*;
     use crate::types::tile_edge;
+
+    #[test]
+    fn shared_rays_match_signed_remainders() {
+        let coords = [i64::MIN, -257, -256, -1, 0, 1, 16, 255, 256, 1 << 62, i64::MAX];
+        for d in 0..=63 {
+            let spacing = 1i64 << d.min(62);
+            for i in coords {
+                for j in coords {
+                    let expected = i.rem_euclid(spacing) == 0 && j.rem_euclid(spacing) == 0;
+                    assert_eq!(is_ray_in_level(i, j, 0, d), expected);
+                }
+            }
+        }
+    }
 
     #[test]
     fn edge_ray_table_matches_plan_12_appendix_a() {

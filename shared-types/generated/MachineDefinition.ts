@@ -2,6 +2,7 @@
 import type { ActuatorBinding } from "./ActuatorBinding";
 import type { AxisDefinition } from "./AxisDefinition";
 import type { CameraDefinition } from "./CameraDefinition";
+import type { Controller } from "./Controller";
 import type { EndstopDefinition } from "./EndstopDefinition";
 import type { EnvironmentDefinition } from "./EnvironmentDefinition";
 import type { FieldNote } from "./FieldNote";
@@ -40,6 +41,10 @@ name: string,
  * Free description (default empty).
  */
 description: string, 
+/**
+ * Controller board (default: Smoothieboard V2).
+ */
+controller?: Controller, 
 /**
  * Stage A solver.
  */

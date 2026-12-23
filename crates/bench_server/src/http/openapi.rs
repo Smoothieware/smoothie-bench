@@ -5,7 +5,9 @@
 //! schemas come from `openapi_schemas.json`, produced by `tools/openapi_schemas.py` from the generated
 //! contracts in `shared-types/` and the typed `Json<..>` and `Query<..>` of each handler; an operation whose
 //! handler returns an untyped value keeps the generic response and points to the spec.
-use axum::Json;
+use axum::body::Bytes;
+use axum::http::header;
+use axum::response::IntoResponse;
 use serde_json::{json, Map, Value};
 
 const ROUTER_SOURCE: &str = include_str!("mod.rs");
@@ -99,10 +101,11 @@ fn document() -> Value {
 }
 
 /// `GET /openapi.json`.
-pub async fn serve() -> Json<Value> {
-    // The route table and schemas are compile-time constants: build the document once.
-    static DOCUMENT: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
-    Json(DOCUMENT.get_or_init(document).clone())
+pub async fn serve() -> impl IntoResponse {
+    // All inputs are compiled in. Keep only the encoded document and share its bytes across requests.
+    static DOCUMENT: std::sync::OnceLock<Bytes> = std::sync::OnceLock::new();
+    let body = DOCUMENT.get_or_init(|| Bytes::from(serde_json::to_vec(&document()).expect("JSON value")));
+    ([(header::CONTENT_TYPE, "application/json")], body.clone())
 }
 
 #[cfg(test)]

@@ -6,6 +6,7 @@
 //! writer, exporters); `reader` is everything main and the renderer need (types, record codec, store reader,
 //! surface extraction, journal mirror) without the engine's dependencies.
 pub mod error;
+pub mod inspection_wire;
 pub mod journal;
 mod laser_response;
 pub mod lattice;

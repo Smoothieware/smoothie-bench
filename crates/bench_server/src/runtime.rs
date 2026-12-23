@@ -165,6 +165,7 @@ struct Running {
     machine_id: String,
     started_at: String,
     emulation: bench_types::firmware::BoardEmulation,
+    supports_fast: bool,
 }
 
 #[derive(Default)]

@@ -243,10 +243,14 @@ pub fn edit_from_ranges(
         // One pass over the clipped ranges (`subtract_sorted_into`), the same result as `apply_ranges`.
         if let [(lo, hi)] = ranges.as_slice() {
             // The common case of one range: no collection and no sort.
-            return match ray.clip(*lo, *hi) {
-                Some(cut) => subtract_sorted_into(current, &[cut], buf),
-                None => subtract_sorted_into(current, &[], buf),
-            };
+            let Some((a, b)) = ray.clip(*lo, *hi) else { return false };
+            // A miss leaves the caller's scratch buffer unused.
+            if let [iv] = current {
+                if iv.hi <= a || iv.lo >= b {
+                    return false;
+                }
+            }
+            return subtract_sorted_into(current, &[(a, b)], buf);
         }
         let mut cuts: smallvec::SmallVec<[(f32, f32); 4]> =
             ranges.iter().filter_map(|&(lo, hi)| ray.clip(lo, hi)).collect();
@@ -257,11 +261,18 @@ pub fn edit_from_ranges(
     }
     buf.clear();
     buf.extend_from_slice(current);
+    // For a single deposit the input is already the complete before-image.
+    // Multiple ranges still track changes at each step in apply_ranges.
+    if let (StampAction::Add(material, tag, fl, policy), [(lo, hi)]) = (action, ranges.as_slice()) {
+        let Some((a, b)) = ray.clip(*lo, *hi) else { return false };
+        add_range(buf, a, b, material, tag, fl, policy);
+        return !same(current, buf);
+    }
     apply_ranges(ray, action, ranges, buf)
 }
 
 /// Applies stamp ranges (from `PreparedBody::ray_ranges`) to `buf`. Returns whether the ray changed.
-fn apply_ranges(ray: &LayerRay, action: StampAction, ranges: &Ranges, buf: &mut IntervalBuf) -> bool {
+pub(super) fn apply_ranges(ray: &LayerRay, action: StampAction, ranges: &Ranges, buf: &mut IntervalBuf) -> bool {
     if ranges.is_empty() {
         return false;
     }

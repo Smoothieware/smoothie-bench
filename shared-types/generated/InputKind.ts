@@ -31,7 +31,19 @@ gripper_id: string, } } | { "servo_alarm": {
 /**
  * Board-local motor numbers sharing the fault line.
  */
-actuators: Array<number>, } } | "door_closed" | { "static": { 
+actuators: Array<number>, } } | { "motor_switch": { 
+/**
+ * Board-local motor number.
+ */
+actuator: number, 
+/**
+ * Motor travel, mm.
+ */
+at_or_above: number, } } | { "slot_occupied": { 
+/**
+ * `peripheral_id` of the tool changer.
+ */
+changer_id: string, } } | "door_closed" | { "static": { 
 /**
  * Current level.
  */

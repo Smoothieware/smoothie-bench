@@ -157,7 +157,11 @@ impl TriDexelWorkpiece {
         let lattice = Aabb { min: self.dims.origin, max: self.dims.origin + self.dims.extent };
         let mut line = Line { origin, direction, span: (0.0, length) };
         let Some(span) = line.clip(lattice) else { return Ok(Vec::new()) };
-        line.span = span;
+        // Clip the answer after applying cuts. A point query (or a segment
+        // ending on the blank) otherwise turns every cut into a tangent.
+        let pad = self.dims.pitch;
+        line.span = (span.0 - pad, span.1 + pad);
+        line.span = line.clip(lattice).unwrap_or(span);
         let last = (self.ops.len() as u64).saturating_sub(1);
         let reset = self.ops.last_reset_at_or_before(last);
         if self.ops.truncated_before().is_some_and(|before| reset < before) {
@@ -218,6 +222,11 @@ impl TriDexelWorkpiece {
                 EditOp::Refixture { .. } | EditOp::LayerOp { .. } | EditOp::DeleteConnectedBody { .. } => {}
             }
         }
+        material.retain_mut(|range| {
+            range.start = range.start.max(span.0);
+            range.end = range.end.min(span.1);
+            range.start <= range.end
+        });
         Ok(material)
     }
 }
@@ -280,6 +289,26 @@ mod tests {
     use crate::tool_profile::ToolProfile;
     use crate::types::TagId;
     use bench_types::SimTime;
+
+    #[test]
+    fn cut_reaches_original_face_even_for_a_point_query() {
+        let cfg = WorkpieceConfig::new(
+            "pocket",
+            DVec3::ZERO,
+            DVec3::splat(4.0),
+            0.1,
+            InitialShape::Block { material: MaterialId(1) },
+        );
+        let mut stock = TriDexelWorkpiece::create(cfg, 1).unwrap();
+        let cut = EditOp::SubtractBox { min: DVec3::ONE, max: DVec3::new(3.0, 3.0, 4.0) };
+        stock.apply(&cut, SimTime(1), &ChangeSource::User).unwrap();
+        let point = DVec3::splat(2.0);
+        assert!(stock.first_material_along(point, DVec3::X, 0.0, |_| true).unwrap().is_none());
+        let above = point + 3.0 * DVec3::Z;
+        assert!(stock.first_material_along(above, -DVec3::Z, 1.0, |_| true).unwrap().is_none());
+        let hit = stock.first_material_along(above, -DVec3::Z, 5.0, |_| true).unwrap().unwrap();
+        assert!((hit.0 - 4.0).abs() < 1e-9);
+    }
 
     #[test]
     fn an_oblique_line_finds_a_thin_revolved_deposit_and_a_milled_gap() {

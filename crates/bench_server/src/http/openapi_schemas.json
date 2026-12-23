@@ -348,6 +348,41 @@
 ],
 "type": "object"
 },
+"AssemblyOwner": {
+"oneOf": [
+{
+"properties": {
+"dropped": {
+"maxItems": 3,
+"minItems": 3,
+"prefixItems": [
+{
+"type": "number"
+},
+{
+"type": "number"
+},
+{
+"type": "number"
+}
+],
+"type": "array"
+}
+},
+"required": [
+"dropped"
+],
+"type": "object"
+},
+{
+"enum": [
+"pocket",
+"spindle"
+],
+"type": "string"
+}
+]
+},
 "Attachment": {
 "oneOf": [
 {
@@ -885,6 +920,13 @@
 ],
 "type": "object"
 },
+"BoardEmulation": {
+"enum": [
+"exact",
+"fast"
+],
+"type": "string"
+},
 "BoardFileView": {
 "properties": {
 "diagnostics": {
@@ -1073,6 +1115,16 @@
 "board_id": {
 "$ref": "#/components/schemas/BoardId"
 },
+"emulation": {
+"oneOf": [
+{
+"$ref": "#/components/schemas/BoardEmulation"
+},
+{
+"type": "null"
+}
+]
+},
 "last_exit": {
 "oneOf": [
 {
@@ -1120,7 +1172,8 @@
 "started_at",
 "restarts",
 "last_exit",
-"ports"
+"ports",
+"emulation"
 ],
 "type": "object"
 },
@@ -1188,6 +1241,12 @@
 "autostart": {
 "type": "boolean"
 },
+"emulation": {
+"type": "string"
+},
+"fastboard": {
+"type": "string"
+},
 "firmware": {
 "type": "string"
 },
@@ -1199,7 +1258,9 @@
 "port_base",
 "firmware",
 "allow_unpinned_firmware",
-"autostart"
+"autostart",
+"emulation",
+"fastboard"
 ],
 "type": "object"
 },
@@ -2942,6 +3003,12 @@
 "name": {
 "type": "string"
 },
+"properties": {
+"additionalProperties": {
+"$ref": "#/components/schemas/CatalogueProperty"
+},
+"type": "object"
+},
 "values": {
 "additionalProperties": {
 "$ref": "#/components/schemas/CatalogueValue"
@@ -2951,7 +3018,8 @@
 },
 "required": [
 "name",
-"values"
+"values",
+"properties"
 ],
 "type": "object"
 },
@@ -3380,6 +3448,64 @@
 "type": "object"
 }
 ]
+},
+"CollisionEvidence": {
+"properties": {
+"body": {
+"type": "string"
+},
+"location": {
+"$ref": "#/components/schemas/CollisionLocation"
+},
+"part_position_mm": {
+"oneOf": [
+{
+"maxItems": 3,
+"minItems": 3,
+"prefixItems": [
+{
+"type": "number"
+},
+{
+"type": "number"
+},
+{
+"type": "number"
+}
+],
+"type": "array"
+},
+{
+"type": "null"
+}
+]
+},
+"segment_id": {
+"type": "string"
+},
+"tool_id": {
+"type": "string"
+},
+"tool_part": {
+"type": "string"
+}
+},
+"required": [
+"body",
+"tool_id",
+"tool_part",
+"segment_id",
+"part_position_mm",
+"location"
+],
+"type": "object"
+},
+"CollisionLocation": {
+"enum": [
+"contact",
+"tool_tip_at_detection"
+],
+"type": "string"
 },
 "CollisionShape": {
 "properties": {
@@ -5364,6 +5490,21 @@
 ],
 "type": "object"
 },
+"DrawbarMotor": {
+"properties": {
+"actuator": {
+"type": "number"
+},
+"released_below": {
+"type": "number"
+}
+},
+"required": [
+"actuator",
+"released_below"
+],
+"type": "object"
+},
 "DrawerSpec": {
 "properties": {
 "inner_x_mm": {
@@ -6623,6 +6764,25 @@
 ],
 "type": "object"
 },
+"ForkClearance": {
+"properties": {
+"axial_mm": {
+"type": "number"
+},
+"escape_mm": {
+"type": "number"
+},
+"withdraw_mm": {
+"type": "number"
+}
+},
+"required": [
+"escape_mm",
+"withdraw_mm",
+"axial_mm"
+],
+"type": "object"
+},
 "FrameClass": {
 "enum": [
 "light",
@@ -7152,6 +7312,35 @@
 ],
 "type": "string"
 },
+"HeaterView": {
+"properties": {
+"actual_c": {
+"oneOf": [
+{
+"type": "number"
+},
+{
+"type": "null"
+}
+]
+},
+"target_c": {
+"oneOf": [
+{
+"type": "number"
+},
+{
+"type": "null"
+}
+]
+}
+},
+"required": [
+"actual_c",
+"target_c"
+],
+"type": "object"
+},
 "HeightMode": {
 "enum": [
 "auto",
@@ -7437,6 +7626,28 @@
 },
 {
 "properties": {
+"servo_alarm": {
+"properties": {
+"actuators": {
+"items": {
+"type": "number"
+},
+"type": "array"
+}
+},
+"required": [
+"actuators"
+],
+"type": "object"
+}
+},
+"required": [
+"servo_alarm"
+],
+"type": "object"
+},
+{
+"properties": {
 "static": {
 "properties": {
 "level": {
@@ -7512,6 +7723,342 @@
 "active",
 "level",
 "firmware_read"
+],
+"type": "object"
+},
+"InspectionBaselineMeta": {
+"properties": {
+"empty": {
+"type": "boolean"
+},
+"epoch": {
+"type": "number"
+},
+"frame": {
+"type": "string"
+},
+"generation": {
+"type": "number"
+},
+"index_count": {
+"type": "number"
+},
+"level": {
+"type": "number"
+},
+"piece_id": {
+"type": "string"
+},
+"reset_op": {
+"type": "string"
+},
+"spacing_mm": {
+"type": "number"
+},
+"version": {
+"type": "number"
+},
+"vertex_count": {
+"type": "number"
+}
+},
+"required": [
+"piece_id",
+"generation",
+"epoch",
+"version",
+"reset_op",
+"level",
+"spacing_mm",
+"vertex_count",
+"index_count",
+"frame",
+"empty"
+],
+"type": "object"
+},
+"InspectionClassification": {
+"properties": {
+"classes": {
+"items": {
+"maxItems": 2,
+"minItems": 2,
+"prefixItems": [
+{
+"type": "number"
+},
+{
+"type": "number"
+}
+],
+"type": "array"
+},
+"type": "array"
+},
+"epoch": {
+"type": "number"
+},
+"generation": {
+"type": "number"
+},
+"piece_id": {
+"type": "string"
+},
+"revision": {
+"type": "number"
+},
+"serial": {
+"type": "number"
+}
+},
+"required": [
+"piece_id",
+"generation",
+"epoch",
+"serial",
+"revision",
+"classes"
+],
+"type": "object"
+},
+"InspectionClassifyRequest": {
+"properties": {
+"cutoff_op": {
+"type": "string"
+},
+"epoch": {
+"type": "number"
+},
+"points": {
+"items": {
+"maxItems": 3,
+"minItems": 3,
+"prefixItems": [
+{
+"type": "number"
+},
+{
+"type": "number"
+},
+{
+"type": "number"
+}
+],
+"type": "array"
+},
+"type": "array"
+},
+"reset_op": {
+"type": "string"
+},
+"revision": {
+"type": "number"
+},
+"serial": {
+"type": "number"
+}
+},
+"required": [
+"epoch",
+"reset_op",
+"cutoff_op",
+"serial",
+"revision",
+"points"
+],
+"type": "object"
+},
+"InspectionSection": {
+"properties": {
+"axis": {
+"type": "string"
+},
+"bounds_max_mm": {
+"maxItems": 3,
+"minItems": 3,
+"prefixItems": [
+{
+"type": "number"
+},
+{
+"type": "number"
+},
+{
+"type": "number"
+}
+],
+"type": "array"
+},
+"bounds_min_mm": {
+"maxItems": 3,
+"minItems": 3,
+"prefixItems": [
+{
+"type": "number"
+},
+{
+"type": "number"
+},
+{
+"type": "number"
+}
+],
+"type": "array"
+},
+"coordinate_mm": {
+"type": "number"
+},
+"cutoff_op": {
+"type": "string"
+},
+"empty": {
+"type": "boolean"
+},
+"epoch": {
+"type": "number"
+},
+"exact": {
+"type": "boolean"
+},
+"first_center_mm": {
+"maxItems": 3,
+"minItems": 3,
+"prefixItems": [
+{
+"type": "number"
+},
+{
+"type": "number"
+},
+{
+"type": "number"
+}
+],
+"type": "array"
+},
+"generation": {
+"type": "number"
+},
+"height": {
+"type": "number"
+},
+"material_ids_b64": {
+"type": "string"
+},
+"piece_id": {
+"type": "string"
+},
+"quality": {
+"type": "string"
+},
+"reset_op": {
+"type": "string"
+},
+"source": {
+"type": "string"
+},
+"spacing_mm": {
+"type": "number"
+},
+"step_u_mm": {
+"maxItems": 3,
+"minItems": 3,
+"prefixItems": [
+{
+"type": "number"
+},
+{
+"type": "number"
+},
+{
+"type": "number"
+}
+],
+"type": "array"
+},
+"step_v_mm": {
+"maxItems": 3,
+"minItems": 3,
+"prefixItems": [
+{
+"type": "number"
+},
+{
+"type": "number"
+},
+{
+"type": "number"
+}
+],
+"type": "array"
+},
+"stride": {
+"type": "number"
+},
+"u_axis": {
+"maxItems": 3,
+"minItems": 3,
+"prefixItems": [
+{
+"type": "number"
+},
+{
+"type": "number"
+},
+{
+"type": "number"
+}
+],
+"type": "array"
+},
+"v_axis": {
+"maxItems": 3,
+"minItems": 3,
+"prefixItems": [
+{
+"type": "number"
+},
+{
+"type": "number"
+},
+{
+"type": "number"
+}
+],
+"type": "array"
+},
+"version": {
+"type": "number"
+},
+"width": {
+"type": "number"
+}
+},
+"required": [
+"piece_id",
+"generation",
+"epoch",
+"version",
+"axis",
+"source",
+"quality",
+"exact",
+"coordinate_mm",
+"reset_op",
+"cutoff_op",
+"u_axis",
+"v_axis",
+"first_center_mm",
+"step_u_mm",
+"step_v_mm",
+"spacing_mm",
+"stride",
+"width",
+"height",
+"material_ids_b64",
+"empty",
+"bounds_min_mm",
+"bounds_max_mm"
 ],
 "type": "object"
 },
@@ -10628,6 +11175,32 @@
 "epoch": {
 "type": "number"
 },
+"frame_impact_us": {
+"oneOf": [
+{
+"type": "number"
+},
+{
+"type": "null"
+}
+]
+},
+"impact_joint": {
+"oneOf": [
+{
+"type": "number"
+},
+{
+"type": "null"
+}
+]
+},
+"impact_positive": {
+"type": "boolean"
+},
+"impact_servo": {
+"type": "boolean"
+},
 "inputs": {
 "items": {
 "$ref": "#/components/schemas/InputView"
@@ -10676,6 +11249,10 @@
 }
 },
 "required": [
+"frame_impact_us",
+"impact_joint",
+"impact_positive",
+"impact_servo",
 "sim_time_us",
 "epoch",
 "axes",
@@ -11172,6 +11749,124 @@
 ],
 "type": "object"
 },
+"PartTracePage": {
+"properties": {
+"elapsed_us": {
+"type": "number"
+},
+"gap": {
+"type": "boolean"
+},
+"generation": {
+"type": "number"
+},
+"next_sequence": {
+"type": "number"
+},
+"oldest_sequence": {
+"type": "number"
+},
+"partial_reason": {
+"oneOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+]
+},
+"records": {
+"items": {
+"$ref": "#/components/schemas/PartTraceRecord"
+},
+"type": "array"
+},
+"total_tip_mm": {
+"type": "number"
+},
+"trace_epoch": {
+"type": "number"
+}
+},
+"required": [
+"generation",
+"trace_epoch",
+"oldest_sequence",
+"next_sequence",
+"gap",
+"partial_reason",
+"records",
+"elapsed_us",
+"total_tip_mm"
+],
+"type": "object"
+},
+"PartTraceRecord": {
+"properties": {
+"category": {
+"$ref": "#/components/schemas/ToolPathState"
+},
+"dwell": {
+"type": "boolean"
+},
+"from_mm": {
+"maxItems": 3,
+"minItems": 3,
+"prefixItems": [
+{
+"type": "number"
+},
+{
+"type": "number"
+},
+{
+"type": "number"
+}
+],
+"type": "array"
+},
+"segment_id": {
+"type": "number"
+},
+"sequence": {
+"type": "number"
+},
+"t0_us": {
+"type": "number"
+},
+"t1_us": {
+"type": "number"
+},
+"to_mm": {
+"maxItems": 3,
+"minItems": 3,
+"prefixItems": [
+{
+"type": "number"
+},
+{
+"type": "number"
+},
+{
+"type": "number"
+}
+],
+"type": "array"
+}
+},
+"required": [
+"sequence",
+"segment_id",
+"t0_us",
+"t1_us",
+"from_mm",
+"to_mm",
+"category",
+"dwell"
+],
+"type": "object"
+},
 "PartsView": {
 "properties": {
 "feeders": {
@@ -11422,6 +12117,16 @@
 "detail": {
 "type": "string"
 },
+"heater": {
+"oneOf": [
+{
+"$ref": "#/components/schemas/HeaterView"
+},
+{
+"type": "null"
+}
+]
+},
 "is_on": {
 "type": "boolean"
 },
@@ -11430,6 +12135,16 @@
 },
 "peripheral_id": {
 "type": "string"
+},
+"spindle": {
+"oneOf": [
+{
+"$ref": "#/components/schemas/SpindleView"
+},
+{
+"type": "null"
+}
+]
 },
 "value": {
 "type": "number"
@@ -16391,6 +17106,25 @@
 }
 ]
 },
+"SpindleView": {
+"properties": {
+"clockwise": {
+"type": "boolean"
+},
+"cutting_ready": {
+"type": "boolean"
+},
+"target_rpm": {
+"type": "number"
+}
+},
+"required": [
+"target_rpm",
+"clockwise",
+"cutting_ready"
+],
+"type": "object"
+},
 "SpoolDefinition": {
 "properties": {
 "density_g_cm3": {
@@ -17197,6 +17931,48 @@
 ],
 "type": "object"
 },
+"ToolAssemblyView": {
+"properties": {
+"assembly_id": {
+"type": "string"
+},
+"changer_id": {
+"type": "string"
+},
+"owner": {
+"$ref": "#/components/schemas/AssemblyOwner"
+},
+"slot_id": {
+"type": "string"
+},
+"spindle_id": {
+"type": "string"
+},
+"tool_id": {
+"type": "string"
+},
+"workshop_item_id": {
+"oneOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+]
+}
+},
+"required": [
+"assembly_id",
+"workshop_item_id",
+"tool_id",
+"slot_id",
+"changer_id",
+"spindle_id",
+"owner"
+],
+"type": "object"
+},
 "ToolChangeSequence": {
 "enum": [
 "tool_change_record",
@@ -17216,6 +17992,9 @@
 }
 ]
 },
+"drawbar_motor": {
+"$ref": "#/components/schemas/DrawbarMotor"
+},
 "drawbar_pin": {
 "oneOf": [
 {
@@ -17225,6 +18004,9 @@
 "type": "null"
 }
 ]
+},
+"fork": {
+"$ref": "#/components/schemas/ForkClearance"
 },
 "kind": {
 "$ref": "#/components/schemas/ToolChangerKind"
@@ -17244,6 +18026,9 @@
 "type": "null"
 }
 ]
+},
+"selection": {
+"$ref": "#/components/schemas/ToolSelection"
 },
 "sequence_hint": {
 "$ref": "#/components/schemas/ToolChangeSequence"
@@ -17829,6 +18614,24 @@
 ],
 "type": "object"
 },
+"ToolSelection": {
+"properties": {
+"numbers": {
+"additionalProperties": {
+"type": "number"
+},
+"type": "object"
+},
+"unload": {
+"type": "number"
+}
+},
+"required": [
+"numbers",
+"unload"
+],
+"type": "object"
+},
 "ToolSelector": {
 "properties": {
 "level": {
@@ -17861,6 +18664,9 @@
 },
 "ToolSlot": {
 "properties": {
+"assembly_id": {
+"type": "string"
+},
 "occupied": {
 "type": "boolean"
 },
@@ -17892,6 +18698,9 @@
 "type": "null"
 }
 ]
+},
+"workshop_item_id": {
+"type": "string"
 }
 },
 "required": [
@@ -17914,6 +18723,12 @@
 }
 ]
 },
+"assemblies": {
+"items": {
+"$ref": "#/components/schemas/ToolAssemblyView"
+},
+"type": "array"
+},
 "axis": {
 "maxItems": 3,
 "minItems": 3,
@@ -17929,6 +18744,16 @@
 }
 ],
 "type": "array"
+},
+"loaded_slot": {
+"oneOf": [
+{
+"type": "number"
+},
+{
+"type": "null"
+}
+]
 },
 "rest_tip_part_mm": {
 "maxItems": 3,
@@ -17995,7 +18820,9 @@
 "rest_tip_part_mm",
 "axis",
 "active_tool",
-"selected_tool_number"
+"selected_tool_number",
+"loaded_slot",
+"assemblies"
 ],
 "type": "object"
 },
@@ -18614,8 +19441,7 @@
 "required": [
 "shape",
 "offset",
-"color",
-"material_name"
+"color"
 ],
 "type": "object"
 },
@@ -18665,6 +19491,16 @@
 "oneOf": [
 {
 "type": "string"
+},
+{
+"type": "null"
+}
+]
+},
+"collision": {
+"oneOf": [
+{
+"$ref": "#/components/schemas/CollisionEvidence"
 },
 {
 "type": "null"
@@ -19044,6 +19880,12 @@
 "is_held": {
 "type": "boolean"
 },
+"lathe_fittings": {
+"items": {
+"type": "string"
+},
+"type": "array"
+},
 "name": {
 "type": "string"
 },
@@ -19084,6 +19926,16 @@
 },
 "WorkpieceSummary": {
 "properties": {
+"added_mm3": {
+"oneOf": [
+{
+"type": "number"
+},
+{
+"type": "null"
+}
+]
+},
 "bounds_max_mm": {
 "maxItems": 3,
 "minItems": 3,
@@ -19142,6 +19994,39 @@
 },
 "memory_bytes": {
 "type": "number"
+},
+"milling_removed_mm3": {
+"oneOf": [
+{
+"type": "number"
+},
+{
+"type": "null"
+}
+]
+},
+"milling_tip_part_mm": {
+"oneOf": [
+{
+"maxItems": 3,
+"minItems": 3,
+"prefixItems": [
+{
+"type": "number"
+},
+{
+"type": "number"
+},
+{
+"type": "number"
+}
+],
+"type": "array"
+},
+{
+"type": "null"
+}
+]
 },
 "mode": {
 "type": "string"
@@ -19204,6 +20089,9 @@
 "version",
 "volume_mm3",
 "removed_mm3",
+"added_mm3",
+"milling_removed_mm3",
+"milling_tip_part_mm",
 "checksum",
 "frame",
 "notes"
@@ -19216,6 +20104,33 @@
 "items": {
 "$ref": "#/components/schemas/OrderLine"
 },
+"type": "array"
+},
+"history": {
+"maxItems": 2,
+"minItems": 2,
+"prefixItems": [
+{
+"oneOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+]
+},
+{
+"oneOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+]
+}
+],
 "type": "array"
 },
 "items": {
@@ -19241,6 +20156,9 @@
 "$ref": "#/components/schemas/Order"
 },
 "type": "array"
+},
+"plates_given": {
+"type": "boolean"
 },
 "revision": {
 "type": "number"
@@ -19275,7 +20193,8 @@
 "basket",
 "wishlist",
 "links",
-"settings"
+"settings",
+"plates_given"
 ],
 "type": "object"
 },
@@ -19401,6 +20320,41 @@
 },
 {
 "properties": {
+"move_formation": {
+"properties": {
+"roots": {
+"items": {
+"maxItems": 3,
+"minItems": 3,
+"prefixItems": [
+{
+"$ref": "#/components/schemas/ItemId"
+},
+{
+"$ref": "#/components/schemas/Location"
+},
+{
+"$ref": "#/components/schemas/Location"
+}
+],
+"type": "array"
+},
+"type": "array"
+}
+},
+"required": [
+"roots"
+],
+"type": "object"
+}
+},
+"required": [
+"move_formation"
+],
+"type": "object"
+},
+{
+"properties": {
 "delete_item": {
 "properties": {
 "item_id": {
@@ -19457,6 +20411,37 @@
 },
 "required": [
 "rename_item"
+],
+"type": "object"
+},
+{
+"properties": {
+"set_plate_look": {
+"properties": {
+"item_id": {
+"$ref": "#/components/schemas/ItemId"
+},
+"panel": {
+"type": "string"
+},
+"pen": {
+"type": "string"
+},
+"stencil": {
+"type": "string"
+}
+},
+"required": [
+"item_id",
+"panel",
+"stencil",
+"pen"
+],
+"type": "object"
+}
+},
+"required": [
+"set_plate_look"
 ],
 "type": "object"
 },
@@ -20416,6 +21401,16 @@
 "$ref": "#/components/schemas/SessionRecording"
 }
 },
+"get /sessions/:id/workpieces/:wid/inspection/section": {
+"response": {
+"$ref": "#/components/schemas/InspectionSection"
+}
+},
+"get /sessions/:id/workpieces/:wid/inspection/trace": {
+"response": {
+"$ref": "#/components/schemas/PartTracePage"
+}
+},
 "get /sessions/:id/workpieces/:wid/resolution": {
 "response": {
 "$ref": "#/components/schemas/ResolutionStats"
@@ -20746,6 +21741,14 @@
 "post /sessions/:id/tool": {
 "response": {
 "$ref": "#/components/schemas/CommandAccepted"
+}
+},
+"post /sessions/:id/workpieces/:wid/inspection/classification": {
+"request": {
+"$ref": "#/components/schemas/InspectionClassifyRequest"
+},
+"response": {
+"$ref": "#/components/schemas/InspectionClassification"
 }
 },
 "post /sessions/:id/workpieces/:wid/pins": {

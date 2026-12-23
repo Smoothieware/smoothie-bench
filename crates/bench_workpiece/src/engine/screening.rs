@@ -69,7 +69,8 @@ fn bump(counter: &AtomicU64, by: u64) {
 }
 
 /// Body ranges of one level-0 ray of a block: in-block ray index and ranges along Z.
-type RayCuts = Vec<(usize, Ranges)>;
+// Flatten the ranges so a one-interval cut stores only its two endpoints and ray index.
+type RayCuts = Vec<(usize, (f64, f64))>;
 
 impl TriDexelWorkpiece {
     /// The exact level-0 answer for the coarse cells the sweep's poses meet, after the stored tiles missed.
@@ -169,7 +170,7 @@ impl TriDexelWorkpiece {
             bump(&SCREENING.hull_clears, 1);
             return Ok(false);
         }
-        self.block_cuts(probe, body, cuts);
+        self.block_cuts(probe, body, cuts, adds.is_none().then_some(block));
         if cuts.is_empty() {
             return Ok(false);
         }
@@ -186,21 +187,44 @@ impl TriDexelWorkpiece {
     }
 
     /// Body ranges of the block's level-0 rays inside the probe's span that are not stored at the cell's level.
-    fn block_cuts(&self, probe: &BlockProbe, body: &PreparedBody, cuts: &mut RayCuts) {
+    fn block_cuts(
+        &self,
+        probe: &BlockProbe,
+        body: &PreparedBody,
+        cuts: &mut RayCuts,
+        superset: Option<&Block>,
+    ) {
         cuts.clear();
         let BlockKey { bx, by, w } = probe.key;
         let ((a0, a1), (b0, b1)) = probe.span;
         let (ka, kb) = (bx * BLOCK_RAYS, by * BLOCK_RAYS);
         let mut ranges = Ranges::new();
+        let first = LayerRay::new(&self.dims, Axis::Z, 0, ka, kb, w);
+        let section = body.cylinder_section(first.ray_ref(), first.q, &mut ranges);
+        if section.is_some() && ranges.is_empty() {
+            return;
+        }
         for b in b0.max(kb)..=b1.min(kb + BLOCK_RAYS - 1) {
             for a in a0.max(ka)..=a1.min(ka + BLOCK_RAYS - 1) {
                 if is_ray_in_level(i64::from(a), i64::from(b), 0, probe.level) {
                     continue;
                 }
+                let index = ((b - kb) * BLOCK_RAYS + (a - ka)) as usize;
+                // Without intervening additions, even a stale empty ray is still empty.
+                if superset.is_some_and(|block| block.rays[index].is_empty()) {
+                    continue;
+                }
                 let layer = LayerRay::new(&self.dims, Axis::Z, 0, a, b, w);
-                body.ray_ranges(&layer.ray_ref(), layer.q, &mut ranges);
-                if !ranges.is_empty() {
-                    cuts.push((((b - kb) * BLOCK_RAYS + (a - ka)) as usize, ranges.clone()));
+                let ray = layer.ray_ref();
+                if let Some(section) = &section {
+                    if !section.contains(ray.origin) {
+                        continue;
+                    }
+                } else {
+                    body.ray_ranges(&ray, layer.q, &mut ranges);
+                }
+                for &range in &ranges {
+                    cuts.push((index, range));
                 }
             }
         }
@@ -353,6 +377,7 @@ impl TriDexelWorkpiece {
                     // A subtraction whose box (padded by a pitch, wider than any snap) misses all of a ray's
                     // material, or an empty ray, leaves the ray unchanged: skip the body-ray intersection.
                     let z_span = (bbox.min.z - origin_z - dims.pitch, bbox.max.z - origin_z + dims.pitch);
+                    let section = prepared.cylinder_section(first.1.ray_ref(), first.1.q, &mut ranges);
                     for (i, layer) in layers {
                         let (la, lb) = layer.lateral;
                         if la >= min_a && la <= max_a && lb >= min_b && lb <= max_b {
@@ -365,7 +390,13 @@ impl TriDexelWorkpiece {
                                     continue;
                                 }
                             }
-                            stamp_ray(&prepared, layer, action, &mut ranges, &mut rays[*i]);
+                            if let Some(section) = &section {
+                                if section.contains(layer.ray_ref().origin) {
+                                    super::ray_edit::apply_ranges(layer, action, &ranges, &mut rays[*i]);
+                                }
+                            } else {
+                                stamp_ray(&prepared, layer, action, &mut ranges, &mut rays[*i]);
+                            }
                         }
                     }
                 }
@@ -426,8 +457,8 @@ struct BlockProbe {
     z: (f64, f64),
 }
 
-fn overlaps(buf: &IntervalBuf, cut: &Ranges) -> bool {
-    cut.iter().any(|&(r0, r1)| buf.iter().any(|iv| f64::from(iv.lo) < r1 && f64::from(iv.hi) > r0))
+fn overlaps(buf: &IntervalBuf, &(r0, r1): &(f64, f64)) -> bool {
+    buf.iter().any(|iv| f64::from(iv.lo) < r1 && f64::from(iv.hi) > r0)
 }
 
 /// Most sweeps replayed as one.

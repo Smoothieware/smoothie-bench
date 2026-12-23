@@ -73,7 +73,7 @@ pub(super) async fn follow(state: &Shared, before: &Workshop, after: &Workshop) 
         let turn = (old.turn_deg != new.turn_deg).then_some(new.turn_deg);
         place(&handle, &piece, shift, turn).await?;
     }
-    Ok(())
+    super::workshop_rack::follow(state, before, after)
 }
 
 /// Applies the remembered nudge to stock a simulator has just created at the corner the machine gives it.

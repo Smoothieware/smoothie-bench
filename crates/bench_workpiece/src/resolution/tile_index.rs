@@ -2,7 +2,7 @@
 //! delta encoded as LEB128 varints in chunks. Ops that reach more than [`GLOBAL_THRESHOLD`] cells (resets,
 //! huge stamps) go to one global list instead, merged in by [`CellIndex::ops`].
 use crate::types::CellId;
-use std::collections::HashMap;
+use std::{collections::HashMap, sync::Arc};
 
 /// An op reaching more cells than this is listed globally.
 pub const GLOBAL_THRESHOLD: u64 = 64;
@@ -19,7 +19,7 @@ struct Chunk {
 
 #[derive(Clone, Debug, Default)]
 struct CellOps {
-    chunks: Vec<Chunk>,
+    chunks: Vec<Arc<Chunk>>,
     count: u32,
 }
 
@@ -53,6 +53,7 @@ impl CellOps {
     fn add(&mut self, index: u64) {
         match self.chunks.last_mut() {
             Some(chunk) if chunk.count < CHUNK_ENTRIES && index > chunk.last => {
+                let chunk = Arc::make_mut(chunk);
                 push_varint(&mut chunk.bytes, index - chunk.last);
                 chunk.last = index;
                 chunk.count += 1;
@@ -61,16 +62,23 @@ impl CellOps {
             _ => {
                 let mut bytes = Vec::with_capacity(16);
                 push_varint(&mut bytes, 0);
-                self.chunks.push(Chunk { first: index, last: index, count: 1, bytes });
+                self.chunks.push(Arc::new(Chunk { first: index, last: index, count: 1, bytes }));
             }
         }
         self.count += 1;
     }
 
     fn collect(&self, from_exclusive: Option<u64>, to_inclusive: u64, out: &mut Vec<u64>) {
-        for chunk in &self.chunks {
-            let before = from_exclusive.is_some_and(|f| chunk.last <= f);
-            if before || chunk.first > to_inclusive {
+        let start = from_exclusive.map_or(0, |f| self.chunks.partition_point(|c| c.last <= f));
+        for chunk in &self.chunks[start..] {
+            if chunk.first > to_inclusive {
+                break;
+            }
+            // Strictly increasing indices with no gaps need no delta decoding. A live
+            // confirmation often asks for just the last edit of a long contiguous run.
+            if chunk.last - chunk.first == u64::from(chunk.count - 1) {
+                let first = from_exclusive.map_or(chunk.first, |f| chunk.first.max(f.saturating_add(1)));
+                out.extend(first..=chunk.last.min(to_inclusive));
                 continue;
             }
             let mut at = 0;
@@ -170,6 +178,14 @@ impl CellIndex {
             + self.global.bytes()
     }
 
+    /// Approximate cost of copying the map and chunk handles for inspection.
+    pub(crate) fn snapshot_bytes(&self) -> usize {
+        let map = self.cells.capacity() * (size_of::<CellId>() + size_of::<CellOps>() + 1);
+        let chunks =
+            self.cells.values().map(|ops| ops.chunks.len()).sum::<usize>() + self.global.chunks.len();
+        map + chunks * size_of::<Arc<Chunk>>()
+    }
+
     /// Forgets everything (workpiece reset or rebuild).
     pub fn clear(&mut self) {
         *self = Self::default();
@@ -179,6 +195,21 @@ impl CellIndex {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn contiguous_ranges_preserve_boundaries_across_chunks() {
+        let mut ops = CellOps::default();
+        for index in 0..9000 {
+            ops.add(index);
+        }
+        ops.add(u64::MAX);
+        for (from, to) in [(0, 0), (4094, 4097), (8191, 8194), (8999, u64::MAX), (u64::MAX, u64::MAX)] {
+            let mut actual = Vec::new();
+            ops.collect(Some(from), to, &mut actual);
+            let expected: Vec<_> = (0..9000).chain([u64::MAX]).filter(|&i| i > from && i <= to).collect();
+            assert_eq!(actual, expected);
+        }
+    }
 
     #[test]
     fn ops_equal_a_brute_force_scan() {

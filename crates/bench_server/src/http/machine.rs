@@ -1,7 +1,7 @@
 //! Machine state (spec 06 section 6.9): `GET /sessions/{id}/state` returns the latest published `Snapshot`.
 //! The handler reads the snapshot channel only; it never waits on the simulator.
 use super::error::ApiError;
-use super::session::{command_error, run, session, wait_for_reply, SessionHandle};
+use super::session::{command_error, run, session, wait_within, SessionHandle};
 use super::Shared;
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderValue, StatusCode};
@@ -494,7 +494,14 @@ pub async fn clear_probe_results(
 }
 
 pub(super) async fn query_sim(handle: &SessionHandle, query: SimQuery) -> Result<String, ApiError> {
-    match wait_for_reply(handle, async { handle.commands.query(query).await }).await? {
+    // A warning journal can sit behind a stock rebuild. Wait for the same
+    // request rather than flooding a busy simulator with duplicate reads.
+    let limit = if matches!(&query, SimQuery::WarningHistory { .. }) {
+        std::time::Duration::from_secs(30)
+    } else {
+        super::session::COMMAND_TIMEOUT
+    };
+    match wait_within(handle, async { handle.commands.query(query).await }, limit).await? {
         Ok(Ok(Ok(json))) => Ok(json),
         Ok(Ok(Err(error))) => Err(command_error(&error)),
         Ok(Err(_)) => Err(ApiError::simulator_unavailable("the simulator went away before answering")),

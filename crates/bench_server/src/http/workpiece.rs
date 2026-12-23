@@ -82,7 +82,7 @@ pub async fn create(
     let before =
         handle.latest().and_then(|s| s.workpiece.clone()).filter(|w| w.id == request.id).map(|w| w.epoch);
     let json = serde_json::to_string(&request).map_err(|e| ApiError::internal(e.to_string()))?;
-    run(&handle, ControlCommand::CreateWorkpiece(json)).await?;
+    run_within(&handle, ControlCommand::CreateWorkpiece(json), CREATE_TIMEOUT).await?;
     let created = settled(&handle, &request.id, before).await.ok_or_else(|| {
         ApiError::simulator_unavailable("the workpiece was created but no snapshot described it in time")
     })?;
@@ -290,7 +290,7 @@ pub async fn restore_part(
     let before =
         handle.latest().and_then(|s| s.workpiece.clone()).filter(|w| w.id == request.id).map(|w| w.epoch);
     let json = serde_json::to_string(&request).map_err(|e| ApiError::internal(e.to_string()))?;
-    run(&handle, ControlCommand::CreateWorkpiece(json)).await?;
+    run_within(&handle, ControlCommand::CreateWorkpiece(json), CREATE_TIMEOUT).await?;
     let created = settled(&handle, &request.id, before).await.ok_or_else(|| {
         ApiError::simulator_unavailable("the saved part was restored but no snapshot described it in time")
     })?;
@@ -344,6 +344,8 @@ pub async fn reset(
     Ok(Json(after))
 }
 
+/// Materializing the full stock or a saved part can outlast the ordinary command deadline.
+const CREATE_TIMEOUT: std::time::Duration = std::time::Duration::from_mins(1);
 /// Writing a part to disk grows with the part and with how busy the machine is; the ordinary command limit
 /// would answer `503 simulator_stalled` while the simulator is still writing.
 const EXPORT_TIMEOUT: std::time::Duration = std::time::Duration::from_mins(1);

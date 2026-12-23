@@ -14,6 +14,14 @@ slot_id: string,
  */
 position_mm: [number, number, number], 
 /**
+ * Identity of the fitted assembly, distinct from its cutter model.
+ */
+assembly_id?: string, 
+/**
+ * Workshop purchase that supplied the assembly, if any.
+ */
+workshop_item_id?: string, 
+/**
  * Tool stored in the slot.
  */
 tool_id: ToolId | null, 

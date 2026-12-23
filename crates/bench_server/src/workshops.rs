@@ -53,9 +53,18 @@ impl WorkshopService {
     ) -> Result<T, WorkshopError> {
         let mut engines = self.engines();
         if !engines.contains_key(id) {
-            let mut engine = WorkshopEngine::new(self.store.load(id)?);
-            engine.power_off_after_restart();
-            self.store.save(engine.workshop())?;
+            let engine = match self.store.load(id) {
+                Ok(shop) => {
+                    let mut engine = WorkshopEngine::new(shop);
+                    engine.power_off_after_restart();
+                    self.store.save(engine.workshop())?;
+                    engine
+                }
+                Err(StoreError::NotFound(_)) if id.0 == "default" => {
+                    WorkshopEngine::new(self.store.create_starter(id)?)
+                }
+                Err(error) => return Err(error.into()),
+            };
             engines.insert(id.clone(), engine);
         }
         let engine = engines.get_mut(id).ok_or_else(|| StoreError::NotFound(id.clone()))?;
@@ -71,6 +80,11 @@ impl WorkshopService {
         self.with_engine(id, |engine| {
             let mut candidate = engine.clone();
             let result = action(&mut candidate)?;
+            // Every accepted change advances the revision. A cached reply
+            // to a retried command has no new state to publish or persist.
+            if candidate.workshop().revision == engine.workshop().revision {
+                return Ok(result);
+            }
             self.store.save(candidate.workshop())?;
             *engine = candidate;
             Ok(result)
@@ -100,10 +114,7 @@ impl WorkshopService {
     /// # Errors
     /// When the workshop does not exist or its file is damaged.
     pub fn get(&self, id: &WorkshopId) -> Result<Workshop, WorkshopError> {
-        match self.with_engine(id, |e| Ok(e.workshop().clone())) {
-            Err(WorkshopError::Store(StoreError::NotFound(_))) if id.0 == "default" => self.create(id),
-            other => other,
-        }
+        self.with_engine(id, |e| Ok(e.workshop().clone()))
     }
 
     /// A player snapshot includes history from the same revision.
@@ -111,7 +122,6 @@ impl WorkshopService {
     /// # Errors
     /// The workshop could not be loaded.
     pub fn snapshot(&self, id: &WorkshopId) -> Result<Workshop, WorkshopError> {
-        self.get(id)?;
         self.with_engine(id, |engine| Ok(engine.snapshot()))
     }
 
@@ -137,7 +147,6 @@ impl WorkshopService {
         batch: &CommandBatch,
         expected: Option<u64>,
     ) -> Result<CommandOutcome, WorkshopError> {
-        self.get(id)?;
         self.mutate(id, |e| Ok(e.apply(batch, expected)?))
     }
 
@@ -146,7 +155,6 @@ impl WorkshopService {
     /// # Errors
     /// The refusal the batch would get.
     pub fn check(&self, id: &WorkshopId, batch: &CommandBatch) -> Result<(), WorkshopError> {
-        self.get(id)?;
         self.with_engine(id, |e| Ok(e.check(batch)?))
     }
 
@@ -163,7 +171,6 @@ impl WorkshopService {
     /// # Errors
     /// A stale revision, empty journal or storage failure.
     pub fn undo_at(&self, id: &WorkshopId, expected: Option<u64>) -> Result<CommandOutcome, WorkshopError> {
-        self.get(id)?;
         self.mutate(id, |e| {
             e.require_revision(expected)?;
             Ok(e.undo()?)
@@ -183,7 +190,6 @@ impl WorkshopService {
     /// # Errors
     /// A stale revision, empty journal or storage failure.
     pub fn redo_at(&self, id: &WorkshopId, expected: Option<u64>) -> Result<CommandOutcome, WorkshopError> {
-        self.get(id)?;
         self.mutate(id, |e| {
             e.require_revision(expected)?;
             Ok(e.redo()?)

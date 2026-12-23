@@ -102,11 +102,26 @@ impl TriDexelWorkpiece {
             (start + 1..=last).collect()
         };
         let mut ranges = Ranges::new();
+        let (plane_a, plane_b) = ray.axis.plane_axes();
+        let (a, b) = ray.lateral;
+        let pad = self.dims.pitch * 1e-3;
         for index in ops {
-            let Some(op) = self.ops.op(index) else {
+            let Some(logged) = self.ops.get(index) else {
                 return Err(WorkpieceError::LogTruncated(format!("op {index} was dropped from the op log")));
             };
-            oracle_step(&self.dims, &op, ray, &mut ranges, &mut buf, index, sweeps);
+            // A sweep's recorded box is the union of the same item boxes used by oracle_step.
+            // This avoids looking up prepared stamps for every ray in a cell crossed by a long job.
+            if matches!(logged.op.as_ref(), EditOp::Subtract { .. } | EditOp::Add { .. })
+                && logged.bbox.is_some_and(|bounds| {
+                    a < plane_a.coord(bounds.min) - pad
+                        || a > plane_a.coord(bounds.max) + pad
+                        || b < plane_b.coord(bounds.min) - pad
+                        || b > plane_b.coord(bounds.max) + pad
+                })
+            {
+                continue;
+            }
+            oracle_step(&self.dims, &logged.op, ray, &mut ranges, &mut buf, index, sweeps);
         }
         Ok(buf)
     }

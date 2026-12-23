@@ -55,7 +55,7 @@ pub(super) fn contour(
         }
         lattice.occupancy = Some(occupancy);
     }
-    let mut candidates = Vec::with_capacity(node_count / 4);
+    let mut candidates = Vec::with_capacity((node_count / 4).min(max_candidates.unwrap_or(250_000)));
     let mut scans = 0usize;
     let mut mark_edge = |axis: Axis, node: IVec3, boundary: Option<(Interval, f32, bool)>| {
         scans += 1;
@@ -165,22 +165,17 @@ pub(super) fn contour(
         let center = (f64::from(node[axis.component()]) + 0.5) * pitch;
         endpoint.map_or(f64::INFINITY, |(coordinate, _, _)| (coordinate - center).abs())
     };
-    let mut keyed: Vec<_> = candidates
-        .into_iter()
-        .map(|c| {
-            let distance = endpoint_distance(c.0, c.1, c.3);
-            (c, distance)
-        })
-        .collect();
-    keyed.sort_unstable_by(|(a, a_distance), (b, b_distance)| {
+    // Only competing crossings on the same edge need distances to its midpoint.
+    candidates.sort_unstable_by(|a, b| {
         (a.0, a.1).cmp(&(b.0, b.1)).then_with(|| {
-            a_distance.total_cmp(b_distance).then_with(|| match (a.3, b.3) {
+            let a_distance = endpoint_distance(a.0, a.1, a.3);
+            let b_distance = endpoint_distance(b.0, b.1, b.3);
+            a_distance.total_cmp(&b_distance).then_with(|| match (a.3, b.3) {
                 (Some(a), Some(b)) => a.0.total_cmp(&b.0).then_with(|| (a.1, a.2).cmp(&(b.1, b.2))),
                 _ => std::cmp::Ordering::Equal,
             })
         })
     });
-    let mut candidates: Vec<_> = keyed.into_iter().map(|(c, _)| c).collect();
     candidates.dedup_by_key(|edge| (edge.0, edge.1));
     let mut vertices = Vertices::new(counts);
     vertices.cells.reserve(candidates.len());
@@ -218,17 +213,15 @@ pub(super) fn contour(
         tags: Vec::with_capacity(vertices.cells.len()),
         indices: Vec::with_capacity(faces.len() * 6),
     };
+    let mut cell_order = vertices.ordered_indices();
     let cells = vertices.cells;
-    let mut cell_order: Vec<_> = if region.is_some() {
+    if region.is_some() {
         let mut used = vec![false; cells.len()];
         for index in faces.iter().flatten() {
             used[*index as usize] = true;
         }
-        used.into_iter().enumerate().filter_map(|(index, hit)| hit.then_some(index)).collect()
-    } else {
-        (0..cells.len()).collect()
-    };
-    cell_order.sort_unstable_by_key(|&index| cells[index].0);
+        cell_order.retain(|&index| used[index]);
+    }
     let mut indices = vec![0; cells.len()];
     for old_index in cell_order {
         let (node, vertex) = &cells[old_index];

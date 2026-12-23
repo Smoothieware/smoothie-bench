@@ -69,6 +69,18 @@ volume_mm3: number,
  */
 removed_mm3: number, 
 /**
+ * Added so far (deposition), mm^3; `None` from a simulator or recording that predates the counter.
+ */
+added_mm3: number | null, 
+/**
+ * Confirmed milling-only removal since attachment, in mm³.
+ */
+milling_removed_mm3: number | null, 
+/**
+ * Part-local cutter tip for the most recent confirmed removal, if the edit located it.
+ */
+milling_tip_part_mm: [number, number, number] | null, 
+/**
  * Order-independent content checksum (`TriDexelWorkpiece::checksum`), as 16 hex digits.
  */
 checksum: string, 

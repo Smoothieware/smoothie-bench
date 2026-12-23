@@ -20,6 +20,7 @@ pub mod definition_writes;
 pub mod definitions;
 mod design;
 mod design_catalogue;
+mod inspection;
 pub mod error;
 pub mod health;
 pub mod jobs;
@@ -43,6 +44,7 @@ mod transport;
 pub mod workpiece;
 mod workshop_holds;
 mod workshop_poses;
+mod workshop_rack;
 mod workshops;
 pub mod ws;
 mod ws_global;
@@ -138,6 +140,7 @@ pub struct AppState {
     /// Render transport established by the supervised renderer worker.
     pub render_queue: std::sync::Mutex<Option<crate::supervise::RenderQueue>>,
     camera_state: cameras::CameraState,
+    catalogue_body: std::sync::OnceLock<serde_json::Result<design_catalogue::Encoded>>,
     design_catalogue: Result<bench_design::Catalogue, Vec<bench_design::CatalogueIssue>>,
     /// Coalesced operator restart requests for the renderer.
     pub renderer_restart: std::sync::Mutex<crate::supervise::RendererRestarts>,
@@ -190,6 +193,7 @@ impl AppState {
             renderer_restart: std::sync::Mutex::default(),
             render_queue: std::sync::Mutex::new(None),
             camera_state: cameras::CameraState::default(),
+            catalogue_body: std::sync::OnceLock::new(),
             design_catalogue,
             checked_files: crate::board_watch::CheckedFiles::default(),
             boards: BoardStore::new(&config.data_dir),
@@ -325,6 +329,10 @@ pub fn router(state: Shared) -> Router {
         .route("/sessions/:id/workpieces/:wid/material_bounds", get(wp::material_bounds))
         .route("/sessions/:id/workpieces/:wid/layers/plotter", get(wp::plotter_layer))
         .route("/sessions/:id/workpieces/:wid/layers/dose", get(wp::dose_layer))
+        .route("/sessions/:id/workpieces/:wid/inspection/section", get(inspection::section))
+        .route("/sessions/:id/workpieces/:wid/inspection/baseline", get(inspection::baseline))
+        .route("/sessions/:id/workpieces/:wid/inspection/classification", post(inspection::classification))
+        .route("/sessions/:id/workpieces/:wid/inspection/trace", get(inspection::trace))
         .route(
             "/workpieces/estimate",
             post(wp::estimate).layer(DefaultBodyLimit::max(stock_upload::MAX_STOCK_FILE_BYTES + 1024 * 1024)),

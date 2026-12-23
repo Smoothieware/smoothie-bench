@@ -31,6 +31,15 @@ pub enum StampBody {
         /// Half extents along local X, Y, Z, mm.
         half_extents: DVec3,
     },
+    /// Annular envelope of a turning edge, measured along the spindle.
+    Annulus {
+        /// Radius left on the bar at the beginning and end of the cut.
+        inner: [f64; 2],
+        /// Outside of the swept tool, mm.
+        outer: f64,
+        /// Axial length of the cut, mm.
+        length: f64,
+    },
 }
 
 impl StampBody {
@@ -47,6 +56,7 @@ impl StampBody {
             StampBody::Revolved { profile, scale } => {
                 profile.max_radius_mm * f64::from(*scale) + profile.total_length_mm
             }
+            StampBody::Annulus { outer, length, .. } => outer.hypot(*length),
             StampBody::OrientedBox { half_extents } => half_extents.length(),
         }
     }
@@ -61,6 +71,14 @@ impl StampBody {
                     ));
                 }
                 profile.validate()
+            }
+            StampBody::Annulus { inner, outer, length } => {
+                if length.is_finite() && *length > 0.0 && outer.is_finite()
+                    && inner.iter().all(|r| *r >= 0.0 && r < outer) {
+                    Ok(())
+                } else {
+                    Err(crate::error::WorkpieceError::ToolProfileInvalid("invalid turning envelope".into()))
+                }
             }
             StampBody::OrientedBox { half_extents } => {
                 if half_extents.min_element() > 0.0 && half_extents.is_finite() {
@@ -84,6 +102,12 @@ impl StampBody {
                 let end = pose.tip + pose.axis * length;
                 let lateral = (DVec3::ONE - pose.axis * pose.axis).max(DVec3::ZERO);
                 let pad = DVec3::new(lateral.x.sqrt(), lateral.y.sqrt(), lateral.z.sqrt()) * radius;
+                Aabb { min: pose.tip.min(end) - pad, max: pose.tip.max(end) + pad }
+            }
+            StampBody::Annulus { outer, length, .. } => {
+                let end = pose.tip + pose.axis * *length;
+                let lateral = (DVec3::ONE - pose.axis * pose.axis).max(DVec3::ZERO);
+                let pad = DVec3::new(lateral.x.sqrt(), lateral.y.sqrt(), lateral.z.sqrt()) * *outer;
                 Aabb { min: pose.tip.min(end) - pad, max: pose.tip.max(end) + pad }
             }
             StampBody::OrientedBox { half_extents } => {
@@ -204,14 +228,17 @@ pub fn merge_ranges(ranges: &mut Ranges) {
         return;
     }
     ranges.sort_by(|x, y| x.0.total_cmp(&y.0));
-    let mut out = Ranges::new();
-    for &(s, e) in ranges.iter() {
-        match out.last_mut() {
-            Some(last) if s <= last.1 + 1e-9 => last.1 = last.1.max(e),
-            _ => out.push((s, e)),
+    let mut last = 0;
+    for i in 1..ranges.len() {
+        let (start, end) = ranges[i];
+        if start <= ranges[last].1 + 1e-9 {
+            ranges[last].1 = ranges[last].1.max(end);
+        } else {
+            last += 1;
+            ranges[last] = (start, end);
         }
     }
-    *ranges = out;
+    ranges.truncate(last + 1);
 }
 
 /// The disc or stadium a vertical body covers in the XY plane (`PreparedBody::z_footprint`).
@@ -253,11 +280,32 @@ enum PreparedShape {
         tip: DVec3,
         delta: DVec3,
     },
+    Ring { tip: DVec3, inverse: DQuat, inside: PreparedFrustum, outside: PreparedFrustum },
     Box {
         centre: DVec3,
         inverse: DQuat,
         half: DVec3,
     },
+}
+
+/// Exact footprint for a vertical cylinder, stationary or swept horizontally.
+pub(crate) struct CylinderSection {
+    centre: DVec2,
+    delta: DVec2,
+    length2: f64,
+    radius2: f64,
+}
+
+impl CylinderSection {
+    pub(crate) fn contains(&self, origin: DVec3) -> bool {
+        let mut a = origin.truncate() - self.centre;
+        if self.length2 > 0.0 {
+            // Same projection and division as line_ranges, including at the endpoints.
+            let t = ((a.x * self.delta.x + a.y * self.delta.y) / self.length2).clamp(0.0, 1.0);
+            a -= self.delta * t;
+        }
+        a.x * a.x + a.y * a.y - self.radius2 <= 0.0
+    }
 }
 
 impl PreparedBody {
@@ -298,6 +346,16 @@ impl PreparedBody {
                     })
                     .collect();
                 PreparedShape::Revolved { frusta, tip: pose.tip, inverse }
+            }
+            StampBody::Annulus { inner, outer, length } => {
+                let cone = |r0, r1| PreparedFrustum::new(crate::tool_profile::Frustum {
+                    r0, r1, h0: 0.0, h1: *length,
+                });
+                PreparedShape::Ring {
+                    tip: pose.tip,
+                    inverse: DQuat::from_rotation_arc(DVec3::Z, pose.axis.normalize()).inverse(),
+                    inside: cone(inner[0], inner[1]), outside: cone(*outer, *outer),
+                }
             }
             StampBody::OrientedBox { half_extents } => PreparedShape::Box {
                 centre: pose.tip,
@@ -377,6 +435,32 @@ impl PreparedBody {
         })
     }
 
+    /// For an upright cylinder, all vertical rays in the disc have the same
+    /// clipped and snapped ranges. Compute those once on its centre line.
+    pub(crate) fn cylinder_section(
+        &self,
+        mut ray: RayRef,
+        q: f64,
+        ranges: &mut Ranges,
+    ) -> Option<CylinderSection> {
+        let (frusta, tip, delta) = match &self.shape {
+            PreparedShape::Revolved { frusta, tip, inverse: None } => (frusta, tip, DVec2::ZERO),
+            PreparedShape::Swept { frusta, tip, delta } => (frusta, tip, delta.truncate()),
+            _ => return None,
+        };
+        let radius = frusta.first()?.f.r0;
+        if ray.axis != Axis::Z || radius < 0.0 || !radius.is_finite()
+            || frusta.iter().any(|part| part.k != 0.0 || part.f.r0.to_bits() != radius.to_bits())
+        {
+            return None;
+        }
+        ray.origin.x = tip.x;
+        ray.origin.y = tip.y;
+        self.ray_ranges(&ray, q, ranges);
+        let length2 = delta.x * delta.x + delta.y * delta.y;
+        Some(CylinderSection { centre: tip.truncate(), delta, length2, radius2: radius * radius })
+    }
+
     /// Pushes the sorted, disjoint ray-coordinate ranges (mm from the lattice origin along the ray) where
     /// `ray` is inside the body, snapped to `q`; ranges shorter than `MIN_INTERVAL_MM` are dropped.
     pub fn ray_ranges(&self, ray: &RayRef, q: f64, out: &mut Ranges) {
@@ -439,6 +523,27 @@ impl PreparedBody {
                     }
                 }
             }
+            PreparedShape::Ring { tip, inverse, inside, outside } => {
+                let a = *inverse * (origin - *tip);
+                let u = *inverse * dir;
+                let mut shell = Ranges::new();
+                frustum_ranges(outside, a, u, lo, hi, &mut shell);
+                if inside.f.r0 == 0.0 && inside.f.r1 == 0.0 {
+                    *out = shell;
+                    return;
+                }
+                let mut core = Ranges::new();
+                frustum_ranges(inside, a, u, lo, hi, &mut core);
+                merge_ranges(&mut core);
+                for (mut start, end) in shell {
+                    for &(left, right) in &core {
+                        if left > start { out.push((start, left.min(end))); }
+                        start = start.max(right);
+                        if start >= end { break; }
+                    }
+                    if start < end { out.push((start, end)); }
+                }
+            }
             PreparedShape::Box { centre, inverse, half } => {
                 let a = *inverse * (origin - *centre);
                 let u = *inverse * dir;
@@ -491,9 +596,48 @@ pub fn point_in_body(body: &StampBody, pose: &BodyPose, point: DVec3, cutting_on
             let radial = (local - pose.axis * h).length();
             radial <= profile.radius_at(h) * f64::from(*scale)
         }
+        StampBody::Annulus { inner, outer, length } => {
+            let local = point - pose.tip;
+            let h = local.dot(pose.axis);
+            let r = (local - h * pose.axis).length();
+            (0.0..=*length).contains(&h) && r <= *outer &&
+                r >= inner[0] + (inner[1] - inner[0]) * h / *length
+        }
         StampBody::OrientedBox { half_extents } => {
             let local = box_rotation(pose).inverse() * (point - pose.tip);
             local.abs().cmple(*half_extents).all()
+        }
+    }
+}
+
+#[cfg(test)]
+mod section_tests {
+    use super::*;
+
+    #[test]
+    fn upright_sections_match_individual_rays_at_caps_and_tangencies() {
+        let tool = StampBody::revolved(ToolProfile::flat(6.0, 5.0, 6.0, 10.0));
+        let start = BodyPose { tip: DVec3::new(0.0, 0.0, 0.125), axis: DVec3::Z, roll: 0.0 };
+        let end = BodyPose { tip: start.tip + DVec3::X * 5.0, ..start };
+        let q = 0.1 / 4096.0;
+        for body in [
+            PreparedBody::new(&tool, &start, false),
+            PreparedBody::swept(&tool, &start, &end, true).unwrap(),
+        ] {
+            for span in [(0.0, 20.0), (0.25, 2.0), (12.0, 15.0)] {
+                let mut ray = RayRef { axis: Axis::Z, origin: DVec3::ZERO, span };
+                let mut shared = Ranges::new();
+                let section = body.cylinder_section(ray, q, &mut shared).unwrap();
+                for x in [-3.0, 0.0, 2.5, 5.0, 8.0] {
+                    for y in [0.0, 3.0 - q, 3.0, 3.0 + q] {
+                        ray.origin = DVec3::new(x, y, 0.0);
+                        let mut expected = Ranges::new();
+                        body.ray_ranges(&ray, q, &mut expected);
+                        let actual = if section.contains(ray.origin) { shared.as_slice() } else { &[] };
+                        assert_eq!(expected.as_slice(), actual);
+                    }
+                }
+            }
         }
     }
 }

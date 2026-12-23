@@ -137,13 +137,37 @@ impl FleetRuntime {
         }
         let options = self.options.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone();
         let emulation = self.settings.emulation();
+        let controller = context
+            .library
+            .read(&machine_id)
+            .map_err(|e| StartError::Failed(format!("machine {machine_id}: {e}")))?
+            .definition
+            .controller;
+        let makera_model = controller.makera_model();
+        if makera_model.is_some() && emulation == BoardEmulation::Fast {
+            self.logger.log(LogEvent::ProcessWarning {
+                code: bench_types::warning::MAKERA_FAST_UNSUPPORTED.into(),
+                subject: Some(machine_id.clone()),
+                message: "Fast mode lacks Makera commands. Running the Makera firmware in exact mode.".into(),
+            });
+        }
+        let emulation = if makera_model.is_some() { BoardEmulation::Exact } else { emulation };
         let is_fast = emulation == BoardEmulation::Fast;
-        let executable = |o: &RuntimeOptions| if is_fast { o.fastboard.clone() } else { o.firmware.clone() };
-        let Some(options) = options.filter(|o| executable(o).is_file()) else {
-            let path = if is_fast { self.fastboard_path() } else { self.firmware_path() };
-            return Err(StartError::FirmwareMissing(path));
+        let executable = |o: &RuntimeOptions| match makera_model {
+            Some(model) => {
+                let family = if model > 2 { "z1" } else { "carvera" };
+                o.firmware.with_file_name(format!("smoothie-bench-makera-{family}"))
+            }
+            None if is_fast => o.fastboard.clone(),
+            None => o.firmware.clone(),
         };
+        let options = options.ok_or_else(|| StartError::FirmwareMissing("(not configured)".into()))?;
+        let binary = executable(&options);
+        if !binary.is_file() {
+            return Err(StartError::FirmwareMissing(binary.display().to_string()));
+        }
         if !is_fast
+            && makera_model.is_none()
             && firmware_status(&options.firmware, options.is_unpinned_allowed).state == FirmwareState::Mismatch
         {
             return Err(StartError::FirmwareUnpinned(options.firmware.display().to_string()));
@@ -191,7 +215,7 @@ impl FleetRuntime {
         };
         let card = root.join(board.board_id.as_str()).join("sd").join("config.ini");
         let config = std::fs::read(&card).map_err(|_| StartError::ConfigMissing)?;
-        if let Some(refused) = check_module_policy(&ConfigDocument::parse(&config)).first() {
+        if let Some(refused) = check_module_policy(&ConfigDocument::parse(&config)).first().filter(|_| makera_model.is_none()) {
             return Err(StartError::ConfigRejected { module: refused.module.clone(), line: refused.line });
         }
         let machine = context
@@ -215,7 +239,7 @@ impl FleetRuntime {
         let (link, restart_changes) = (Arc::clone(&channel), changes.clone());
         let folder = BoardFolder::in_fleet(&root, &board.board_id);
         let booted = Arc::new(Mutex::new(hashes_on_card(&folder)));
-        let errors = boot_errors(&machine, &board.board_id, &folder);
+        let errors = if makera_model.is_some() { Vec::new() } else { boot_errors(&machine, &board.board_id, &folder) };
         let rebooted = Arc::clone(&booted);
         let restart_board_id = board.board_id.clone();
         let on_restart = Box::new(move |generation, context| {
@@ -224,7 +248,7 @@ impl FleetRuntime {
             }
             let link = link.lock().ok().and_then(|l| l.clone());
             if let Some(link) = link {
-                let boot_errors = boot_errors(&machine, &restart_board_id, &folder);
+                let boot_errors = if makera_model.is_some() { Vec::new() } else { boot_errors(&machine, &restart_board_id, &folder) };
                 restart_changes.apply(BoardChange::Attach(BoardLink {
                     generation,
                     boot_errors,
@@ -235,7 +259,7 @@ impl FleetRuntime {
         });
         let context = recording_context(&root, &board_id);
         let (live, fd) =
-            LiveBoard::start(&root, &executable(&options), emulation, board, generation, images, on_restart, &self.logger)
+            LiveBoard::start(&root, &binary, emulation, makera_model, board, generation, images, on_restart, &self.logger)
                 .map_err(StartError::Failed)?;
         let link = BoardLink {
             board_id: board_id.clone(),
@@ -264,6 +288,7 @@ impl FleetRuntime {
                 machine_id,
                 started_at: time_text(SystemTime::now()),
                 emulation,
+                supports_fast: makera_model.is_none(),
             },
         );
         Ok(())
@@ -381,22 +406,17 @@ impl FleetRuntime {
         Ok(())
     }
 
-    pub(super) fn fastboard_path(&self) -> String {
-        let options = self.options.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        options.as_ref().map_or_else(|| "(not configured)".into(), |o| o.fastboard.display().to_string())
-    }
-
     /// Running boards whose emulation differs from `boards.emulation`: they restart when the setting changes.
     #[must_use]
     pub fn boards_in_other_mode(&self) -> Vec<BoardId> {
         let wanted = self.settings.emulation();
         let inner = self.inner();
-        inner.running.iter().filter(|(_, r)| r.emulation != wanted).map(|(i, _)| BoardId::from_index(*i)).collect()
-    }
-
-    pub(super) fn firmware_path(&self) -> String {
-        let options = self.options.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        options.as_ref().map_or_else(|| "(not configured)".into(), |o| o.firmware.display().to_string())
+        inner
+            .running
+            .iter()
+            .filter(|(_, r)| r.supports_fast && r.emulation != wanted)
+            .map(|(i, _)| BoardId::from_index(*i))
+            .collect()
     }
 
     /// Detaches and stops the board in slot `index`, keeping what is known about it.

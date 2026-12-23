@@ -11,7 +11,18 @@ fn hold_patch(shop: &Workshop, workpiece_id: &str) -> Option<String> {
     if !matches!(item.location, Location::OnMachine { .. }) {
         return None;
     }
-    Some(serde_json::json!({ "is_held": item.state.hold != Hold::Resting }).to_string())
+    let mut patch = serde_json::json!({ "is_held": item.state.hold != Hold::Resting });
+    if let Location::OnMachine { machine, .. } = &item.location {
+        if item.catalogue_id.starts_with("lathe_bar_") {
+            let fitted: Vec<_> = shop.items.values()
+                .filter(|part| matches!(&part.location, Location::OnMachine { machine: m, .. } if m == machine))
+                .map(|part| &part.catalogue_id)
+                .filter(|id| id.starts_with("rotary_holding_") || id.starts_with("lathe_tooling_"))
+                .collect();
+            patch["lathe_fittings"] = serde_json::json!(fitted);
+        }
+    }
+    Some(patch.to_string())
 }
 
 async fn send(handle: &SessionHandle, workpiece_id: &str, patch: String) {
@@ -23,13 +34,7 @@ async fn send(handle: &SessionHandle, workpiece_id: &str, patch: String) {
 
 /// Reports the hold of every workshop stock a running session shows; `only` limits it to one workpiece.
 pub(super) async fn report(state: &Shared, only: Option<&str>) {
-    let shops: Vec<Workshop> = state
-        .workshops
-        .list()
-        .unwrap_or_default()
-        .iter()
-        .filter_map(|id| state.workshops.get(id).ok())
-        .collect();
+    let mut shops = None;
     for handle in state.sessions.list() {
         let Some(workpiece) = handle.latest().and_then(|s| s.workpiece.as_ref().map(|w| w.id.clone())) else {
             continue;
@@ -37,6 +42,19 @@ pub(super) async fn report(state: &Shared, only: Option<&str>) {
         if only.is_some_and(|wanted| wanted != workpiece) {
             continue;
         }
+        // Most workshop edits happen without a simulator showing workshop stock.
+        if !workpiece.starts_with("wk_") {
+            continue;
+        }
+        let shops = shops.get_or_insert_with(|| {
+            state
+                .workshops
+                .list()
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|id| state.workshops.get(id).ok())
+                .collect::<Vec<_>>()
+        });
         if let Some(patch) = shops.iter().find_map(|shop| hold_patch(shop, &workpiece)) {
             send(&handle, &workpiece, patch).await;
         }

@@ -39,8 +39,10 @@ toml = { workspace = true }
 tower = { version = "0.5", default-features = false, features = ["util"] }
 tower-http = { version = "0.6.11", default-features = false, features = ["compression-gzip", "compression-zstd"] }
 
-[dev-dependencies]
+rustix = { version = "1", features = ["fs"] }
 tempfile = "3"
+
+[dev-dependencies]
 flate2 = "1"
 png = "0.17"
 zstd = { workspace = true }

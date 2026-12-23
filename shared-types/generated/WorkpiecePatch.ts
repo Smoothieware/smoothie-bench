@@ -20,4 +20,8 @@ orientation_deg?: [number, number, number],
  * Whether anything holds the stock down. `false` makes the first cut raise `WKS_PART_NOT_HELD`;
  * a patch with only this field is accepted in any session state.
  */
-is_held?: boolean, };
+is_held?: boolean, 
+/**
+ * Fittings sharing the chuck or bed with this bar, by workshop catalogue id.
+ */
+lathe_fittings?: Array<string>, };

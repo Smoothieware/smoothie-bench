@@ -40,9 +40,18 @@ impl Default for OpLogConfig {
 }
 
 #[derive(Debug)]
+struct SpillFile(PathBuf);
+
+impl Drop for SpillFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+#[derive(Clone, Debug)]
 enum Slot {
     Resident { ops: Arc<Vec<LoggedOp>>, bytes: u64 },
-    Spilled { path: PathBuf, bytes: u64 },
+    Spilled { file: Arc<SpillFile>, bytes: u64 },
     Dropped,
 }
 
@@ -69,7 +78,7 @@ pub fn entry_bytes(op: &EditOp) -> u64 {
     let body = match op {
         EditOp::Subtract { sweep } | EditOp::Add { sweep, .. } => match &sweep.body {
             StampBody::Revolved { profile, .. } => profile.points.len() * 24,
-            StampBody::OrientedBox { .. } => 0,
+            StampBody::OrientedBox { .. } | StampBody::Annulus { .. } => 0,
         },
         EditOp::LayerOp { layer } => layer.byte_estimate(),
         EditOp::SubtractBoxes { boxes } => boxes.len() * size_of::<Aabb>(),
@@ -94,6 +103,27 @@ impl OpLog {
             name: name.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect(),
             cache: Mutex::new(None),
         }
+    }
+
+    pub(crate) fn inspection_snapshot(&self, budget: usize) -> Option<Self> {
+        let metadata = self.sealed.len() * size_of::<Slot>()
+            + self.open.len() * size_of::<LoggedOp>()
+            + self.resets.len() * size_of::<u64>();
+        if metadata > budget {
+            return None;
+        }
+        Some(Self {
+            sealed: self.sealed.clone(),
+            open: self.open.clone(),
+            open_bytes: self.open_bytes,
+            resident_bytes: self.resident_bytes,
+            spilled_bytes: self.spilled_bytes,
+            truncated_before: self.truncated_before,
+            resets: self.resets.clone(),
+            cfg: OpLogConfig::default(),
+            name: String::new(),
+            cache: Mutex::new(None),
+        })
     }
 
     /// Changes the limits (applied at the next append).
@@ -177,7 +207,7 @@ impl OpLog {
         }
         match self.sealed.get(chunk)? {
             Slot::Resident { ops, .. } => ops.get(at).cloned(),
-            Slot::Spilled { path, .. } => self.spilled(chunk, path).and_then(|ops| ops.get(at).cloned()),
+            Slot::Spilled { file, .. } => self.spilled(chunk, &file.0).and_then(|ops| ops.get(at).cloned()),
             Slot::Dropped => None,
         }
     }
@@ -239,14 +269,13 @@ impl OpLog {
                 let bytes = *bytes;
                 self.resident_bytes -= bytes;
                 self.spilled_bytes += bytes;
-                self.sealed[k] = Slot::Spilled { path, bytes };
+                self.sealed[k] = Slot::Spilled { file: Arc::new(SpillFile(path)), bytes };
             }
             k += 1;
         }
         let mut k = 0;
         while self.spilled_bytes > self.cfg.disk_cap_bytes && k < self.sealed.len() {
-            if let Slot::Spilled { path, bytes } = &self.sealed[k] {
-                let _ = std::fs::remove_file(path);
+            if let Slot::Spilled { bytes, .. } = &self.sealed[k] {
                 self.spilled_bytes -= *bytes;
                 self.sealed[k] = Slot::Dropped;
                 self.truncated_before = Some(((k + 1) * CHUNK_OPS) as u64);
@@ -262,8 +291,7 @@ impl OpLog {
     /// Deletes this log's spill files (session close).
     pub fn remove_spill_files(&mut self) {
         for slot in &mut self.sealed {
-            if let Slot::Spilled { path, .. } = slot {
-                let _ = std::fs::remove_file(path.as_path());
+            if matches!(slot, Slot::Spilled { .. }) {
                 *slot = Slot::Dropped;
             }
         }
@@ -312,15 +340,18 @@ mod tests {
         }
         assert!(log.spilled_bytes() > 0);
         assert_eq!(*log.op(17).expect("spilled op"), *boxed(17));
-        let mut cfg = OpLogConfig { memory_cap_bytes: 1, disk_cap_bytes: 1, spill_dir: Some(dir.clone()) };
-        log.set_config(cfg.clone());
+        let snapshot = log.inspection_snapshot(1 << 20).expect("bounded snapshot");
+        let cfg = OpLogConfig { memory_cap_bytes: 1, disk_cap_bytes: 1, spill_dir: Some(dir.clone()) };
+        log.set_config(cfg);
         for i in 0..CHUNK_OPS as u64 {
             log.append(boxed(i), None, i).expect("append");
         }
         assert!(log.truncated_before().is_some());
         assert!(log.get(0).is_none());
-        cfg.spill_dir = None;
         drop(log);
+        assert_eq!(*snapshot.op(17).expect("snapshot retains spilled op"), *boxed(17));
+        assert_eq!(snapshot.len(), 3 * CHUNK_OPS + 5);
+        drop(snapshot);
         let _ = std::fs::remove_dir(&dir);
     }
 }

@@ -416,7 +416,7 @@ pub(super) async fn wait_for_reply<T>(
     wait_within(handle, reply, COMMAND_TIMEOUT).await
 }
 
-async fn wait_within<T>(
+pub(super) async fn wait_within<T>(
     handle: &SessionHandle,
     reply: impl std::future::Future<Output = T>,
     limit: Duration,

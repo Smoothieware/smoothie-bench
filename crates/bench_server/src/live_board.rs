@@ -6,12 +6,12 @@
 use bench_boards::harness::{BoardHealth, BoardSlot, FleetRunner};
 use bench_boards::output::LogLine;
 use bench_boards::sd_image::{SdImageEvent, SdImages};
-use bench_config::smoothie::generate::{generate_config, generate_simulation_ini};
+use bench_config::smoothie::generate::{generate_config, generate_simulation_ini, makera_tool_slots};
 use bench_config::smoothie::reader::{hex, sha256};
 use bench_config::{BoardDefinition, MachineDefinition, PortMap, PortRedirect, SdBacking};
 use bench_types::{BenchLogger, BoardId, LogEvent};
 use bench_wire::sbrec::BoardContext;
-use std::os::fd::RawFd;
+use std::os::fd::{FromRawFd, IntoRawFd, OwnedFd, RawFd};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -87,6 +87,11 @@ pub fn prepare_card(
             .map_err(|e| format!("config.ini generator: {e:?}"))?;
         std::fs::write(sd.join("config.ini"), config).map_err(|e| format!("config.ini: {e}"))?;
         written.push("config.ini".to_owned());
+        if let Some(slots) = makera_tool_slots(definition) {
+            std::fs::write(sd.join("custom_tool_slots.txt"), slots)
+                .map_err(|e| format!("custom_tool_slots.txt: {e}"))?;
+            written.push("custom_tool_slots.txt".to_owned());
+        }
         if let Some(sim) = generate_simulation_ini(definition, &board.board_id) {
             std::fs::write(sd.join("simulation.ini"), sim).map_err(|e| format!("simulation.ini: {e}"))?;
             written.push("simulation.ini".to_owned());
@@ -174,6 +179,7 @@ impl LiveBoard {
         root: &Path,
         firmware: &Path,
         emulation: bench_types::firmware::BoardEmulation,
+        makera_model: Option<u8>,
         board: &BoardDefinition,
         generation: u32,
         images: Option<SdImages>,
@@ -191,6 +197,7 @@ impl LiveBoard {
                 ports: board.ports.clone(),
                 generation,
                 emulation,
+                makera_model,
             },
             board_id: board_id.clone(),
             stop: Arc::clone(&stop),
@@ -209,7 +216,9 @@ impl LiveBoard {
                 .map(|r| format!("{} {}:{}", r.name, board.ports.bind, r.host_port))
                 .collect(),
         });
-        let (tx, rx) = mpsc::channel::<Result<RawFd, String>>();
+        // Transfer custody only while the starter is still waiting. A buffered reply can outlive
+        // a startup timeout and leave the board running without a supervisor handle.
+        let (tx, rx) = mpsc::sync_channel::<Result<OwnedFd, String>>(0);
         // The runner (and its user network) lives on this thread from start to stop: it is never moved.
         let thread = std::thread::Builder::new()
             .name(format!("{board_id}-custody"))
@@ -218,7 +227,8 @@ impl LiveBoard {
         let started = Instant::now();
         let fd = rx
             .recv_timeout(Duration::from_secs(30))
-            .map_err(|e| format!("{board_id} did not start: {e}"))??;
+            .map_err(|e| format!("{board_id} did not start: {e}"))??
+            .into_raw_fd();
         logger.log(LogEvent::BoardRunning {
             board_id: board_id.clone(),
             pid: u32::try_from(locked(&health).pid).unwrap_or(0),
@@ -262,7 +272,7 @@ impl Drop for LiveBoard {
 impl Custody {
     /// Starts the runner, hands back the channel duplicate, then drains the console every 50 ms (a full terminal
     /// would block the firmware) and applies the crash policy. Returns the clean-stop flag.
-    fn run(mut self, tx: &mpsc::Sender<Result<RawFd, String>>) -> bool {
+    fn run(mut self, tx: &mpsc::SyncSender<Result<OwnedFd, String>>) -> bool {
         let slots = std::slice::from_ref(&self.slot);
         let window = Duration::from_mins(10);
         let mut fleet = match FleetRunner::start_boards(&self.firmware, &self.root, slots, 3, window) {
@@ -280,7 +290,12 @@ impl Custody {
             return fleet.stop();
         }
         locked(&self.health).pid = fleet.pid(0);
-        let _ = tx.send(Ok(fd));
+        // SAFETY: fd is the fresh duplicate returned by dup above.
+        #[allow(unsafe_code)]
+        let channel = unsafe { OwnedFd::from_raw_fd(fd) };
+        if tx.send(Ok(channel)).is_err() {
+            return fleet.stop();
+        }
         // Main's copy keeps its number for the whole board run; a restart points it at the new channel.
         let main_copy = fd;
         let mut seen = 0;
@@ -421,3 +436,6 @@ impl Custody {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;

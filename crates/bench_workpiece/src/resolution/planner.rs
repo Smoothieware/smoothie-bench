@@ -89,16 +89,19 @@ impl CellGrid {
         Some((first, last))
     }
 
-    fn neighbours(&self, index: usize, out: &mut Vec<usize>) {
-        out.clear();
-        let c = self.cell(index);
-        let size = self.counts.map(|v| v as i32);
-        for (dx, dy, dz) in [(-1, 0, 0), (1, 0, 0), (0, -1, 0), (0, 1, 0), (0, 0, -1), (0, 0, 1)] {
-            let m = CellId { x: c.x + dx, y: c.y + dy, z: c.z + dz };
-            if (0..size[0]).contains(&m.x) && (0..size[1]).contains(&m.y) && (0..size[2]).contains(&m.z) {
-                out.push(self.index(m));
-            }
-        }
+    fn has_finer_neighbour(&self, i: usize, levels: &[i8]) -> bool {
+        let [nx, ny, _] = self.counts.map(|v| v as usize);
+        let slab = nx * ny;
+        let x = i % nx;
+        let y = (i / nx) % ny;
+        let t = levels[i];
+        // Dense X-major storage. Check row and slab boundaries before applying each stride.
+        (x > 0 && levels[i - 1] < t)
+            || (x + 1 < nx && levels.get(i + 1).is_some_and(|v| *v < t))
+            || (y > 0 && levels[i - nx] < t)
+            || (y + 1 < ny && levels.get(i + nx).is_some_and(|v| *v < t))
+            || (i >= slab && levels[i - slab] < t)
+            || levels.get(i + slab).is_some_and(|v| *v < t)
     }
 }
 
@@ -351,7 +354,6 @@ fn fit_budget(input: &PlannerInput, w: &Want, target: &mut [i8], k_max: i8, budg
     }
     let mut order: Vec<usize> = (0..n).filter(|i| target[*i] < w.protect[*i]).collect();
     order.sort_by(|a, b| w.pixels[*a].total_cmp(&w.pixels[*b]).then(a.cmp(b)));
-    let mut nb = Vec::with_capacity(6);
     loop {
         let mut changed = false;
         for &i in &order {
@@ -362,8 +364,7 @@ fn fit_budget(input: &PlannerInput, w: &Want, target: &mut [i8], k_max: i8, budg
             if t >= w.protect[i] || t >= k_max {
                 continue;
             }
-            input.grid.neighbours(i, &mut nb);
-            if nb.iter().any(|j| target[*j] < t) {
+            if input.grid.has_finer_neighbour(i, target) {
                 continue; // 2:1 balance: a finer neighbour keeps this cell where it is
             }
             let before = estimate_cell_bytes(&cells[i], t);
@@ -483,6 +484,24 @@ pub fn plan_timed(input: &PlannerInput) -> (ResolutionPlan, [f64; 5]) {
 mod tests {
     use super::{index_of_key, refine_key, CellGrid};
     use glam::DVec3;
+
+    #[test]
+    fn finer_neighbours_share_exactly_one_face() {
+        for counts in [[1, 1, 1], [1, 3, 2], [4, 1, 3], [3, 2, 1], [7, 3, 5]] {
+            let grid = CellGrid { origin: DVec3::ZERO, cell_edge_mm: 25.6, counts };
+            let mut levels = vec![2; grid.len()];
+            for j in 0..grid.len() {
+                levels[j] = 1;
+                let b = grid.cell(j);
+                for i in 0..grid.len() {
+                    let a = grid.cell(i);
+                    let distance = a.x.abs_diff(b.x) + a.y.abs_diff(b.y) + a.z.abs_diff(b.z);
+                    assert_eq!(grid.has_finer_neighbour(i, &levels), distance == 1);
+                }
+                levels[j] = 2;
+            }
+        }
+    }
 
     /// Sorting by `refine_key` gives the field order (class, pixels descending by `total_cmp`, target level,
     /// cell id) and the key gives the index back, on a lopsided grid with ties, zeros, negative zero and NaN.

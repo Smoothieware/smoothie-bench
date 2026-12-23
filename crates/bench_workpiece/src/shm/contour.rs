@@ -303,6 +303,22 @@ impl Vertices {
         Self { cells: Vec::new(), lookup }
     }
 
+    fn ordered_indices(&self) -> Vec<usize> {
+        let mut order = Vec::with_capacity(self.cells.len());
+        match &self.lookup {
+            VertexLookup::Sparse(map) => order.extend(map.values().map(|&i| i as usize)),
+            VertexLookup::Dense { indices, .. } if indices.len() <= self.cells.len() * 16 => {
+                order.extend(indices.iter().filter(|&&i| i != u32::MAX).map(|&i| i as usize));
+            }
+            // Avoid scanning a mostly empty volume for a small patch.
+            VertexLookup::Dense { .. } => {
+                order.extend(0..self.cells.len());
+                order.sort_unstable_by_key(|&i| self.cells[i].0);
+            }
+        }
+        order
+    }
+
     fn index(&mut self, node: Node) -> u32 {
         let next = self.cells.len() as u32;
         let index = match &mut self.lookup {
@@ -311,7 +327,8 @@ impl Vertices {
                 if x >= counts[0] || y >= counts[1] || z >= counts[2] {
                     unreachable!("surface vertex outside its output lattice");
                 }
-                let value = &mut indices[(z * counts[1] + y) * counts[0] + x];
+                // Match Node ordering so a linear scan yields the canonical mesh order.
+                let value = &mut indices[(x * counts[1] + y) * counts[2] + z];
                 if *value == u32::MAX {
                     *value = next;
                 }
@@ -402,4 +419,28 @@ pub fn contour_region_bounded(
     max_candidates: usize,
 ) -> Option<SurfaceMesh> {
     contour(tiles, dims, level, epoch, Some(region), Some(max_candidates))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Vertices;
+
+    #[test]
+    fn lookup_order_matches_sort_for_dense_empty_and_sparse_volumes() {
+        for counts in [[2, 3, 4], [40, 40, 40], [80, 80, 80]] {
+            let mut vertices = Vertices::new(counts);
+            assert!(vertices.ordered_indices().is_empty());
+            for z in (-1..4).rev() {
+                for x in -1..2 {
+                    for y in (-1..3).rev() {
+                        let id = vertices.index([x, y, z]);
+                        assert_eq!(id, vertices.index([x, y, z]));
+                    }
+                }
+            }
+            let mut expected: Vec<_> = (0..vertices.cells.len()).collect();
+            expected.sort_unstable_by_key(|&i| vertices.cells[i].0);
+            assert_eq!(vertices.ordered_indices(), expected);
+        }
+    }
 }

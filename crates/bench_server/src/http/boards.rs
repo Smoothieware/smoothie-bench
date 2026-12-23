@@ -13,7 +13,7 @@ use bench_config::board_api::{
     BoardState, BoardStatus, BoardUrl, BoardView, CreateBoardRequest, InitialFiles, PortSeverity,
     PortValidation, SetPortsRequest, ValidatePortsRequest,
 };
-use bench_config::smoothie::{generate_config, generate_simulation_ini, utc_fields};
+use bench_config::smoothie::{generate_config, generate_simulation_ini, makera_tool_slots, utc_fields};
 use bench_config::{BoardDefinition, PortMap, SdBacking};
 use bench_types::snapshot::BoardDeclarationsView;
 use bench_types::BoardId;
@@ -228,6 +228,9 @@ pub(super) fn add_board(state: &Shared, request: CreateBoardRequest) -> Result<B
             std::fs::write(card.join(name), text).map_err(|e| ApiError::internal(format!("{name}: {e}")))
         };
         write("config.ini", &config)?;
+        if let Some(slots) = makera_tool_slots(&machine) {
+            write("custom_tool_slots.txt", &slots)?;
+        }
         if let Some(simulation) = simulation {
             write("simulation.ini", &simulation)?;
         }

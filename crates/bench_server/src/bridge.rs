@@ -228,6 +228,14 @@ impl Bridge {
             let mut detaching = BTreeMap::<u64, (String, mpsc::Sender<bool>)>::new();
             let mut starts = supervisor.starts;
             while !flag.load(Ordering::Relaxed) {
+                queries.retain(|&request_id, reply| {
+                    if reply.is_closed() {
+                        let _ = supervisor.send_request(&MainToSim::CancelInspection { request_id });
+                        false
+                    } else {
+                        true
+                    }
+                });
                 while let Ok(request) = command_rx.try_recv() {
                     match request {
                         BridgeRequest::Request(request, reply) => {
@@ -236,8 +244,10 @@ impl Bridge {
                             }
                         }
                         BridgeRequest::Query(query, reply) => {
-                            if let Some(id) = supervisor.send_query(query) {
-                                queries.insert(id, reply);
+                            if !reply.is_closed() {
+                                if let Some(id) = supervisor.send_query(query) {
+                                    queries.insert(id, reply);
+                                }
                             }
                         }
                     }

@@ -37,6 +37,8 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio_tungstenite::tungstenite::Message;
 use tower::ServiceExt;
+#[path = "http_workpiece/inspection.rs"]
+mod inspection;
 #[path = "http_workpiece/part.rs"]
 mod part;
 
@@ -88,6 +90,9 @@ fn summary(wp: &TriDexelWorkpiece, epoch: u32) -> WorkpieceSummary {
         version: wp.version(),
         volume_mm3: 4000.0,
         removed_mm3: 0.0,
+        added_mm3: None,
+        milling_removed_mm3: None,
+        milling_tip_part_mm: None,
         checksum: format!("{:016x}", wp.checksum()),
         frame: "part".into(),
         notes: Vec::new(),

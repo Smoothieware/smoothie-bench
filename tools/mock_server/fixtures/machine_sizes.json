@@ -38,5 +38,11 @@
   {"id": "shapeoko_5_pro", "size": [962, 974, 685]},
   {"id": "onefinity_journeyman", "size": [1562, 1167, 713]},
   {"id": "shopbot_prsalpha", "size": [2984, 1598, 1443]},
-  {"id": "signstech_1060", "size": [1558, 1263, 1559]}
+  {"id": "signstech_1060", "size": [1558, 1263, 1559]},
+  {"id": "makera_carvera", "size": [646, 460, 347]},
+  {"id": "makera_carvera_air", "size": [543, 403, 347]},
+  {"id": "makera_z1", "size": [398, 397, 327]},
+  {"id": "makera_z1_pro", "size": [398, 397, 327]},
+  {"id": "makera_a1s", "size": [543, 403, 347]},
+  {"id": "makera_a1s_atc", "size": [543, 328, 347]}
 ]

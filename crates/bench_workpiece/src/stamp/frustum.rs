@@ -47,6 +47,14 @@ pub(super) fn frustum_ranges(
         return;
     }
     let k = prepared.k;
+    // An axial ray stays at one radius throughout a cylinder. The quadratic
+    // reduces to its constant term, with the same subtraction at the boundary.
+    if k == 0.0 && u.x == 0.0 && u.y == 0.0 {
+        if f.r0 >= 0.0 && a.x * a.x + a.y * a.y - f.r0 * f.r0 <= 0.0 {
+            out.push((lo, hi));
+        }
+        return;
+    }
     let ra = f.r0 + k * (a.z - f.h0);
     // r(z(t)) = ra + k u.z t >= 0 keeps the real nappe of the cone.
     let kr = k * u.z;

@@ -26,8 +26,18 @@ async fn default_workshop_order_unpack_refusal_undo_and_persistence() {
 
     let order = json!({ "command_id": "c1", "commands": [
         { "place_order": { "lines": [{ "catalogue_id": "caliper_150", "quantity": 2 }], "slot_id": null } } ] });
-    let (status, outcome) = send(&fx, Method::POST, "/workshops/default/commands", Some(order)).await;
+    let (status, outcome) = send(&fx, Method::POST, "/workshops/default/commands", Some(order.clone())).await;
     assert_eq!(status, StatusCode::OK, "{outcome}");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        // Keep the original inode alive across a possible atomic replacement.
+        let path = fx.data_dir.join("workshops/default.toml");
+        let saved = std::fs::File::open(&path).unwrap();
+        let retry = send(&fx, Method::POST, "/workshops/default/commands", Some(order)).await;
+        assert_eq!(retry, (status, outcome.clone()));
+        assert_eq!(saved.metadata().unwrap().ino(), std::fs::metadata(path).unwrap().ino());
+    }
     let parcel = outcome["changed"][0].as_str().unwrap().to_owned();
     let unpack = json!({ "command_id": "c2", "commands": [ { "unpack_parcel": { "item_id": parcel } } ] });
     let (_, outcome) = send(&fx, Method::POST, "/workshops/default/commands", Some(unpack)).await;
@@ -184,7 +194,7 @@ fn every_simulated_stock_is_made_of_a_library_material() {
 }
 
 #[test]
-fn every_simulated_tool_for_sale_exists_in_the_tool_library() {
+fn every_simulated_tool_for_sale_has_a_spindle_model_or_bed_sensor() {
     let library = bench_config::tool_library::ToolLibrary::builtin();
     let missing: Vec<&str> = bench_workshop::catalogue::entries()
         .iter()
@@ -194,6 +204,13 @@ fn every_simulated_tool_for_sale_exists_in_the_tool_library() {
                 && entry.kind == bench_workshop::catalogue::EntryKind::Tool
         })
         .filter(|entry| {
+            // The bed setter supplies a probe input. It cannot occupy the spindle.
+            if entry.tags.iter().any(|tag| tag == "tool_setter") {
+                assert_eq!(entry.id, "tool_height_sensor");
+                assert!(entry.sim_tool.is_none());
+                assert_eq!(entry.size_mm, [40.0; 3]);
+                return false;
+            }
             entry.sim_tool.as_deref().is_none_or(|id| library.get(&bench_types::ToolId::new(id)).is_none())
         })
         .map(|entry| entry.id.as_str())
@@ -203,4 +220,59 @@ fn every_simulated_tool_for_sale_exists_in_the_tool_library() {
         "{} tools claim simulation without a library tool: {missing:?}",
         missing.len()
     );
+}
+
+#[tokio::test]
+async fn moving_a_cutter_to_the_spindle_vacates_its_saved_pocket() {
+    async fn command(fx: &common::Fixture, id: &str, action: Value) -> Value {
+        let batch = json!({"command_id": id, "commands": [action]});
+        let (status, reply) = send(fx, Method::POST, "/workshops/default/commands", Some(batch)).await;
+        assert_eq!(status, StatusCode::OK, "{reply}");
+        reply["changed"][0].clone()
+    }
+
+    async fn unpack(fx: &common::Fixture, name: &str) -> Value {
+        let order = json!({"place_order": {
+            "lines": [{"catalogue_id": name, "quantity": 1}], "slot_id": null
+        }});
+        let parcel = command(fx, name, order).await;
+        command(fx, &format!("open-{name}"), json!({"unpack_parcel": {"item_id": parcel}})).await
+    }
+
+    let fx = fixture("fork_api", |_| {});
+    send(&fx, Method::GET, "/workshops/default", None).await;
+    let host = unpack(&fx, "mill_atc_300").await;
+    let body = json!({"template_id":"mill_atc_300","id":"freshmill","name":"freshmill","create_board":false});
+    let (status, result) = send(&fx, Method::POST, "/machines/from_template", Some(body)).await;
+    assert!(status.is_success(), "{result}");
+    let attach = json!({"attach_machine":{"item_id":host,"machine_id":"freshmill","board_ids":[]}});
+    command(&fx, "attach", attach).await;
+    let cutter = unpack(&fx, "endmill_3mm").await;
+    let move_to = |mount: Value| {
+        json!({"move_item":{"item_id":cutter,"to":{"on_machine":{"machine":host,"mount":mount}}}})
+    };
+    let seat = json!({"changer_slot":{"n":3}});
+    for (action, occupied) in [("seat", true), ("load", false), ("undo", true), ("redo", false)] {
+        match action {
+            "seat" => { command(&fx, action, move_to(seat.clone())).await; }
+            "load" => { command(&fx, action, move_to(json!("tool_mount"))).await; }
+            _ => {
+                let route = format!("/workshops/default/{action}");
+                let (status, reply) = send(&fx, Method::POST, &route, None).await;
+                assert_eq!(status, StatusCode::OK, "{reply}");
+            }
+        }
+        let (_, definition) = send(&fx, Method::GET, "/machines/freshmill", None).await;
+        let rack = definition["peripherals"].as_array().unwrap().iter()
+            .find(|p| p["type"] == "tool_changer").unwrap();
+        let pocket = &rack["slots"][2];
+        assert_eq!(pocket["occupied"], occupied, "{action}");
+        assert_eq!(pocket["workshop_item_id"], json!(occupied.then_some(&cutter)), "{action}");
+        let assembly = format!("assembly:{}", cutter.as_str().unwrap());
+        assert_eq!(pocket["assembly_id"], json!(occupied.then_some(assembly)), "{action}");
+        assert_eq!(pocket["tool_id"], json!(occupied.then_some("endmill_3mm_2f")), "{action}");
+        let (_, shop) = send(&fx, Method::GET, "/workshops/default", None).await;
+        let mount = &shop["items"][cutter.as_str().unwrap()]["location"]["on_machine"]["mount"];
+        assert_eq!(mount, &if occupied { seat.clone() } else { json!("tool_mount") });
+    }
 }

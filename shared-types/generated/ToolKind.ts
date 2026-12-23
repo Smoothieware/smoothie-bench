@@ -3,4 +3,4 @@
 /**
  * Tool kinds a mount may accept.
  */
-export type ToolKind = "endmill" | "ball_endmill" | "bullnose_endmill" | "drill" | "v_bit" | "engraver" | "face_mill" | "extruder" | "laser" | "pen" | "vacuum" | "gripper" | "probe_tip" | "camera";
+export type ToolKind = "turning" | "endmill" | "ball_endmill" | "bullnose_endmill" | "drill" | "v_bit" | "engraver" | "face_mill" | "extruder" | "laser" | "pen" | "vacuum" | "gripper" | "probe_tip" | "camera";

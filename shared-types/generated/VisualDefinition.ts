@@ -19,6 +19,6 @@ offset: Transform,
  */
 color: [number, number, number, number], 
 /**
- * Named render material.
+ * Named render material. Most shapes use only their colour.
  */
-material_name: string | null, };
+material_name?: string | null, };

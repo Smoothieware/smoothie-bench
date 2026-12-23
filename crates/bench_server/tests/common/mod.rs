@@ -21,6 +21,10 @@ pub struct FakeSink {
     pub answer: Mutex<Option<CommandError>>,
     pub input_updates: Mutex<std::collections::BTreeMap<u64, bench_wire::ipc::InputUpdates>>,
     pub warning_history: Mutex<Vec<SessionWarning>>,
+    /// Inspection queries received, in order.
+    pub inspect_seen: Mutex<Vec<bench_wire::ipc::InspectQuery>>,
+    /// The answer to the next inspection query (none: the reply never comes).
+    pub inspect_answer: Mutex<Option<Result<String, CommandError>>>,
 }
 
 impl CommandSink for FakeSink {
@@ -50,6 +54,12 @@ impl CommandSink for FakeSink {
                     items: warnings.iter().skip(from_index as usize).cloned().collect(),
                 };
                 let _ = tx.send(Ok(serde_json::to_string(&page).unwrap()));
+            }
+            bench_wire::ipc::SimQuery::Inspect(inspect) => {
+                self.inspect_seen.lock().unwrap().push(inspect);
+                if let Some(answer) = self.inspect_answer.lock().unwrap().take() {
+                    let _ = tx.send(answer);
+                }
             }
             _ => {}
         }

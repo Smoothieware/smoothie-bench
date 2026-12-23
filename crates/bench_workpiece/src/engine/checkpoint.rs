@@ -21,7 +21,7 @@ impl TriDexelWorkpiece {
     /// The part and its change history; `None` if it cannot be written.
     #[must_use]
     pub fn save_state(&self) -> Option<Vec<u8>> {
-        postcard::to_stdvec(&State {
+        let mut bytes = postcard::to_stdvec(&State {
             journal: serde_json::to_vec(&self.journal).ok()?,
             version: self.version,
             level_epoch: self.level_epoch,
@@ -30,13 +30,16 @@ impl TriDexelWorkpiece {
             notes: self.notes.clone(),
             sbwp: crate::export::encode_sbwp(self),
         })
-        .ok()
+        .ok()?;
+        // After the state, so checkpoints written before imports were marked still load.
+        bytes.extend(postcard::to_stdvec(&self.imported_at_op).ok()?);
+        Some(bytes)
     }
 
     /// Reads [`TriDexelWorkpiece::save_state`]. Worker threads are not part of it.
     #[must_use]
     pub fn from_state(bytes: &[u8]) -> Option<Self> {
-        let state: State = postcard::from_bytes(bytes).ok()?;
+        let (state, trailing): (State, &[u8]) = postcard::take_from_bytes(bytes).ok()?;
         let journal: ChangeJournal = serde_json::from_slice(&state.journal).ok()?;
         let mut wp = crate::export::decode_sbwp(&state.sbwp, journal.epoch()).ok()?;
         if wp.tiles.len() != state.tile_versions.len() {
@@ -50,6 +53,7 @@ impl TriDexelWorkpiece {
         wp.level_epoch = state.level_epoch;
         (wp.layers.dose.version, wp.layers.plotter.version) = state.layer_versions;
         wp.notes = state.notes;
+        wp.imported_at_op = postcard::from_bytes(trailing).ok().flatten();
         Some(wp)
     }
 }

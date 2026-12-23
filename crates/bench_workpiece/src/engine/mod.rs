@@ -11,6 +11,8 @@ mod checkpoint;
 mod confirm_cache;
 mod exact_query;
 mod flood;
+pub mod inspection;
+pub mod inspection_mesh;
 mod layers;
 pub mod levels;
 mod oracle;
@@ -77,6 +79,8 @@ pub struct TriDexelWorkpiece {
     ops: OpLog,
     /// False for snapshots imported without their edit history.
     pub(crate) has_oracle_history: bool,
+    /// Newest op of an imported saved part's own log: the part as it arrived is its starting stock.
+    pub(crate) imported_at_op: Option<u64>,
     /// Ops per cell since the last `Reset`.
     index: CellIndex,
     /// Level of every cell.
@@ -128,6 +132,7 @@ impl TriDexelWorkpiece {
             precision: None,
             ops: OpLog::new(&cfg_name(epoch), OpLogConfig::default()),
             has_oracle_history: true,
+            imported_at_op: None,
             index: CellIndex::new(),
             levels: CellLevels::uniform(default_level),
             materials: std::collections::BTreeSet::new(),
@@ -319,6 +324,12 @@ impl TriDexelWorkpiece {
     #[must_use]
     pub fn has_oracle_history(&self) -> bool {
         self.has_oracle_history
+    }
+
+    /// Marks the content as an imported part: inspection compares later edits with it as it is now, not with
+    /// the start of the history it brought along. A later `Reset` starts a new starting stock as usual.
+    pub fn mark_imported(&mut self) {
+        self.imported_at_op = (self.ops.len() as u64).checked_sub(1);
     }
 
     /// The per-cell op index.
