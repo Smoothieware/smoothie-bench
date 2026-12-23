@@ -1,5 +1,5 @@
 //! Bounded history of the machine-frame tool tip from completed motion segments.
-use bench_machine::{SegmentKind, ToolMotionSegment};
+use bench_machine::ToolMotionSegment;
 use bench_types::api::{ToolPath, ToolPathPoint, ToolPathState};
 use std::collections::VecDeque;
 
@@ -14,16 +14,7 @@ impl PathTrace {
         self.0.clear();
     }
 
-    pub(super) fn record(&mut self, segment: &ToolMotionSegment) {
-        let state = match segment.kind {
-            SegmentKind::Rapid => ToolPathState::Rapid,
-            SegmentKind::Feed if segment.laser_power > 0.0 => ToolPathState::LaserOn,
-            SegmentKind::Feed if segment.extruder_delta_mm.iter().any(|delta| *delta > 0.0) => {
-                ToolPathState::Extruding
-            }
-            SegmentKind::Feed if segment.spindle_target_rpm > 0.0 => ToolPathState::Cutting,
-            SegmentKind::Feed | SegmentKind::Dwell => ToolPathState::Other,
-        };
+    pub(super) fn record(&mut self, segment: &ToolMotionSegment, state: ToolPathState) {
         if self.0.back().is_some_and(|last| last.sim_time_us > segment.t0.0) {
             self.clear();
         }

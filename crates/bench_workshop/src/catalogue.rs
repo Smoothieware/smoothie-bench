@@ -247,6 +247,7 @@ enum Variant {
 
 #[derive(Debug, Deserialize)]
 struct VariantDetail {
+    template: Option<String>,
     #[serde(default)]
     sim_tool: Option<String>,
     v: String,
@@ -338,7 +339,7 @@ fn build(family: &Family, variant: Option<&VariantDetail>, label: Option<&str>) 
     };
     let color = variant.and_then(|v| v.color.clone()).unwrap_or_else(|| family.color.clone());
     let compat = variant.and_then(|v| v.compat.clone()).unwrap_or_else(|| family.compat.clone());
-    let machine = family.template.as_ref().map(|template| MachineSpec {
+    let machine = variant.and_then(|v| v.template.as_ref()).or(family.template.as_ref()).map(|template| MachineSpec {
         template: template.clone(),
         class: family.class.unwrap_or(MachineClass::Desktop),
         has_extruder: family.extruder,

@@ -28,6 +28,8 @@ fn setup() -> (String, String) {
         .to_owned();
     def.tools.iter_mut().for_each(|t| t.default_tool = None);
     let slot = |id: &str, tool: Option<&str>| ToolSlot {
+        assembly_id: None,
+        workshop_item_id: None,
         slot_id: id.to_owned(),
         position_mm: [0.0; 3],
         tool_id: tool.map(ToolId::new),
@@ -40,9 +42,12 @@ fn setup() -> (String, String) {
         kind: ToolChangerKind::RackLinear,
         slots: vec![slot("1", Some("endmill_3mm_2f")), slot("2", None)],
         drawbar_pin: Some(PinRef::new("PE9")),
+        drawbar_motor: None,
         tool_present_input: None,
         spindle,
         sequence_hint: ToolChangeSequence::default(),
+        selection: None,
+        fork: None,
         slot_tolerance_mm: None,
         release_move_tolerance_mm: None,
         tool_present_timeout_s: None,

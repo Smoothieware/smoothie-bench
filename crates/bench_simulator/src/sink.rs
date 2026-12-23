@@ -51,6 +51,8 @@ pub enum ReturnOp {
     Grant(u64),
     /// Ask the firmware for a new `Hello` (and its declarations).
     RequestHello,
+    /// Index pin, quadrature count and complete turns.
+    Encoder(u8, u32, u32),
 }
 
 /// Where queued writes go.
@@ -99,6 +101,7 @@ fn write_ops(writer: &mut ReturnWriter, ops: &[ReturnOp]) {
                 writer.release_positioned_input(pin, at_us, source_event);
             }
             ReturnOp::ProbeReady { pin, token } => writer.probe_ready(pin, token),
+            ReturnOp::Encoder(pin, count, turn) => writer.encoder(pin, count, turn),
             ReturnOp::Grant(limit) => writer.grant(limit),
             ReturnOp::RequestHello => writer.request_hello(),
         }

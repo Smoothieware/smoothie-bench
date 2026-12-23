@@ -221,3 +221,19 @@ fn unknown_references_are_rejected() {
     joint_mut(&mut def, "joint_z").value_source = JointValueSource::SolverOutput { joint: JointId::new("w") };
     assert!(matches!(build_tree(&def, &outputs()), Err(TreeError::UnknownSolverOutput { .. })));
 }
+
+#[test]
+fn makera_part_turns_about_the_chuck_while_the_table_stays_fixed() {
+    let tree = build_tree(&template("makera_carvera"), &outputs()).unwrap();
+    let mut joints = vec![0.0; tree.joints().len()];
+    let mut pose = tree.new_pose();
+    for (angle, offset) in [(0.0, DVec3::Z * 10.0), (90.0, DVec3::new(0.0, 25.0, 35.0))] {
+        let axes = [0.0, 0.0, 0.0, angle];
+        tree.joint_values(&axes, &axes, &axes, &mut joints);
+        tree.evaluate(&joints, &mut pose);
+        let table = pose.link(tree.link_index("table").unwrap()).translation;
+        let part = tree.frame(&pose, tree.named("part_frame").unwrap()).translation;
+        assert!(table.abs_diff_eq(DVec3::new(-185.5, -125.0, -145.0), 1e-9));
+        assert!(part.abs_diff_eq(table + offset, 1e-9), "{angle}: {part}");
+    }
+}

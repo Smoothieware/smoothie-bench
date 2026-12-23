@@ -20,6 +20,8 @@ pub struct SegmentResult {
     pub facts: Vec<FilamentRemaining>,
     /// A process asks the bench to pause.
     pub pause: bool,
+    /// Evidence for the collision warnings among `warnings`.
+    pub collisions: Vec<bench_types::warning::CollisionEvidence>,
 }
 
 /// The processes of one machine.
@@ -86,6 +88,13 @@ impl Dispatcher {
     #[must_use]
     pub fn names(&self) -> Vec<&'static str> {
         self.processes.iter().map(|p| p.name()).collect()
+    }
+
+    /// Removal reported by each milling process, keyed by its stable registration within the definition.
+    pub fn milling_readings(&self) -> impl Iterator<Item = (usize, crate::process::MillingReading)> + '_ {
+        self.processes.iter().enumerate().filter_map(|(id, process)| {
+            process.milling_reading().map(|reading| (id, reading))
+        })
     }
 
     /// Counters of every process, by name.
@@ -158,6 +167,7 @@ impl Dispatcher {
             result.warnings.append(&mut out.warnings);
             result.facts.append(&mut out.facts);
             result.pause |= out.pause;
+            result.collisions.append(&mut out.collisions);
         }
         result
     }
@@ -180,6 +190,7 @@ impl Dispatcher {
                 result.warnings = out.warnings;
                 result.facts = out.facts;
                 result.pause = out.pause;
+                result.collisions = out.collisions;
             }
             return results;
         };
@@ -201,6 +212,7 @@ impl Dispatcher {
                 let mut out = ProcessOutput::default();
                 self.apply_run(wp, &open, &mut results, &mut out);
                 results[0].warnings.append(&mut out.warnings);
+                results[0].collisions.append(&mut out.collisions);
             }
         }
         for (position, segment) in segments.iter().enumerate() {
@@ -244,6 +256,7 @@ impl Dispatcher {
             result.warnings.append(&mut out.warnings);
             result.facts.append(&mut out.facts);
             result.pause |= out.pause;
+            result.collisions.append(&mut out.collisions);
         }
         if let Some(open) = run.take() {
             if hold && max_run > 1 {
@@ -430,6 +443,7 @@ fn continues(held: &PendingEdit, next: &PendingEdit) -> bool {
     let held_feed = feed_of(held);
     held_sweep.tag == add.tag
         && held.token.tool == next.token.tool
+        && held.token.assembly_id == next.token.assembly_id
         && close(held.token.rpm, next.token.rpm)
         && close(a.max_substep_mm, b.max_substep_mm)
         && (a.end.position - b.start.position).length() <= JOIN_MM
@@ -463,6 +477,8 @@ impl Run {
         self.edit.token.path_mm += next.token.path_mm;
         self.edit.token.t1 = next.token.t1;
         self.edit.token.segment_id = next.token.segment_id;
+        // Keep the tip from the last overlapping sweep even if the run ends in air.
+        self.edit.token.tip_part_mm = next.token.tip_part_mm.or(self.edit.token.tip_part_mm);
         self.count += 1;
         true
     }

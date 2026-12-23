@@ -31,20 +31,31 @@ impl Cutouts {
         removed_mm3: f64,
         wp: &mut TriDexelWorkpiece,
     ) -> f64 {
-        if !self.fall {
+        let parting = segment.tool.as_ref().is_some_and(|id| id.as_str() == "turn_part");
+        if !self.fall && !parting {
             return 0.0;
         }
-        if segment.laser_power > 0.0 {
+        if parting && segment.spindle_target_rpm > 0.0 {
+            self.cut_since_check |= removed_mm3 > 0.0;
+            // A part is free when the blade reaches the axis. Keep the piece in the jaws.
+            if !self.cut_since_check || segment.to.translation.truncate().length() > 0.001 {
+                return 0.0;
+            }
+        } else if segment.laser_power > 0.0 {
             self.cut_since_check |= removed_mm3 > 0.0;
             return 0.0;
         }
-        if !self.cut_since_check || segment.kind != SegmentKind::Rapid {
+        if !self.cut_since_check || (!parting && segment.kind != SegmentKind::Rapid) {
             return 0.0;
         }
         self.cut_since_check = false;
         // The largest body is the sheet. A part too large to index keeps its pieces.
         let Ok(mut bodies) = wp.bodies(false) else { return 0.0 };
-        bodies.sort_by(|a, b| b.volume_mm3.total_cmp(&a.volume_mm3));
+        if parting {
+            bodies.sort_by(|a, b| a.seed.z.total_cmp(&b.seed.z));
+        } else {
+            bodies.sort_by(|a, b| b.volume_mm3.total_cmp(&a.volume_mm3));
+        }
         let mut fallen = 0.0;
         for body in bodies.into_iter().skip(1) {
             let op = EditOp::DeleteConnectedBody { seed: body.seed };
@@ -76,8 +87,10 @@ mod tests {
             to_machine: at,
             kind,
             tool: None,
+            assembly_id: None,
             spindle_rpm: 0.0,
             spindle_target_rpm: 0.0,
+            spindle_turns: [0.0; 2],
             spindle_command_time: SimTime(0),
             spindle_counterclockwise: false,
             extruder_rate_mm_s: std::iter::empty().collect(),
@@ -133,5 +146,21 @@ mod tests {
         cutouts.after(&segment(SegmentKind::Feed, 5.0), 1.0, &mut wp);
         assert!(cutouts.after(&segment(SegmentKind::Rapid, 0.0), 0.0, &mut wp) < 1e-9);
         assert_eq!(wp.body_count(false).expect("count"), 2);
+    }
+
+    #[test]
+    fn parting_keeps_the_chuck_end_even_if_it_is_smaller() {
+        let config = WorkpieceConfig::new("bar", DVec3::ZERO, DVec3::new(6., 6., 20.), 0.1,
+            InitialShape::Block { material: bench_workpiece::types::MaterialId(1) });
+        let mut wp = TriDexelWorkpiece::create(config, 1).unwrap();
+        let op = EditOp::SubtractBox { min: DVec3::new(-1., -1., 5.), max: DVec3::new(7., 7., 7.) };
+        wp.apply(&op, SimTime(0), &ChangeSource::User).unwrap();
+        let mut blade = segment(SegmentKind::Feed, 0.);
+        blade.tool = Some(bench_types::ToolId::new("turn_part"));
+        blade.spindle_target_rpm = 600.;
+        let fallen = Cutouts::default().after(&blade, 72., &mut wp);
+        assert!((fallen - 468.).abs() < 5., "{fallen}");
+        assert!(wp.material_at_exact(DVec3::new(3., 3., 2.)).unwrap().is_some());
+        assert_eq!(wp.body_count(false).unwrap(), 1);
     }
 }

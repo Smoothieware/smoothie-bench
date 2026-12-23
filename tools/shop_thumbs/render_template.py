@@ -85,7 +85,8 @@ def studio_pose(tree):
             return at
         joint = joints[link["parent_joint"]]
         if joint["kind"] == "prismatic":
-            low, high = joint["limits"]
+            constant = joint.get("value_source", {}).get("constant", {}).get("value", 0)
+            low, high = joint.get("limits", (constant, constant))
             axis = Vector(joint["axis_in_parent"])
             fraction = 0.42 if axis.z == 0 else 0.33
             at += axis * (low + fraction*(high-low))
@@ -116,7 +117,11 @@ def main():
         # Thin panels already encode optical opacity in their material alpha.
         bpy.context.view_layer.update()
         low_profile = "y_gantry" in positions or any("laser" in str(link.get("attachments")) for link in tree["links"])
-        frame_and_light({"az": 32 if machine_id in ("shopbot_prsalpha", "prusa_mk4s") else 27 if "bed" in positions else -29, "el": 32 if low_profile else 18})
+        # Look down into the gaps between fork jaws, above the back plate.
+        has_forks = any(v.get("material_name") == "fork:drawbar"
+                        for link in tree["links"] for v in link.get("visual", []))
+        frame_and_light({"az": 32 if machine_id in ("shopbot_prsalpha", "prusa_mk4s") else 27 if "bed" in positions else -29,
+                         "el": 38 if has_forks else 32 if low_profile else 18})
         bpy.context.scene.render.filepath = str(target)
         bpy.ops.render.render(write_still=True)
         print(f'{{"type": "progress", "id": "{machine_id}", "shapes": {count}}}', flush=True)

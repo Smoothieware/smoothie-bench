@@ -86,6 +86,14 @@ impl Machine {
 
     /// Feeds the current pose (just recomputed) to the segmenter.
     pub(crate) fn push_motion_sample(&mut self) {
+        self.push_motion_sample_with_feed(&[]);
+    }
+
+    pub(crate) fn push_motion_sample_with_feed(&mut self, feeding: &[usize]) {
+        let active: SmallVec<[usize; 2]> = feeding
+            .iter()
+            .filter_map(|id| self.extruders.iter().position(|p| p == id))
+            .collect();
         let time = self.state.time;
         let extruders: SmallVec<[f64; 4]> = self
             .extruders
@@ -107,7 +115,7 @@ impl Machine {
                 actuators: &actuators,
                 extruders: &extruders,
             };
-            segmenter.push(&sample, oracle, segments);
+            segmenter.push_with_feed(&sample, &active, oracle, segments);
         });
         self.inputs_buf = actuators;
     }
@@ -120,8 +128,19 @@ impl Machine {
     /// Gives the segmenter the tool state after a peripheral or tool event at `time`; a change closes the open
     /// segment at `time` with the previous state.
     pub(crate) fn update_tool_state(&mut self, time: SimTime) {
-        let mut tool =
-            SegmentToolState { tool: self.state.active_tool.clone(), ..SegmentToolState::default() };
+        // Unsupported release can leave a tool in the bore until it falls.
+        // Presence alone must never supply a cutter to the milling process.
+        let mut tool = SegmentToolState::default();
+        if !self.atc.open && self.atc.stroke.is_none() && self.atc.engagement.is_none()
+            && self.selection_matches_holder()
+        {
+            tool.tool.clone_from(&self.state.active_tool);
+            if tool.tool.is_some() {
+                tool.assembly_id = self.state.assemblies.iter()
+                    .find(|a| a.owner == bench_types::snapshot::AssemblyOwner::Spindle)
+                    .map(|a| a.assembly_id.clone());
+            }
+        }
         if let Some(curve) = self.models.iter().find_map(|m| m.spindle_curve()) {
             tool.spindle = curve;
         }

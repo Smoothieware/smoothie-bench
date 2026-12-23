@@ -41,25 +41,24 @@ pub fn find_free_surface_near(
     let (w, d, _) = surface_of(shop, slot, item).ok()?;
     let target = near.unwrap_or((w / 2.0, d * 0.35));
     let step = 25.0;
-    let mut cells: Vec<(f64, f64)> = Vec::new();
+    // Compute each distance once. Keep the same y, then x tie-break for replay.
+    let mut cells = Vec::new();
     let mut y = step;
     while y < d {
         let mut x = step;
         while x < w {
-            cells.push((x, y));
+            cells.push(((x - target.0).hypot(y - target.1), y, x));
             x += step;
         }
         y += step;
     }
-    cells.sort_by(|a, b| {
-        let da = (a.0 - target.0).hypot(a.1 - target.1);
-        let db = (b.0 - target.0).hypot(b.1 - target.1);
-        da.total_cmp(&db).then(a.1.total_cmp(&b.1)).then(a.0.total_cmp(&b.0))
+    cells.sort_unstable_by(|a, b| {
+        a.0.total_cmp(&b.0).then_with(|| a.1.total_cmp(&b.1)).then_with(|| a.2.total_cmp(&b.2))
     });
     let entry = catalogue::entry(&item.catalogue_id)?;
     for yaw in [seeded_yaw(&item.item_id), 0.0] {
         let (ew, ed) = rotated_extent(entry, yaw);
-        for &(x, y) in &cells {
+        for &(_, y, x) in &cells {
             let candidate =
                 Location::Surface { slot: slot.clone(), x_mm: x, y_mm: y, yaw_deg: yaw, stacked_on: None };
             if check_placement(shop, item, &candidate).is_err() {

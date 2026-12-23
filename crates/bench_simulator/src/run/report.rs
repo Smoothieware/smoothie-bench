@@ -20,7 +20,7 @@ impl Simulation {
 
     /// True while grants are withheld by the user (the control loop then leaves records queued).
     pub fn paused(&self) -> bool {
-        self.paused
+        self.paused || self.quiesced
     }
 
     /// The machine state, when a machine is loaded.

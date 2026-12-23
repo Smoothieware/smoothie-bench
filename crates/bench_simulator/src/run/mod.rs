@@ -30,6 +30,7 @@ mod checkpoint;
 pub(crate) use checkpoint::differences as state_differences;
 mod endstops;
 mod flow;
+mod inspect;
 mod live_step;
 mod path;
 mod probes;
@@ -90,6 +91,8 @@ pub struct Simulation {
     boards: Vec<BoardTrack>,
     detached_drops: BTreeMap<u8, u64>,
     paused: bool,
+    /// Teardown holds the boards. Kept apart from `paused` so the saved state never restores as paused by the user.
+    quiesced: bool,
     strict_compatibility: bool,
     restart_policy: RestartPolicy,
     restart_answer_required: bool,
@@ -110,6 +113,7 @@ pub struct Simulation {
     host: WorkpieceHost,
     segments: Vec<ToolMotionSegment>,
     path: path::PathTrace,
+    part_trace: inspect::PartTrace,
     probes: BTreeMap<String, probes::ProbeTrack>,
     collision_meshes: probes::CollisionMeshes,
     stock_probe_mesh: probes::StockProbeMesh,
@@ -155,6 +159,7 @@ impl Simulation {
             boards: Vec::new(),
             detached_drops: BTreeMap::new(),
             paused: false,
+            quiesced: false,
             strict_compatibility: false,
             restart_policy: RestartPolicy::Keep,
             restart_answer_required: false,
@@ -175,6 +180,7 @@ impl Simulation {
             host: WorkpieceHost::default(),
             segments: Vec::new(),
             path: path::PathTrace::default(),
+            part_trace: inspect::PartTrace::default(),
             probes: BTreeMap::new(),
             stock_probe_mesh: probes::StockProbeMesh::default(),
             collision_meshes: probes::CollisionMeshes::default(),
@@ -209,6 +215,7 @@ impl Simulation {
             SimQuery::ToolPath { from_us, to_us, max_points } => {
                 self.path.encode(from_us, to_us, usize::from(max_points))
             }
+            SimQuery::Inspect(query) | SimQuery::InspectForClient { query, .. } => return self.inspect(query),
             SimQuery::KinematicTree => serde_json::to_string(&loaded()?.definition.tree),
             SimQuery::MachineDefinition => serde_json::to_string(loaded()?.definition.as_ref()),
             SimQuery::ProbeResults { since_index } => {
@@ -478,7 +485,7 @@ impl Simulation {
         let version = self.host.version();
         let batch = std::mem::take(&mut self.segments);
         for segment in &batch {
-            self.path.record(segment);
+            self.record_motion(segment);
             if let Some(w) = self.host.unknown_tool_warning(segment) {
                 push_warning(&mut self.warnings, &mut self.counters, self.logger.as_ref(), w);
             }
@@ -506,9 +513,7 @@ impl Simulation {
         facts: &[bench_processes::fdm::spool::FilamentRemaining],
         version: u64,
     ) {
-        for w in warnings {
-            push_warning(&mut self.warnings, &mut self.counters, self.logger.as_ref(), w);
-        }
+        self.push_process_warnings(warnings);
         // Latched until the spool is replaced: a retraction after the runout does not bring filament back.
         for fact in facts.iter().filter(|f| f.remaining_mm <= f.runout_mm) {
             self.drive_runout(&fact.extruder, true, fact.at);

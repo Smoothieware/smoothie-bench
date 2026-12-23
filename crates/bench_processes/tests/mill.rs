@@ -51,8 +51,10 @@ impl Run {
             to_machine: at(to),
             kind,
             tool: tool.map(ToolId::new),
+            assembly_id: None,
             spindle_rpm: rpm,
             spindle_target_rpm: rpm,
+            spindle_turns: [0.0; 2],
             spindle_command_time: t0,
             spindle_counterclockwise: false,
             extruder_rate_mm_s: smallvec_none(),
@@ -131,6 +133,34 @@ fn a_slot_at_speed_removes_the_swept_volume() {
         let stats = d.stats_json();
         assert!(stats["mill"]["removed_mm3"].as_f64().unwrap_or(0.0) > 0.0, "{stats}");
     }
+}
+
+#[test]
+fn a_radial_cut_keeps_its_tip_when_the_centreline_is_outside_stock() {
+    let mut wp = block();
+    let mut dispatcher = mill(0.0);
+    let mut run = Run { next_id: 0, time_us: 0 };
+    let start = DVec3::new(-1.0, 10.0, 18.0);
+    let end = DVec3::new(-1.0, 30.0, 18.0);
+    assert!(wp.material_at_exact(end).ok().flatten().is_none());
+    let cut = run.segment(start, end, 24_000.0, Some("endmill_6mm_2f"), SegmentKind::Feed, 2_000_000);
+    dispatcher.on_segment(&cut, Some(&mut wp));
+    let (_, reading) = dispatcher.milling_readings().next().unwrap();
+    assert!(reading.removed_mm3 > 0.0);
+    assert_eq!(reading.tip_part_mm, Some(end.to_array()));
+
+    let air = run.segment(
+        end,
+        end - 20.0 * DVec3::X,
+        24_000.0,
+        Some("endmill_6mm_2f"),
+        SegmentKind::Feed,
+        2_000_000,
+    );
+    dispatcher.on_segment(&air, Some(&mut wp));
+    let (_, later) = dispatcher.milling_readings().next().unwrap();
+    assert_eq!(later.removed_mm3.to_bits(), reading.removed_mm3.to_bits());
+    assert_eq!(later.tip_part_mm, reading.tip_part_mm);
 }
 
 #[test]
@@ -302,4 +332,120 @@ fn deep_cut_past_the_flutes_and_air_cutting_warn() {
         seen.extend(codes(&r.warnings));
     }
     assert_eq!(seen.iter().filter(|c| *c == warnings::MILL_AIR_CUTTING).count(), 1, "{seen:?}");
+}
+
+#[test]
+fn turning_leaves_a_concentric_core_and_respects_the_spindle_and_jaws() {
+    let mut wp = block();
+    let mut d = mill(0.0);
+    d.set_part_origin(DVec3::new(-20.0, -20.0, 0.0));
+    let mut run = Run { next_id: 0, time_us: 0 };
+    let a = DVec3::new(30.0, 20.0, 20.0);
+    let b = DVec3::new(30.0, 20.0, 15.0);
+    let before = wp.volume().total_mm3;
+    for (rpm, end, code) in [(0.0, b, warnings::MILL_CUT_WITHOUT_SPINDLE),
+        (600.0, b - 2.0 * DVec3::Z, warnings::MILL_TABLE_COLLISION)] {
+        let seg = run.segment(a, end, rpm, Some("turn_right"), SegmentKind::Feed, 500_000);
+        let result = d.on_segment(&seg, Some(&mut wp));
+        assert!(codes(&result.warnings).contains(&code.to_owned()));
+        assert!((before - wp.volume().total_mm3).abs() < 1e-6);
+    }
+    let seg = run.segment(a, b, 600.0, Some("turn_right"), SegmentKind::Feed, 500_000);
+    let result = d.on_segment(&seg, Some(&mut wp));
+    assert!(result.warnings.is_empty(), "{:?}", result.warnings);
+    let removed = before - wp.volume().total_mm3;
+    let expected = 5.4 * (1600.0 - std::f64::consts::PI * 100.0);
+    assert!((removed - expected).abs() < expected * 0.02, "{removed} versus {expected}");
+}
+
+#[test]
+fn thread_lead_tracks_two_revolutions_and_preserves_the_core() {
+    let mut wp = block();
+    let mut d = mill(0.0);
+    d.set_part_origin(DVec3::new(-20.0, -20.0, 0.0));
+    let mut run = Run { next_id: 0, time_us: 0 };
+    let mut pass = run.segment(DVec3::new(20., 25., 19.), DVec3::new(20., 25., 16.),
+        600., Some("turn_thread"), SegmentKind::Feed, 200_000);
+    pass.spindle_turns = [0., 2.];
+    let result = d.on_segment(&pass, Some(&mut wp));
+    assert!(result.warnings.is_empty(), "{:?}", result.warnings);
+    for (y, z, cut) in [(26., 19., true), (26., 18.25, false), (14., 18.25, true),
+                         (26., 17.5, true), (26., 16., true), (24., 17.5, false)] {
+        assert_eq!(wp.material_at_exact(DVec3::new(20., y, z)).unwrap().is_none(), cut, "{y} {z}");
+    }
+}
+
+#[test]
+fn a_live_centre_protects_the_tailstock_end_of_the_bar() {
+    let mut wp = block();
+    let mut d = mill(0.);
+    d.set_part_origin(DVec3::new(-20., -20., 0.));
+    d.set_fixtures(&[bench_processes::mill::holder::FixtureBox {
+        id: "lathe:rotary_holding_live_centre".into(),
+        min: DVec3::new(12., 12., 18.), max: DVec3::new(28., 28., 32.),
+    }]);
+    let mut run = Run { next_id: 0, time_us: 0 };
+    let pass = run.segment(DVec3::new(20., 30., 19.), DVec3::new(20., 22., 19.),
+        600., Some("turn_right"), SegmentKind::Feed, 200_000);
+    let result = d.on_segment(&pass, Some(&mut wp));
+    assert_eq!(result.collisions[0].body, "live centre");
+    assert!(result.reports.is_empty());
+}
+
+#[test]
+fn every_shop_turning_tool_removes_material_in_its_working_direction() {
+    for tool in ["turn_right", "turn_left", "turn_neutral", "turn_hss", "turn_holder",
+        "turn_ccmt", "turn_dcmt", "turn_vcmt", "turn_groove", "turn_part",
+        "turn_centre", "turn_bore", "turn_thread", "turn_knurl"] {
+        let mut wp = block();
+        let mut d = mill(0.);
+        d.set_part_origin(DVec3::new(-20., -20., 0.));
+        let mut run = Run { next_id: 0, time_us: 0 };
+        let radius = match tool {
+            "turn_centre" => 0.,
+            "turn_bore" => 3.,
+            _ => 18.,
+        };
+        let a = DVec3::new(20., 20. + radius, 19.5);
+        let b = a - DVec3::Z;
+        let mut pass = run.segment(a, b, 600., Some(tool), SegmentKind::Feed, 10_000);
+        pass.spindle_turns = [0., 0.1];
+        let before = wp.volume().total_mm3;
+        let result = d.on_segment(&pass, Some(&mut wp));
+        assert!(result.collisions.is_empty(), "{tool}");
+        assert!(wp.volume().total_mm3 < before, "{tool}");
+        let intact = if radius < 5. { 25. } else { 20. };
+        assert!(wp.material_at_exact(DVec3::new(20., intact, 19.)).unwrap().is_some(), "{tool}");
+    }
+}
+
+#[test]
+fn identical_cutters_keep_their_own_wear_after_a_checkpoint() {
+    let mut stock = block();
+    let mut dispatcher = mill(0.0);
+    let mut run = Run { next_id: 0, time_us: 0 };
+    let mut expected = std::collections::BTreeMap::new();
+    for (x, item) in [(10.0, "a"), (20.0, "b"), (30.0, "a")] {
+        let mut segment = run.segment(
+            DVec3::new(x, 20.0, 25.0),
+            DVec3::new(x, 20.0, 18.0),
+            24_000.0,
+            Some("endmill_6mm_2f"),
+            SegmentKind::Feed,
+            2_000_000,
+        );
+        segment.assembly_id = Some(format!("assembly:{item}"));
+        let result = dispatcher.on_segment(&segment, Some(&mut stock));
+        let removed = result.reports.iter().map(|r| r.removed_volume_mm3).sum::<f64>();
+        assert!(removed > 0.0);
+        *expected.entry(format!("endmill_6mm_2f:assembly:{item}")).or_insert(0.0) += removed;
+        let checkpoint = dispatcher.save_state().unwrap();
+        dispatcher = mill(0.0);
+        assert!(dispatcher.load_state(&checkpoint));
+        let used = dispatcher.consumables();
+        assert_eq!(used.len(), expected.len());
+        for cutter in used {
+            assert!((cutter.used - expected[&cutter.id]).abs() < 1e-6);
+        }
+    }
 }

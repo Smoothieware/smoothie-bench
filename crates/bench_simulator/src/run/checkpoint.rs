@@ -155,13 +155,16 @@ impl Simulation {
         if !self.segments.is_empty() {
             return None;
         }
-        postcard::to_stdvec(&Sections {
+        let mut bytes = postcard::to_stdvec(&Sections {
             setup_json: self.setup_json()?,
             machine: self.machine.as_ref()?.save_state()?,
             workpiece: self.host.save_state()?,
             session: self.save_session()?,
         })
-        .ok()
+        .ok()?;
+        // The part trace follows the sections, so checkpoints written before it existed still load.
+        bytes.extend(postcard::to_stdvec(&self.part_trace).ok()?);
+        Some(bytes)
     }
 
     /// Restores [`Simulation::save_state`] into a simulation that has the same settings and libraries.
@@ -169,7 +172,8 @@ impl Simulation {
     /// # Errors
     /// The part that did not fit; the simulation may be partly restored and must be rebuilt.
     pub fn load_state(&mut self, generation: u32, bytes: &[u8]) -> Result<(), &'static str> {
-        let read: Sections = postcard::from_bytes(bytes).map_err(|_| "its layout is unknown")?;
+        let (read, trailing): (Sections, &[u8]) =
+            postcard::take_from_bytes(bytes).map_err(|_| "its layout is unknown")?;
         let machine_id = self.machine_id.clone();
         self.configure(&machine_id, generation, &read.setup_json);
         if !self.machine.as_mut().is_some_and(|machine| machine.load_state(&read.machine)) {
@@ -181,6 +185,8 @@ impl Simulation {
         if !self.load_session_state(&read.session) {
             return Err("its session state could not be decoded");
         }
+        self.part_trace = postcard::from_bytes(trailing)
+            .unwrap_or_else(|_| super::inspect::PartTrace::restored_without_history());
         Ok(())
     }
 }

@@ -282,3 +282,14 @@ fn restoring_during_milling_and_printing_ends_as_the_whole_replay() {
 }
 
 mod recovery;
+
+#[test]
+fn a_teardown_hold_is_not_restored_as_a_user_pause() {
+    let mut sim = replay_items(&probing_journal());
+    finish(&mut sim);
+    sim.quiesce();
+    assert!(sim.paused());
+    let mut restored = new_simulation();
+    assert_eq!(restored.load_state(1, &sim.save_state().expect("writable")), Ok(()));
+    assert!(!restored.paused());
+}

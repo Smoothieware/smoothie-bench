@@ -83,6 +83,9 @@ pub enum SegmentKind {
 pub struct SegmentToolState {
     /// Active tool.
     pub tool: Option<ToolId>,
+    /// Physical cutter identity, stored in the machine checkpoint extension.
+    #[serde(skip)]
+    pub assembly_id: Option<String>,
     /// Spindle speed curve (a command changes it and closes the segment; each segment reports the speed at
     /// its start).
     pub spindle: SpindleCurve,
@@ -113,6 +116,11 @@ pub struct ToolMotionSegment {
     pub kind: SegmentKind,
     /// Active tool.
     pub tool: Option<ToolId>,
+    /// Physical cutter identity, stored in the machine checkpoint extension.
+    #[serde(skip)]
+    pub assembly_id: Option<String>,
+    /// Integrated spindle turns at both ends, including acceleration.
+    pub spindle_turns: [f64; 2],
     /// Spindle speed at `t0`, rpm.
     pub spindle_rpm: f32,
     /// Speed the spindle was last commanded to (the target its speed converges to; 0 when off), rpm.
@@ -296,6 +304,10 @@ impl Segmenter {
         &self.state
     }
 
+    pub(crate) fn restore_assembly(&mut self, assembly: Option<String>) {
+        self.state.assembly_id = assembly;
+    }
+
     /// Latest time seen.
     #[must_use]
     pub fn time(&self) -> Option<SimTime> {
@@ -318,6 +330,18 @@ impl Segmenter {
         oracle: &mut dyn PoseOracle,
         out: &mut Vec<ToolMotionSegment>,
     ) {
+        self.push_with_feed(sample, &[], oracle, out);
+    }
+
+    /// Keep a planned extrusion continuous between whole motor pulses. Only the measured
+    /// filament delta contributes volume. Travel and retractions still close the segment.
+    pub(crate) fn push_with_feed(
+        &mut self,
+        sample: &MotionSample<'_>,
+        feeding: &[usize],
+        oracle: &mut dyn PoseOracle,
+        out: &mut Vec<ToolMotionSegment>,
+    ) {
         let time = self.end.as_ref().map_or(sample.time, |e| sample.time.max(e.time));
         let next = Sample::from_motion(sample, time);
         let Some(end) = self.end.as_ref() else {
@@ -333,7 +357,14 @@ impl Segmenter {
             self.dwell_until(time, oracle, out);
         }
         let end = self.end.clone().unwrap_or_else(|| next.clone());
-        let direction = feed_direction(&end, &next);
+        let mut direction = feed_direction(&end, &next);
+        for &index in feeding {
+            if let Some(dir) = direction.get_mut(index) {
+                if *dir == 0 {
+                    *dir = 1;
+                }
+            }
+        }
         if self.feed.as_ref().is_some_and(|f| *f != direction) {
             self.close(oracle, out);
         }
@@ -535,8 +566,10 @@ impl Segmenter {
             to_machine: to.machine,
             kind,
             tool: self.state.tool.clone(),
+            assembly_id: self.state.assembly_id.clone(),
             spindle_rpm: spindle_rpm(&self.state.spindle, from.time),
             spindle_target_rpm: spindle_target_rpm(&self.state.spindle),
+            spindle_turns: [self.state.spindle.turns_at(from.time), self.state.spindle.turns_at(to.time)],
             spindle_command_time: self.state.spindle.reference_time,
             spindle_counterclockwise: self.state.spindle.counterclockwise,
             extruder_rate_mm_s,
@@ -548,5 +581,57 @@ impl Segmenter {
             max_deviation_mm: deviation,
         });
         self.next_id += 1;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Linear;
+
+    impl PoseOracle for Linear {
+        fn is_linear(&self) -> bool {
+            true
+        }
+
+        fn pose_at(&mut self, _: &[f64]) -> Option<(Isometry3, Isometry3)> {
+            unreachable!("linear path")
+        }
+    }
+
+    #[test]
+    fn continuous_feed_spans_zero_steps_but_ends_at_travel_and_retraction() {
+        let mut segmenter = Segmenter::new(SegmentationOptions::whole_moves());
+        let mut out = Vec::new();
+        let mut t = 0;
+        for (x, feed, active) in [
+            (0.0, 0.0, false),
+            (0.1, 0.0, true),
+            (0.2, 0.01, true),
+            (0.3, 0.01, true),
+            (0.4, 0.02, true),
+            (0.5, 0.02, false),
+            (0.5, 0.01, false),
+        ] {
+            let mut part = Isometry3::IDENTITY;
+            part.translation.x = x;
+            let sample = MotionSample {
+                time: SimTime(t),
+                part,
+                machine: part,
+                actuators: &[x],
+                extruders: &[feed],
+            };
+            segmenter.push_with_feed(&sample, if active { &[0] } else { &[] }, &mut Linear, &mut out);
+            t += 10_000;
+        }
+        segmenter.flush(&mut Linear, &mut out);
+        assert_eq!(out.len(), 3);
+        assert_eq!(out[0].kind, SegmentKind::Feed);
+        assert_eq!(out[1].kind, SegmentKind::Rapid);
+        for (segment, expected) in out.iter().zip([0.02, 0.0, -0.01]) {
+            assert!((segment.extruder_delta_mm[0] - expected).abs() < 1e-10);
+        }
     }
 }

@@ -336,3 +336,30 @@ fn other_boards_are_ignored_and_reset_restores_power_on() {
     assert_eq!(s.epoch.0, 1);
     assert_eq!(s.board(&board0()).unwrap().generation, None);
 }
+
+#[test]
+fn hand_fitted_pen_reaches_motion_without_a_pin_event() {
+    use bench_ingest::event::MovePiece;
+    use bench_machine::SegmentKind;
+    use bench_types::ToolId;
+
+    let mut m = machine("plotter_corexy_400");
+    for (i, tool) in [Some(ToolId::new("marker_felt_2")), None].into_iter().enumerate() {
+        assert!(m.load_tool(tool.clone()));
+        let piece = MovePiece { continuing_feed: 0, duration_us: 10000, shape: 1.0, deltas: [80, 80, 0, 0, 0, 0] };
+        let mut moved = false;
+        let mut check = |outputs: &[MachineOutput]| {
+            for output in outputs {
+                if let MachineOutput::Segment(segment) = output {
+                    if segment.kind != SegmentKind::Dwell {
+                        assert_eq!(segment.tool, tool);
+                        moved = true;
+                    }
+                }
+            }
+        };
+        check(m.apply(&board0(), &event(1, i as u64 * 20000, BenchEventKind::Move(piece))));
+        check(m.flush_motion());
+        assert!(moved);
+    }
+}

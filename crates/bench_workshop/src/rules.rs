@@ -277,6 +277,8 @@ fn validate(shop: &Workshop, item: &Item, to: &Location, legacy_drawer: bool) ->
     }
 }
 
+mod changer;
+use changer::check_changer_slot;
 mod packing;
 pub use packing::{
     find_free_drawer, find_free_place, find_free_surface, find_free_surface_near, find_free_wall, seeded_yaw,
@@ -308,11 +310,53 @@ fn check_on_machine(
     if &item.item_id == machine {
         return Err(Refusal::new(RefusalCode::InvalidCommand, "A machine cannot sit on itself."));
     }
+    let lathe = host_has(host, "lathe");
+    let bar = entry.id.starts_with("lathe_bar_");
+    let turning = entry.id.starts_with("lathe_tooling_");
+    if (bar || turning) && !lathe || lathe && !(bar || turning || entry.id.starts_with("rotary_holding_")) {
+        return Err(Refusal::new(RefusalCode::LocationNotAllowed, "Use lathe stock, tooling and workholding on a lathe."));
+    }
+    if lathe && matches!(mount, MachineMount::ToolMount) != entry.sim_tool.is_some() {
+        return Err(Refusal::new(RefusalCode::LocationNotAllowed, "Fit cutters in the tool post and accessories on the bed."));
+    }
+    if lathe {
+        let seat = |id: &str| match id {
+            "rotary_holding_3_jaw_chuck" | "rotary_holding_4_jaw_chuck"
+            | "rotary_holding_collet_chuck" | "rotary_holding_faceplate" => "headstock",
+            "rotary_holding_live_centre" | "rotary_holding_dead_centre"
+            | "lathe_tooling_drill_chuck_on_taper" | "lathe_tooling_tap_guide"
+            | "lathe_tooling_die_holder" => "tailstock taper",
+            _ => "",
+        };
+        if matches!(entry.id.as_str(), "rotary_holding_rotary_table" | "rotary_holding_indexer") {
+            return Err(Refusal::new(RefusalCode::LocationNotAllowed, "That fixture needs a milling table."));
+        }
+        let place = seat(&entry.id);
+        if host.state.powered && !bar && entry.sim_tool.is_none() {
+            return Err(Refusal::new(RefusalCode::InvalidCommand, "Switch off before fitting a lathe accessory."));
+        }
+        for other in shop.items.values().filter(|o| o.item_id != item.item_id &&
+            matches!(&o.location, Location::OnMachine { machine: m, .. } if m == machine)) {
+            if !place.is_empty() && place == seat(&other.catalogue_id) {
+                return Err(Refusal::new(RefusalCode::NoRoom, format!("The {place} already has a fitting.")));
+            }
+            if place == "headstock" && other.state.hold == crate::model::Hold::Chucked {
+                return Err(Refusal::new(RefusalCode::InvalidCommand, "Release the bar before changing the chuck."));
+            }
+            if entry.sim_tool.is_none() && other.catalogue_id == entry.id {
+                return Err(Refusal::new(RefusalCode::NoRoom, format!("{} is already fitted.", entry.name)));
+            }
+        }
+    }
     let mut others = shop.items.values().filter(|o| o.item_id != item.item_id);
     match mount {
         MachineMount::WorkArea { .. } => {
             let is_board = entry.tags.iter().any(|t| t == "pcb") && host_has(host, "pick and place");
+            // A tool height sensor stands on the bed of a machine that has a spindle.
+            let is_setter = entry.tags.iter().any(|t| t == "tool_setter")
+                && (host_has(host, "mill") || host_has(host, "router"));
             if !is_board
+                && !is_setter
                 && !matches!(
                     entry.kind,
                     crate::catalogue::EntryKind::Stock | crate::catalogue::EntryKind::Workholding
@@ -339,6 +383,10 @@ fn check_on_machine(
             Ok(())
         }
         MachineMount::ToolMount => {
+            if entry.tags.iter().any(|t| t == "tool_setter") {
+                let message = format!("{} stands on the bed, not in the spindle.", entry.name);
+                return Err(Refusal::new(RefusalCode::LocationNotAllowed, message));
+            }
             let is_pen = entry.kind == crate::catalogue::EntryKind::Consumable
                 && entry.tags.iter().any(|t| t == "pen");
             if is_pen {
@@ -443,9 +491,7 @@ fn check_on_machine(
                     .with_items(taken))
             }
         }
-        MachineMount::ChangerSlot { .. } => {
-            Err(Refusal::new(RefusalCode::LocationNotAllowed, "Tool changers are not in the workshop yet."))
-        }
+        MachineMount::ChangerSlot { n } => check_changer_slot(host, entry, *n, &mut others, machine),
     }
 }
 
@@ -490,6 +536,24 @@ pub fn check_hold(shop: &Workshop, item: &Item, hold: crate::model::Hold) -> Res
             "Put the workpiece on a machine's work area first.",
         ));
     };
+    if shop.items.get(machine).is_some_and(|host| host_has(host, "lathe")) {
+        if hold == Hold::Resting { return Ok(()); }
+        if hold != Hold::Chucked || !item.catalogue_id.starts_with("lathe_bar_") {
+            return Err(Refusal::new(RefusalCode::InvalidCommand, "Use the lathe chuck to grip bar stock."));
+        }
+        let fitted = |id: &str| shop.items.values().any(|o| o.catalogue_id == id &&
+            matches!(&o.location, Location::OnMachine { machine: m, .. } if m == machine));
+        if fitted("rotary_holding_faceplate") {
+            return Err(Refusal::new(RefusalCode::InvalidCommand, "A faceplate has no jaws. Fit a chuck for bar stock."));
+        }
+        if fitted("rotary_holding_collet_chuck") && !item.catalogue_id.contains("round") {
+            return Err(Refusal::new(RefusalCode::InvalidCommand, "This collet fits round stock."));
+        }
+        if item.catalogue_id.contains("square") && !fitted("rotary_holding_4_jaw_chuck") {
+            return Err(Refusal::new(RefusalCode::InvalidCommand, "Fit the four-jaw chuck for square bar."));
+        }
+        return Ok(());
+    }
     let has_holder = |key: &str| {
         shop.items.values().any(|o| {
             matches!(&o.location, Location::OnMachine { machine: m, .. } if m == machine)
@@ -533,7 +597,7 @@ pub fn check_hold(shop: &Workshop, item: &Item, hold: crate::model::Hold) -> Res
         )),
         Hold::Chucked => Err(Refusal::new(
             RefusalCode::InvalidCommand,
-            "A chuck belongs to a lathe, and the lathe is not simulated (WKS_NOT_SIMULATED).",
+            "A chuck belongs to a lathe.",
         )),
     }
 }

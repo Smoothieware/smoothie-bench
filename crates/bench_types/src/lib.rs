@@ -6,6 +6,7 @@ pub mod consumable;
 pub mod firmware;
 pub mod geometry;
 pub mod ids;
+pub mod inspection;
 pub mod logging;
 pub mod processes;
 pub mod recording;

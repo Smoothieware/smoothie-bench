@@ -1,4 +1,7 @@
 //! Evaluate a published machine pose and collect the drawable definition geometry.
+mod assemblies;
+mod setters;
+
 use crate::camera::Camera;
 pub use bench_config::definition::CameraSceneNode as Node;
 use bench_config::definition::{CameraDefinition, CameraMount, Shape, ToolKind, Transform, WorkholdingKind};
@@ -103,6 +106,7 @@ pub fn resolve(
     let mut nodes = Vec::new();
     for link in &definition.tree.links {
         let transform = resolve_link(link.link_id.as_str())?;
+        setters::draw(&mut nodes, &link.attachments, &definition.probes, transform);
         for (index, visual) in link.visual.iter().enumerate() {
             nodes.push(Node {
                 id: format!("machine/{}/{index}", link.link_id.as_str()),
@@ -137,7 +141,9 @@ pub fn resolve(
         add_enclosure(&mut nodes, shape);
     }
     if let Some((tool, library)) = tool {
-        add_tool(&mut nodes, tool, library, part);
+        if !assemblies::draw(&mut nodes, definition, tool, library, part, resolve_link)? {
+            add_tool(&mut nodes, tool, library, part);
+        }
     }
     if definition.environment.floor {
         let below = nodes
@@ -219,16 +225,20 @@ fn add_enclosure(nodes: &mut Vec<Node>, shape: &Shape) {
 
 fn add_tool(nodes: &mut Vec<Node>, view: &ToolView, library: &ToolLibrary, part: DAffine3) {
     let Some(id) = &view.active_tool else { return };
-    let Some(tool) = library.get(&ToolId::new(id)) else { return };
     let tip = DVec3::from_array(view.tip_mm);
     let Some(direction) = part.transform_vector3(DVec3::from_array(view.axis)).try_normalize() else {
         return;
     };
+    add_cutter(nodes, id, id, library, tip, direction);
+}
+
+fn add_cutter(nodes: &mut Vec<Node>, id: &str, identity: &str, library: &ToolLibrary, tip: DVec3, direction: DVec3) {
+    let Some(tool) = library.get(&ToolId::new(id)) else { return };
     let radius = tool.diameter_mm / 2.0;
     let rotation = DQuat::from_rotation_arc(DVec3::Z, direction);
     let mut add = |name, shape, axial| {
         nodes.push(Node {
-            id: format!("tool/{id}/{name}"),
+            id: format!("tool/{identity}/{name}"),
             label: 2 << 16,
             shape,
             color: [0.50, 0.53, 0.57, 1.0],

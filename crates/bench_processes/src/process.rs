@@ -66,6 +66,17 @@ impl WorkpieceQuery for bench_workpiece::TriDexelWorkpiece {
     }
 }
 
+/// Confirmed milling removal observed at the process boundary.
+#[derive(Debug, Clone, Copy)]
+pub struct MillingReading {
+    /// Volume removed by this mill process since its creation, in cubic millimetres.
+    pub removed_mm3: f64,
+    /// The end of the most recent segment that removed material.
+    pub time: SimTime,
+    /// Cutter-tip position from a sweep that overlapped the stock before the edit, in part coordinates.
+    pub tip_part_mm: Option<[f64; 3]>,
+}
+
 /// What an edit was made for; returned with its report.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EditToken {
@@ -75,6 +86,8 @@ pub struct EditToken {
     pub segment_id: u64,
     /// Tool that made the edit.
     pub tool: Option<ToolId>,
+    /// Physical owner of cutter wear when the command was issued.
+    pub assembly_id: Option<String>,
     /// Segment start.
     pub t0: SimTime,
     /// Segment end (the edit's time).
@@ -83,6 +96,8 @@ pub struct EditToken {
     pub path_mm: f64,
     /// Spindle speed while cutting, rpm.
     pub rpm: f64,
+    /// A locally verified cutter position for an individual milling edit.
+    pub tip_part_mm: Option<[f64; 3]>,
 }
 
 /// An edit a process asks for.
@@ -105,6 +120,9 @@ pub struct ProcessOutput {
     pub facts: Vec<FilamentRemaining>,
     /// A process asks the bench to pause (spec 05 5.2.1).
     pub pause: bool,
+    /// Evidence for collision warnings raised in this call, in the same order; positions are in the frame
+    /// the process works in (stock coordinates), converted to the part frame by the host.
+    pub collisions: Vec<bench_types::warning::CollisionEvidence>,
 }
 
 /// A machine process (milling, extrusion, laser, ...).
@@ -153,6 +171,10 @@ pub trait Process: Send {
     }
     /// Takes the vises, fixtures and chucks, in the frame of the segments.
     fn set_fixtures(&mut self, _fixtures: &[crate::mill::holder::FixtureBox]) {}
+    /// Cumulative milling removal and the last confirmed cut, for visual effects.
+    fn milling_reading(&self) -> Option<MillingReading> {
+        None
+    }
     /// Counters for the UI as JSON.
     fn stats_json(&self) -> serde_json::Value;
 }

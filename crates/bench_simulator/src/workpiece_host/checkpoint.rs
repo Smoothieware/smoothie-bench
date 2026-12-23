@@ -1,6 +1,6 @@
 //! The workpiece host's part of a session checkpoint. Process settings, fixtures and libraries come from the
 //! definition; background resolution and precision work is requested again.
-use super::{Active, WorkpieceHost};
+use super::{milling_removal::MillingRemoval, Active, WorkpieceHost};
 use bench_types::resolution::{PinView, ResolutionPolicy};
 use bench_types::workpiece::{WorkpieceChangeEntry, WorkpieceCreate};
 use bench_types::SimTime;
@@ -60,7 +60,7 @@ impl WorkpieceHost {
                 has_warned_unheld: active.has_warned_unheld,
             }),
         };
-        postcard::to_stdvec(&State {
+        let mut bytes = postcard::to_stdvec(&State {
             processes: self.dispatcher.save_state()?,
             pause_requested: self.pause_requested,
             cut_since_check: self.cutouts.cut_since_check(),
@@ -72,13 +72,18 @@ impl WorkpieceHost {
             defaults: self.defaults.clone(),
             sim_time: self.sim_time,
         })
-        .ok()
+        .ok()?;
+        // Append presentation provenance after the original sections so older checkpoints still load.
+        if let Some(active) = &self.workpiece {
+            bytes.extend(postcard::to_stdvec(&active.milling).ok()?);
+        }
+        Some(bytes)
     }
 
     /// Restores into a host set up by the same definition and libraries.
     #[must_use]
     pub(crate) fn load_state(&mut self, bytes: &[u8]) -> bool {
-        let Ok(state) = postcard::from_bytes::<State>(bytes) else { return false };
+        let Ok((state, trailing)) = postcard::take_from_bytes::<State>(bytes) else { return false };
         if !self.dispatcher.load_state(&state.processes) {
             return false;
         }
@@ -97,6 +102,12 @@ impl WorkpieceHost {
                 initial_volume_mm3,
                 removed_mm3,
                 added_mm3,
+                milling: if trailing.is_empty() {
+                    MillingRemoval::baseline(&self.dispatcher)
+                } else {
+                    let Ok(milling) = postcard::from_bytes(trailing) else { return false };
+                    milling
+                },
                 is_unheld: stock.is_unheld,
                 has_warned_unheld: stock.has_warned_unheld,
                 checksum,

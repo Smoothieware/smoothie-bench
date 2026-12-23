@@ -126,6 +126,23 @@ fn apply_one(shop: &mut Workshop, command: &Command, changed: &mut Vec<ItemId>) 
             Ok(())
         }
         Command::SetPower { item_id, on } => {
+            if *on && shop.items.get(item_id).is_some_and(|i| i.catalogue_id.starts_with("lathe_machine_")) {
+                for part in shop.items.values().filter(|part| matches!(&part.location,
+                    Location::OnMachine { machine, .. } if machine == item_id)) {
+                    if part.catalogue_id == "lathe_tooling_centre_height_gauge" {
+                        return Err(Refusal::new(RefusalCode::InvalidCommand, "Remove the centre height gauge before switching on."));
+                    }
+                    if part.catalogue_id == "lathe_tooling_chuck_key" {
+                        return Err(Refusal::new(RefusalCode::InvalidCommand, "Remove the chuck key before switching on."));
+                    }
+                    if part.catalogue_id.starts_with("lathe_bar_") {
+                        if part.state.hold != crate::model::Hold::Chucked {
+                            return Err(Refusal::new(RefusalCode::InvalidCommand, "Use the chuck key on the bar before switching on."));
+                        }
+                        crate::rules::check_hold(shop, part, part.state.hold)?;
+                    }
+                }
+            }
             let item = item_mut(shop, item_id)?;
             if !matches!(item.kind, ItemKind::Machine { .. } | ItemKind::Computer)
                 || matches!(item.location, Location::Trash)
@@ -285,7 +302,7 @@ fn apply_one(shop: &mut Workshop, command: &Command, changed: &mut Vec<ItemId>) 
             let held = item_mut(shop, item_id)?;
             // A new way of holding starts loose: the knob or screw is tightened by hand.
             if held.state.hold != *hold {
-                held.state.tight = false;
+                held.state.tight = *hold == crate::model::Hold::Chucked;
             }
             held.state.hold = *hold;
             changed.push(item_id.clone());

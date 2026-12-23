@@ -848,3 +848,34 @@ places = "w"
 support = "rule"
 shape = "box"
 color = "#c99a5b"
+
+[[family]]
+id = "probe_wireless"
+name = "Wireless Z probe"
+category = "measuring"
+subcategory = "probing"
+blurb = "A battery touch probe that lives in a tool holder. Load it in the rack or the spindle and probe the stock with it."
+tags = ["probe", "wireless", "touch probe", "tool_probe"]
+kind = "tool"
+size_mm = [40, 40, 110]
+mass_g = 320
+places = "swdm"
+support = "simulated"
+sim_tool = "probe_tip_2mm"
+shape = "cylinder"
+color = "#c9ced6"
+
+[[family]]
+id = "tool_height_sensor"
+name = "Tool height sensor"
+category = "measuring"
+subcategory = "probing"
+blurb = "A wired button that stands on the bed. Touch each tool down on it to measure how far it sticks out."
+tags = ["tool setter", "tool_setter", "probing"]
+kind = "tool"
+size_mm = [40, 40, 40]
+mass_g = 260
+places = "swdm"
+support = "simulated"
+shape = "cylinder"
+color = "#d8b13a"

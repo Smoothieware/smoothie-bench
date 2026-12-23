@@ -132,8 +132,13 @@ fn a_twenty_layer_cube_matches_the_filament_fed_and_its_layer_heights() {
         "{}",
         extruder.filament_used_mm
     );
-    for code in ["FDM_COLD_EXTRUSION", "FDM_FIRST_LAYER_FLOATING", "FDM_UNSUPPORTED_BEAD", "FDM_TEMP_UNKNOWN"]
-    {
+    for code in [
+        "FDM_COLD_EXTRUSION",
+        "FDM_FIRST_LAYER_FLOATING",
+        "FDM_UNSUPPORTED_BEAD",
+        "FDM_TEMP_UNKNOWN",
+        "ATC_TOOL_LENGTH_UNKNOWN",
+    ] {
         assert!(!codes.iter().any(|c| c == code), "{code} raised: {codes:?}");
     }
     // The middle of the first side (X 1.5 from the start, Y 0): one PLA interval from the plate to 4.0 mm.

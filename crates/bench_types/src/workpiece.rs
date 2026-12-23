@@ -172,6 +172,10 @@ pub struct WorkpiecePatch {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub is_held: Option<bool>,
+    /// Fittings sharing the chuck or bed with this bar, by workshop catalogue id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub lathe_fittings: Option<Vec<String>>,
 }
 
 fn default_workpiece_id() -> String {
@@ -285,6 +289,15 @@ pub struct WorkpieceSummary {
     pub volume_mm3: f64,
     /// Removed so far, mm^3.
     pub removed_mm3: f64,
+    /// Added so far (deposition), mm^3; `None` from a simulator or recording that predates the counter.
+    #[serde(default)]
+    pub added_mm3: Option<f64>,
+    /// Confirmed milling-only removal since attachment, in mm³.
+    #[serde(default)]
+    pub milling_removed_mm3: Option<f64>,
+    /// Part-local cutter tip for the most recent confirmed removal, if the edit located it.
+    #[serde(default)]
+    pub milling_tip_part_mm: Option<[f64; 3]>,
     /// Order-independent content checksum (`TriDexelWorkpiece::checksum`), as 16 hex digits.
     pub checksum: String,
     /// Always `part`.

@@ -102,11 +102,13 @@ impl PlotProcess {
         let token = EditToken {
             process,
             segment_id: segment.id,
+            assembly_id: segment.assembly_id.clone(),
             tool: segment.tool.clone(),
             t0: segment.t0,
             t1: segment.t1,
             path_mm: 0.0,
             rpm: 0.0,
+            tip_part_mm: None,
         };
         out.edits.push(PendingEdit { token, op: EditOp::LayerOp { layer: op } });
     }

@@ -158,3 +158,33 @@ pub(super) fn a_laser_warns_without_a_key_switch_or_a_lid_interlock() {
     power(&mut e, "on3", &laser, true);
     assert!(!warning_of(&e, &laser).is_some_and(|w| w.contains("WKS_NO_KEY") || w.contains("WKS_NO_INTERLOCK")));
 }
+
+#[test]
+pub(super) fn rack_fitting_uses_physical_pockets_and_rejects_the_setter() {
+    for (model, last, dedicated) in [
+        ("mill_atc_300", 6, false),
+        ("haas_mini_mill", 10, false),
+        ("haas_vf2", 20, false),
+        ("makera_carvera", 7, true),
+        ("makera_a1s_atc", 13, true),
+    ] {
+        let mut e = engine();
+        let machine = order(&mut e, "host", model, 1)
+            .into_iter()
+            .find(|id| e.workshop().items[id].catalogue_id == model)
+            .expect("purchased machine");
+        let cutter = order(&mut e, "bit", "endmill_3mm", 1)[0].clone();
+        let probe = order(&mut e, "probe", "probe_wireless", 1)[0].clone();
+        let setter = order(&mut e, "pad", "tool_height_sensor", 1)[0].clone();
+        let pocket = |n| MachineMount::ChangerSlot { n };
+        assert!(!fit_on(&mut e, "outside", &cutter, &machine, pocket(last + 1)), "{model}");
+        assert!(!fit_on(&mut e, "pad-in", &setter, &machine, pocket(last)), "{model}");
+        if dedicated {
+            assert!(!fit_on(&mut e, "wrong", &cutter, &machine, pocket(1)), "{model}");
+            assert!(!fit_on(&mut e, "wrong-probe", &probe, &machine, pocket(last)), "{model}");
+        }
+        assert!(fit_on(&mut e, "probe-in", &probe, &machine, pocket(1)), "{model}");
+        assert!(fit_on(&mut e, "last", &cutter, &machine, pocket(last)), "{model}");
+        invariants::check(e.workshop()).expect("consistent inventory");
+    }
+}

@@ -151,6 +151,7 @@ pub fn open_workpiece(
     request.check().map_err(invalid)?;
     let bytes = std::fs::read(file).map_err(|e| invalid(format!("cannot read the saved workpiece: {e}")))?;
     let mut wp = decode_sbwp(&bytes, epoch).map_err(failed)?;
+    wp.mark_imported();
     let mode = effective_mode(request, defaults)?;
     wp.set_mode(mode, SimTime(0)).map_err(failed)?;
     Ok((wp, mode))

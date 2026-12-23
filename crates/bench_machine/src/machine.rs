@@ -47,6 +47,10 @@ pub struct MachineOptions {
     pub segmentation: SegmentationOptions,
     /// Segmentation bounds used once a board sends whole moves (fast boards, plan 31).
     pub whole_move_segmentation: SegmentationOptions,
+    /// Maximum simulated duration of a continuous Fast bead between corners or tool changes.
+    pub whole_feed_segment_us: u64,
+    /// Maximum simulated duration of a Fast milling segment after spindle spin-up.
+    pub whole_mill_segment_us: u64,
     /// Largest actuator travel between two pose samples of a whole move, mm or degrees (default 0.5).
     pub move_sense_units: f64,
     /// Longest simulated time between two pose samples of a whole move, µs (default 20 ms).
@@ -64,6 +68,8 @@ impl Default for MachineOptions {
             polarity: OverridePolarity::default(),
             segmentation: SegmentationOptions::default(),
             whole_move_segmentation: SegmentationOptions::whole_moves(),
+            whole_feed_segment_us: 300_000,
+            whole_mill_segment_us: 250_000,
             move_sense_units: 0.5,
             move_sample_us: 20_000,
         }

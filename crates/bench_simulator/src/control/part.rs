@@ -66,7 +66,9 @@ pub fn serve(channel: &ControlChannel) -> i32 {
     let mut store: Option<StorePublisher> = None;
     let mut libraries_dir = String::new();
     let mut detached = std::collections::BTreeMap::<String, Result<(), CommandError>>::new();
+    let mut inspection = super::inspection_worker::InspectionWorker::default();
     loop {
+        inspection.advance(&sim, channel);
         let mut seek_reply = None;
         let queued = replay.is_none() && progress.items_sent() > received;
         let timeout = if queued { 0 } else { POLL_MS };
@@ -285,6 +287,17 @@ pub fn serve(channel: &ControlChannel) -> i32 {
                         let _ = channel.send(header.request_id, &reply, &[]);
                     }
                 }
+                MainToSim::Query(bench_wire::ipc::SimQuery::Inspect(query))
+                    if !matches!(query, bench_wire::ipc::InspectQuery::Trace { .. }) =>
+                {
+                    inspection.submit(&sim, channel, 0, header.request_id, query);
+                }
+                MainToSim::Query(bench_wire::ipc::SimQuery::InspectForClient { client, query })
+                    if !matches!(query, bench_wire::ipc::InspectQuery::Trace { .. }) =>
+                {
+                    inspection.submit(&sim, channel, client, header.request_id, query);
+                }
+                MainToSim::CancelInspection { request_id } => inspection.cancel(request_id),
                 MainToSim::Query(query) => {
                     crate::query::reply(
                         channel,

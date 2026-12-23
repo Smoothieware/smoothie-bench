@@ -122,7 +122,7 @@ impl Simulation {
     /// Withholds grants for teardown, including when a live step is in progress.
     pub(crate) fn quiesce(&mut self) {
         self.cancel_live_step();
-        self.paused = true;
+        self.quiesced = true;
         self.publish.mark_dirty();
     }
 
@@ -183,9 +183,12 @@ impl Simulation {
                     self.host.reset_active()?;
                 }
                 machine.reset(ResetReason::Requested);
-                self.refit_tool();
+                if !machine.has_physical_forks() {
+                    self.refit_tool();
+                }
                 self.probes.clear();
                 self.path.clear();
+                self.part_trace.clear();
                 self.redeclare_all();
             }
             ControlCommand::ApplyDefinition { definition_json, machine_revision } => {

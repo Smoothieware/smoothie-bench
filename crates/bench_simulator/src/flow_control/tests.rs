@@ -96,3 +96,17 @@ fn every_hold_cause_withholds_grants_on_its_first_sample_in_force() {
         assert!(held_at <= persist_ms + TICK_MS, "{name} held at {held_at} ms, persistence {persist_ms} ms");
     }
 }
+
+#[test]
+fn a_slow_probe_gets_longer_windows_for_the_same_travel() {
+    let window = |probe_feed_um_s| {
+        let mut controller = FlowControl::new(FlowConfig::default());
+        let sample = LoadSample { probe_pending: true, probe_feed_um_s, ..LoadSample::default() };
+        controller.on_sample(&sample, TICK_MS, 0);
+        controller.state().window_us
+    };
+    assert_eq!(window(20_000), 50);
+    assert_eq!(window(2_000), 500);
+    assert_eq!(window(500), FlowConfig::default().window_nominal_us);
+    assert_eq!(window(0), 50);
+}

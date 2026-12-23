@@ -107,7 +107,7 @@ fn warns_until_a_compressor_is_owned(machine_id: &str) {
 }
 
 #[test]
-pub(super) fn a_looks_only_lathe_can_be_ordered_and_placed_but_has_no_power_switch() {
+pub(super) fn a_lathe_can_be_ordered_placed_and_powered() {
     let mut e = engine();
     let id = bench_workshop::catalogue::entries()
         .iter()
@@ -137,10 +137,8 @@ pub(super) fn a_looks_only_lathe_can_be_ordered_and_placed_but_has_no_power_swit
         .cloned()
         .expect("lathe item");
     assert!(matches!(e.workshop().items[&lathe].location, Location::Surface { .. } | Location::Floor { .. }));
-    let refused = e
-        .apply(&batch("lt-on", vec![Command::SetPower { item_id: lathe, on: true }]), None)
-        .expect_err("no switch");
-    assert_eq!(refused.code, RefusalCode::InvalidCommand);
+    e.apply(&batch("lt-on", vec![Command::SetPower { item_id: lathe, on: true }]), None)
+        .expect("lathe power switch");
 }
 
 #[test]
@@ -495,4 +493,33 @@ pub(super) fn a_wizard_design_is_delivered_with_its_definition_and_only_once() {
     let big = one(&mut engine, order("big", [1500.0, 1000.0, 300.0])).expect("ordered").changed[0].clone();
     let unpacked = one(&mut engine, Command::UnpackParcel { item_id: big }).expect("unpacked").changed;
     assert!(engine.workshop().slots.iter().any(|slot| matches!(&slot.kind, SlotKind::MachineStand { machine_item, .. } if machine_item == &unpacked[0])), "a big design gets a table");
+}
+
+#[test]
+fn square_bar_requires_four_jaws_and_key_out_on_both_lathes() {
+    use bench_workshop::model::{Hold, MachineMount};
+    for model in ["lathe_machine_desktop_lathe", "lathe_machine_bench_lathe"] {
+        let mut e = engine();
+        let mut unpack = |tag: &str, id: &str| {
+            order(&mut e, tag, id, 1).into_iter().find(|i| e.workshop().items[i].catalogue_id == id).unwrap()
+        };
+        let machine = unpack("machine", model);
+        let stock = unpack("stock", "lathe_bar_square_bar_20_mm");
+        let chuck = unpack("chuck", "rotary_holding_4_jaw_chuck");
+        let key = unpack("key", "lathe_tooling_chuck_key");
+        let fit = |id: &ItemId| batch(&format!("fit{}", id.0), vec![Command::MoveItem {
+            item_id: id.clone(),
+            to: Location::OnMachine {
+                machine: machine.clone(),
+                mount: MachineMount::WorkArea { x_mm: 100.0, y_mm: 80.0, yaw_deg: 0.0 },
+            },
+        }]);
+        let grip = |tag: &str| batch(tag, vec![Command::SetHold { item_id: stock.clone(), hold: Hold::Chucked }]);
+        e.apply(&fit(&stock), None).expect("stock");
+        assert!(e.apply(&grip("three"), None).is_err());
+        e.apply(&fit(&chuck), None).expect("swap chuck");
+        e.apply(&grip("four"), None).expect("grip");
+        e.apply(&fit(&key), None).expect("insert key");
+        assert!(e.apply(&batch("power", vec![Command::SetPower { item_id: machine, on: true }]), None).is_err());
+    }
 }

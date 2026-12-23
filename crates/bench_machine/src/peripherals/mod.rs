@@ -171,7 +171,11 @@ impl Machine {
     pub(crate) fn advance_peripherals(&mut self, time: SimTime) {
         for (model, state) in self.models.iter_mut().zip(self.state.peripherals.iter_mut()) {
             model.advance(time);
-            copy_model_state(&mut state.data, model.snapshot());
+            // The drawbar changes on pin events or motor steps. A clock tick must not
+            // replace the motor position with the unused pin model's power-on value.
+            if !matches!(state.data, PeripheralData::ToolChanger { .. }) {
+                copy_model_state(&mut state.data, model.snapshot());
+            }
         }
     }
 

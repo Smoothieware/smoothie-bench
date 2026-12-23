@@ -71,7 +71,7 @@ impl Simulation {
         let window = self.flow.state().window_us.max(1);
         let blocked = self.failed.is_some() || self.compatibility_blocked();
         if self.speed_clock.is_none()
-            && !self.paused
+            && !self.paused()
             && !held
             && !blocked
             && self
@@ -107,6 +107,26 @@ impl Simulation {
                 .into_iter()
                 .chain(track.endstop_edges.iter().map(|(edge, _)| edge.at.0))
                 .min();
+            let turns = self.machine.as_ref().and_then(|machine| machine.work_turns(bench_types::SimTime(track.granted_us)));
+            // End the grant at the next index crossing. A fixed sampling period
+            // quantizes the firmware's reciprocal-period RPM measurement.
+            let board_window = if let (Some(machine), Some(now)) = (&self.machine, turns) {
+                let at = |dt| machine.work_turns(bench_types::SimTime(track.granted_us + dt)).unwrap_or(now);
+                let mut high = board_window.min(10_000);
+                let next = at(high);
+                if (next - now).abs() < 1e-8 {
+                    board_window.min(25_000)
+                } else {
+                    if next.floor() != now.floor() {
+                        let mut low = 0;
+                        while high > low + 1 {
+                            let mid = (low + high) / 2;
+                            if at(mid).floor() == now.floor() { low = mid; } else { high = mid; }
+                        }
+                    }
+                    high
+                }
+            } else { board_window };
             let playback_cap = track
                 .step_target_us
                 .or_else(|| self.speed_clock.map(|clock| clock.cap(wall_now_us, board_window)));
@@ -114,10 +134,10 @@ impl Simulation {
                 reported_at_us: track.reported_at_us,
                 granted_us: track.granted_us,
                 board_ready: track.phase == BoardPhase::Running && !blocked,
-                paused: held || (self.paused && track.step_target_us.is_none()),
+                paused: held || ((self.paused || self.quiesced) && track.step_target_us.is_none()),
                 pending_override_us,
                 speed_cap_us: playback_cap,
-                clock_step_min_us: if track.step_target_us.is_some() { 0 } else { crate::pace::MIN_CLOCK_STEP_US },
+                clock_step_min_us: if track.step_target_us.is_some() || turns.is_some() { 0 } else { crate::pace::MIN_CLOCK_STEP_US },
             };
             if let Some(limit) = (PacePolicy { window_us: board_window }).next_grant(&inputs) {
                 track.granted_us = limit;
@@ -135,6 +155,13 @@ impl Simulation {
                         token: cycle.token,
                     });
                     cycle.ready = true;
+                }
+                if let Some(turns) = turns {
+                    // PI5, 1000 pulses/rev, four quadrature transitions per pulse.
+                    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+                    let sample = ReturnOp::Encoder(133, (turns * 4000.0).floor().rem_euclid(65536.0) as u32,
+                        turns.floor().rem_euclid(4294967296.0) as u32);
+                    pending.push(sample);
                 }
                 pending.push(ReturnOp::Grant(limit));
             }
@@ -189,7 +216,8 @@ impl Simulation {
             budget_ratio: load.budget_ratio,
             critical_refine_late: load.refine_late,
             probe_pending,
-            user_paused: self.paused && !self.is_live_stepping(),
+            probe_feed_um_s: self.boards.iter().find_map(|board| board.probe_cycle.map(|cycle| cycle.feed_um_s)).unwrap_or(0),
+            user_paused: self.paused() && !self.is_live_stepping(),
             compatibility_blocked: self.failed.is_some() || self.compatibility_blocked(),
             simulator_recovering: false,
             dropped_records: self.boards.iter().map(|t| t.dropped).sum(),

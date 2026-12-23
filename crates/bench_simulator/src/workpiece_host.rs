@@ -7,6 +7,8 @@
 //! M3 report).
 mod checkpoint;
 mod cutouts;
+mod inspect;
+mod milling_removal;
 mod obstacles;
 mod report;
 mod setup;
@@ -53,6 +55,8 @@ pub struct WorkpieceHost {
     /// Fixtures in the part frame, and the segment-frame origin they were last handed to the processes for.
     fixtures: (Vec<FixtureBox>, Option<DVec3>),
     pause_requested: bool,
+    /// Collision evidence of the warnings returned since the last `take_collisions`, in the part frame.
+    collisions: Vec<bench_types::warning::CollisionEvidence>,
     /// Extruders of the machine definition (one extrusion process each).
     extruders: Vec<ExtruderSetup>,
     lasers: Vec<bench_processes::LaserParams>,
@@ -80,6 +84,7 @@ struct Active {
     initial_volume_mm3: f64,
     removed_mm3: f64,
     added_mm3: f64,
+    milling: milling_removal::MillingRemoval,
     /// The workshop said nothing holds the stock down.
     is_unheld: bool,
     /// The unheld warning was raised since the stock was last reported unheld.
@@ -109,6 +114,7 @@ impl WorkpieceHost {
             params,
             fixtures: (Vec::new(), None),
             pause_requested: false,
+            collisions: Vec::new(),
             extruders: Vec::new(),
             lasers: Vec::new(),
             cutouts: cutouts::Cutouts::default(),
@@ -156,6 +162,7 @@ impl WorkpieceHost {
         self.epoch += 1;
         let initial_volume_mm3 = wp.volume().total_mm3;
         let checksum = (wp.version(), wp.checksum(), None);
+        self.fit_lathe(&[]);
         self.workpiece = Some(Active {
             request,
             wp,
@@ -165,6 +172,7 @@ impl WorkpieceHost {
             is_unheld: false,
             has_warned_unheld: false,
             added_mm3: 0.0,
+            milling: milling_removal::MillingRemoval::baseline(&self.dispatcher),
             checksum,
             summarised: 0,
         });
@@ -234,6 +242,17 @@ impl WorkpieceHost {
         let Some(active) = self.workpiece.as_mut().filter(|active| active.request.id == id) else {
             return Err(not_found(id));
         };
+        if let Some(fittings) = &patch.lathe_fittings {
+            if patch.name.is_some() || patch.origin_in_machine_mm.is_some() || patch.orientation_deg.is_some() {
+                return Err(invalid("change lathe fittings separately from stock geometry".to_owned()));
+            }
+            if let Some(is_held) = patch.is_held {
+                active.is_unheld = !is_held;
+                active.has_warned_unheld &= !is_held;
+            }
+            self.fit_lathe(fittings);
+            return Ok(());
+        }
         if let Some(is_held) = patch.is_held {
             active.is_unheld = !is_held;
             active.has_warned_unheld &= !is_held;
@@ -356,6 +375,9 @@ impl WorkpieceHost {
         }
         let before = active.wp.version();
         let mut result = self.dispatcher.flush(&mut active.wp);
+        active.milling.observe(&self.dispatcher);
+        let origin = DVec3::from_array(active.request.origin_in_machine_mm);
+        self.collisions.extend(obstacles::part_frame(&mut result.collisions, origin));
         let removed: f64 = result.reports.iter().map(|report| report.removed_volume_mm3).sum();
         active.removed_mm3 += removed;
         active.added_mm3 += result.reports.iter().map(|report| report.added_volume_mm3).sum::<f64>();
@@ -395,36 +417,41 @@ impl WorkpieceHost {
         }
         let Some(active) = &mut self.workpiece else {
             for segment in segments {
-                let result = self.dispatcher.on_segment(segment, None);
+                let mut result = self.dispatcher.on_segment(segment, None);
                 self.pause_requested |= result.pause;
+                self.collisions.extend(obstacles::part_frame(&mut result.collisions, origin));
                 warnings.extend(result.warnings);
                 facts.extend(result.facts);
             }
             return (warnings, facts);
         };
         self.dispatcher.set_part_origin(origin);
-        let locals: Vec<ToolMotionSegment> = segments
-            .iter()
-            .map(|segment| {
-                let mut local = segment.clone();
+        // A stock at the machine origin already uses the incoming coordinates. Borrow the
+        // batch there so even single-segment events avoid cloning tools and extruder data.
+        let mut locals = std::borrow::Cow::Borrowed(segments);
+        if origin != DVec3::ZERO {
+            for local in locals.to_mut() {
                 local.from.translation -= origin;
                 local.to.translation -= origin;
-                local
-            })
-            .collect();
+            }
+        }
         let before = active.wp.version();
         let results = if hold {
             self.dispatcher.on_segments_held(&locals, Some(&mut active.wp), probe_active)
         } else {
             self.dispatcher.on_segments(&locals, Some(&mut active.wp), probe_active)
         };
-        for ((segment, local), mut result) in segments.iter().zip(&locals).zip(results) {
+        if active.wp.version() != before {
+            active.milling.observe(&self.dispatcher);
+        }
+        for ((segment, local), mut result) in segments.iter().zip(locals.iter()).zip(results) {
             let Some(active) = self.workpiece.as_mut() else { break };
             for report in &result.reports {
                 active.removed_mm3 += report.removed_volume_mm3;
                 active.added_mm3 += report.added_volume_mm3;
             }
             self.pause_requested |= result.pause;
+            self.collisions.extend(obstacles::part_frame(&mut result.collisions, origin));
             self.sim_time = segment.t1;
             let removed: f64 = result.reports.iter().map(|report| report.removed_volume_mm3).sum();
             active.removed_mm3 += self.cutouts.after(segment, removed, &mut active.wp);

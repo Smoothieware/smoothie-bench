@@ -70,6 +70,7 @@ impl SessionWarning {
                 | BOARD_UNSUPPORTED_UART
                 | BOARD_UNSUPPORTED_USB
                 | FASTBOARD_UNSUPPORTED_COMMAND
+                | MAKERA_FAST_UNSUPPORTED
         );
         Self { warning_id, sim_time_us, code, severity, subject, message, context, is_unsupported_notice }
     }
@@ -87,6 +88,41 @@ pub struct WarningContext {
     pub tool_id: Option<String>,
     /// Position in the machine frame, in mm.
     pub position_mm: Option<[f64; 3]>,
+    /// Where and with what a collision happened (collision codes only).
+    // No `skip_serializing_if`: checkpoints store warnings with postcard, which needs every field.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub collision: Option<Box<CollisionEvidence>>,
+}
+
+/// How a collision position was obtained (plan improve-6 section 6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../shared-types/generated/")]
+#[serde(rename_all = "snake_case")]
+pub enum CollisionLocation {
+    /// A witness point the producing process verified on both bodies.
+    Contact,
+    /// The detection was a yes or no test: the point is the tool tip when it was detected, not the contact.
+    ToolTipAtDetection,
+}
+
+/// The evidence a process attaches where it establishes a collision.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../shared-types/generated/")]
+pub struct CollisionEvidence {
+    /// The body that was hit: `material` for the stock, `the table`, or a fixture id.
+    pub body: String,
+    /// The tool involved.
+    pub tool_id: String,
+    /// The part of the tool involved: `shank`, `holder` or `tool`.
+    pub tool_part: String,
+    /// Motion segment during which it was detected (decimal, it can exceed 2^53).
+    pub segment_id: String,
+    /// The point in the part frame (stock coordinates plus stock origin), in mm; `None` when its frame is
+    /// unknown, so only the text and time are kept.
+    pub part_position_mm: Option<[f64; 3]>,
+    /// What the point means.
+    pub location: CollisionLocation,
 }
 
 /// One page of retained session warning occurrences.
@@ -176,6 +212,7 @@ warning_codes! {
     BOARD_UNSUPPORTED_USB = "board.unsupported_usb", Info;
     BOARD_FIRMWARE_ERROR = "board.firmware_error", Caution;
     BOARD_RESTART_REQUIRED = "board.restart_required", Info;
+    MAKERA_FAST_UNSUPPORTED = "makera.fast_unsupported", Caution;
     FASTBOARD_UNSUPPORTED_COMMAND = "fastboard.unsupported_command", Caution;
     SERVER_RENDER_UNAVAILABLE = "server.render_unavailable", Info;
     RENDER_DEVICE_LOST = "render.device_lost", Caution;

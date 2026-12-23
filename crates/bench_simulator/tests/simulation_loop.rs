@@ -224,6 +224,8 @@ fn run(sim: &mut Simulation, items: &mut VecDeque<PipelineItem>, sink: &mut Reco
 mod probe_geometry;
 #[path = "simulation/probe_lockstep.rs"]
 mod probe_lockstep;
+#[path = "simulation/probe_inspection.rs"]
+mod probe_inspection;
 
 #[test]
 fn square_fixture_replays_to_the_firmware_positions() {

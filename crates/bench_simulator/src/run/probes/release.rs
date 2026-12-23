@@ -34,6 +34,21 @@ impl Motion<'_> {
         if travel == 0.0 || first == 1.0 {
             return Ok(None);
         }
+        // At exact tangency no smaller ball can prove overlap. A fixed
+        // material point inside both endpoint balls also belongs to every
+        // ball between them, since the centre translates along a segment.
+        if let Volume::Ball(radius) = sensor.volume {
+            if !sensor.setter {
+                if let Some(hit) = scene.stock_hit(sensor, self.end, margin)? {
+                    let limit = radius + margin + 1e-9;
+                    if hit.point.distance(first_pose.centre) <= limit
+                        && hit.point.distance(self.end.centre) <= limit
+                    {
+                        return Ok(None);
+                    }
+                }
+            }
+        }
         let mut clear = (!present(self.end, 1.0)?).then_some(1.0);
         let mut ambiguous = None;
         let mut pending = vec![(first, 1.0)];

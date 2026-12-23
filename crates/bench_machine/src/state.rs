@@ -348,6 +348,15 @@ pub struct MachineState {
     pub peripherals: Vec<PeripheralState>,
     /// Tool number from the last `M6 T` record.
     pub selected_tool_number: Option<i16>,
+    /// One-based workshop pocket of the loaded assembly, rebuilt from the changer checkpoint.
+    #[serde(skip)]
+    pub loaded_slot: Option<u16>,
+    /// Physical inventory reconstructed from pocket ownership.
+    #[serde(skip)]
+    pub assemblies: Vec<bench_types::snapshot::ToolAssemblyView>,
+    /// Normalized stroke, 0 at clamp and 1 at full release.
+    #[serde(skip)]
+    pub drawbar_fraction: f64,
     /// Pick and place parts.
     pub parts: crate::pnp::PartsState,
     /// Tool in use (set by the tool changer model, M9; the default tool until then).

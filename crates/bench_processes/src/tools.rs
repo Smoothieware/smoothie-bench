@@ -19,7 +19,7 @@ impl ToolShape for ToolDefinition {
         let cut = self.flute_length_mm.max(0.0);
         let total = self.length_mm.max(cut);
         Some(match self.kind {
-            ToolKind::Endmill | ToolKind::FaceMill => ToolProfile::flat(d, cut, shank, total),
+            ToolKind::Turning | ToolKind::Endmill | ToolKind::FaceMill => ToolProfile::flat(d, cut, shank, total),
             ToolKind::BallEndmill => ToolProfile::ball(d, cut, shank, total, chord_error_mm),
             ToolKind::BullnoseEndmill => {
                 ToolProfile::bull_nose(d, self.corner_radius_mm, cut, shank, total, chord_error_mm)

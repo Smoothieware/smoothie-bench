@@ -7,7 +7,7 @@ use bench_machine::state::{PeripheralData, SnapshotOutcome};
 use bench_machine::MachineState;
 use bench_types::snapshot::SnapshotCounters;
 use bench_types::snapshot::{
-    ActuatorView, AxisView, FeederView, FullStateCheckView, InputView, MachineStateView, PartsView,
+    ActuatorView, AxisView, FeederView, FullStateCheckView, HeaterView, InputView, MachineStateView, PartsView,
     PeripheralView, PlacedPartView, SensorView, SpindleView, ToolView,
 };
 use bench_types::warning::{default_severity, SessionWarning, WarningContext, WarningJournal};
@@ -301,6 +301,8 @@ pub fn machine_view(definition: &MachineDefinition, state: &MachineState) -> Mac
             axis: [axis.x, axis.y, axis.z],
             active_tool: state.active_tool.as_ref().map(|t| t.as_str().to_owned()),
             selected_tool_number: state.selected_tool_number,
+            loaded_slot: state.loaded_slot,
+            assemblies: state.assemblies.clone(),
         },
         pose_valid: state.pose_valid,
         endstops: state
@@ -330,6 +332,13 @@ pub fn machine_view(definition: &MachineDefinition, state: &MachineState) -> Mac
             .iter()
             .map(|p| {
                 let mut view = peripheral_view(&p.peripheral_id, &p.data);
+                if matches!(p.data, PeripheralData::ToolChanger { .. }) && definition.peripherals.iter().any(|device| {
+                    matches!(device, bench_config::definition::PeripheralDefinition::ToolChanger(rack)
+                        if rack.peripheral_id == p.peripheral_id && rack.fork.is_some() && rack.drawbar_pin.is_some())
+                }) {
+                    view.value = state.drawbar_fraction;
+                    view.is_on = state.drawbar_fraction == 1.0;
+                }
                 if matches!(p.data, PeripheralData::Gripper { .. }) {
                     view.detail = gripper_detail(&p.peripheral_id, &state.parts);
                 }
@@ -426,7 +435,14 @@ fn peripheral_view(id: &str, data: &PeripheralData) -> PeripheralView {
         }),
         _ => None,
     };
-    PeripheralView { peripheral_id: id.to_owned(), kind: kind.to_owned(), is_on, value, detail, spindle }
+    let heater = match data {
+        PeripheralData::Heater { celsius, reported, target_known, .. } => Some(HeaterView {
+            actual_c: reported.then_some(*celsius),
+            target_c: *target_known,
+        }),
+        _ => None,
+    };
+    PeripheralView { peripheral_id: id.to_owned(), kind: kind.to_owned(), is_on, value, detail, spindle, heater }
 }
 
 /// Wall clock in milliseconds since the Unix epoch.
@@ -482,6 +498,21 @@ mod tests {
             severity: WarningSeverity::Caution,
             subject: Some(subject.into()),
             message: message.into(),
+        }
+    }
+
+    #[test]
+    fn heater_distinguishes_unreported_and_zero() {
+        for reported in [false, true] {
+            let data = PeripheralData::Heater {
+                celsius: 0.0,
+                target_known: Some(60.0),
+                level: 0.0,
+                reported,
+            };
+            let view = peripheral_view("bed", &data);
+            assert_eq!(view.heater, Some(HeaterView { actual_c: reported.then_some(0.0), target_c: Some(60.0) }));
+            assert_eq!(view.spindle, None);
         }
     }
 

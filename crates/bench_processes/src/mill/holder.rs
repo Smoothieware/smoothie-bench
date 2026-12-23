@@ -77,36 +77,57 @@ pub fn holder_hits(workpiece: &dyn WorkpieceQuery, tool: &ToolDefinition, poses:
     cylinder_hits(workpiece, poses, tool.length_mm, diameter, length)
 }
 
-/// The body the tool hits among the table and the fixtures at `start` or `end`, if any.
+/// What a tool hit among the table and the fixtures.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FixtureHit {
+    /// `the table` or the workholding id.
+    pub body: String,
+    /// `tool` (flutes and shank) or `holder`.
+    pub tool_part: &'static str,
+    /// A point that lies in both bodies, in the stock frame; `None` for a tilted tool, which the upright box test
+    /// cannot place.
+    pub contact: Option<DVec3>,
+}
+
+/// What the tool hits among the table and the fixtures at `start` or `end`, if anything.
 pub fn fixture_hit(
     workpiece: &dyn WorkpieceQuery,
     tool: &ToolDefinition,
     (start, end): (Pose, Pose),
     fixtures: &[FixtureBox],
     table: bool,
-) -> Option<String> {
+) -> Option<FixtureHit> {
     let radius = 0.5 * tool.diameter_mm;
     for pose in [start, end] {
         let tip = pose.position;
+        let upright = pose.axis.z > 0.999;
         if let (true, Some((lo, hi))) = (table, workpiece.bounds()) {
             let over = tip.x > lo.x - radius
                 && tip.x < hi.x + radius
                 && tip.y > lo.y - radius
                 && tip.y < hi.y + radius;
             if over && tip.z < lo.z - CLEARANCE_MM {
-                return Some("the table".into());
+                // The tool's axis passes through the table's surface here.
+                let contact = upright.then(|| DVec3::new(tip.x, tip.y, lo.z));
+                return Some(FixtureHit { body: "the table".into(), tool_part: "tool", contact });
             }
         }
         let holder_radius = 0.5 * tool.holder_diameter_mm.unwrap_or(0.0);
         let top = tool.length_mm + tool.holder_length_mm.unwrap_or(0.0);
         for body in fixtures {
+            // The lowest point of the cylinder's overlap with the box, on the side of the box nearest to its axis.
             let touches = |r: f64, z0: f64, z1: f64| {
-                let dx = tip.x - tip.x.clamp(body.min.x, body.max.x);
-                let dy = tip.y - tip.y.clamp(body.min.y, body.max.y);
-                dx * dx + dy * dy < r * r && tip.z + z0 < body.max.z && tip.z + z1 > body.min.z
+                let x = tip.x.clamp(body.min.x, body.max.x);
+                let y = tip.y.clamp(body.min.y, body.max.y);
+                let (dx, dy) = (tip.x - x, tip.y - y);
+                let hit = dx * dx + dy * dy < r * r && tip.z + z0 < body.max.z && tip.z + z1 > body.min.z;
+                hit.then(|| DVec3::new(x, y, (tip.z + z0).max(body.min.z)))
             };
-            if touches(radius, 0.0, tool.length_mm) || touches(holder_radius, tool.length_mm, top) {
-                return Some(body.id.clone());
+            let hit = touches(radius, 0.0, tool.length_mm)
+                .map(|point| ("tool", point))
+                .or_else(|| touches(holder_radius, tool.length_mm, top).map(|point| ("holder", point)));
+            if let Some((tool_part, point)) = hit {
+                return Some(FixtureHit { body: body.id.clone(), tool_part, contact: upright.then_some(point) });
             }
         }
     }

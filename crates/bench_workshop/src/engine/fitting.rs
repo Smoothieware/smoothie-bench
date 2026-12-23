@@ -24,7 +24,8 @@ pub(super) fn missing_fitting(shop: &Workshop, machine: &ItemId) -> Option<Strin
         Some("WKS_NO_FILAMENT: no filament spool is on the printer.".into())
     } else if (is("mill") || is("router"))
         && !fitted(&|e, mount| {
-            e.kind == catalogue::EntryKind::Tool && matches!(mount, crate::model::MachineMount::ToolMount)
+            use crate::model::MachineMount::{ChangerSlot, ToolMount};
+            e.kind == catalogue::EntryKind::Tool && matches!(mount, ToolMount | ChangerSlot { .. })
         })
     {
         Some("WKS_NO_TOOL: no cutter is in the tool holder.".into())

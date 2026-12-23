@@ -235,6 +235,20 @@ pub struct PeripheralView {
     #[serde(default)]
     #[ts(optional = nullable)]
     pub spindle: Option<SpindleView>,
+    /// Heater readings with independent validity for temperature and target.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub heater: Option<HeaterView>,
+}
+
+/// Missing measurements are distinct from a real reading of zero degrees.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../shared-types/generated/")]
+pub struct HeaterView {
+    /// Last measured temperature in degrees Celsius, once reported.
+    pub actual_c: Option<f32>,
+    /// Requested setpoint in degrees Celsius, when reported.
+    pub target_c: Option<f32>,
 }
 
 /// The commanded side of a spindle. `PeripheralView::value` stays the actual speed.
@@ -247,6 +261,39 @@ pub struct SpindleView {
     pub clockwise: bool,
     /// True once the actual speed allows cutting.
     pub cutting_ready: bool,
+}
+
+/// A single physical owner for each identified rack assembly.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../shared-types/generated/")]
+#[serde(rename_all = "snake_case")]
+pub enum AssemblyOwner {
+    /// Supported by the home pocket.
+    Pocket,
+    /// Retained in the spindle.
+    Spindle,
+    /// Released without support. Coordinates are the release point in machine mm.
+    Dropped([f64; 3]),
+}
+
+/// A fitted tool in a fixed-pocket rack.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export, export_to = "../../../shared-types/generated/")]
+pub struct ToolAssemblyView {
+    /// Stable assembly identity.
+    pub assembly_id: String,
+    /// Workshop purchase, absent on standalone machines.
+    pub workshop_item_id: Option<String>,
+    /// Library cutter or probe model.
+    pub tool_id: String,
+    /// Stable home pocket.
+    pub slot_id: String,
+    /// Changer that owns the home pocket.
+    pub changer_id: String,
+    /// Spindle served by this changer.
+    pub spindle_id: String,
+    /// Current mechanical support.
+    pub owner: AssemblyOwner,
 }
 
 /// Tool pose summary.
@@ -267,6 +314,12 @@ pub struct ToolView {
     pub active_tool: Option<String>,
     /// Tool number the firmware selected.
     pub selected_tool_number: Option<i16>,
+    /// One-based pocket that supplied the spindle, independent of the requested tool.
+    #[serde(default)]
+    pub loaded_slot: Option<u16>,
+    /// Physical inventory for identified rack fittings.
+    #[serde(default)]
+    pub assemblies: Vec<ToolAssemblyView>,
 }
 
 /// Last comparison of the model with a firmware full-state record.

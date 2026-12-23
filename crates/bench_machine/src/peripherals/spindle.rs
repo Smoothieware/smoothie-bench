@@ -14,6 +14,9 @@ pub const CUTTING_READY_FRACTION: f64 = 0.9;
 /// The spindle speed as a function of time since the last command (closed form, no integration).
 #[derive(Debug, Clone, Copy, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct SpindleCurve {
+    /// Accumulated signed revolutions at the last speed change.
+    #[serde(default)]
+    pub reference_turns: f64,
     /// Speed at `reference_time`, rpm.
     pub reference_rpm: f64,
     /// Time of the last command.
@@ -27,6 +30,15 @@ pub struct SpindleCurve {
 }
 
 impl SpindleCurve {
+    /// Integral of the same exponential used for measured speed, in revolutions.
+    #[must_use]
+    pub fn turns_at(&self, time: SimTime) -> f64 {
+        #[allow(clippy::cast_precision_loss)]
+        let dt = time.saturating_since(self.reference_time).0 as f64;
+        let area = self.target_rpm * dt + self.tau_us * (self.reference_rpm - self.rpm_at(time));
+        self.reference_turns + if self.counterclockwise { -area } else { area } / 60_000_000.0
+    }
+
     /// Speed at `time`; times before the reference give the reference speed.
     #[must_use]
     pub fn rpm_at(&self, time: SimTime) -> f64 {
@@ -92,6 +104,7 @@ impl SpindleModel {
     /// Re-bases the lag at `now` and aims at the speed implied by `on` and `commanded_rpm`.
     fn retarget(&mut self, now: SimTime) {
         let now = now.max(self.curve.reference_time);
+        self.curve.reference_turns = self.curve.turns_at(now);
         self.curve.reference_rpm = self.curve.rpm_at(now);
         self.curve.reference_time = now;
         self.curve.target_rpm = if self.on { self.commanded_rpm } else { 0.0 };

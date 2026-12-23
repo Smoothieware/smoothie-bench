@@ -80,9 +80,9 @@ impl Move {
         Self { tool, from, to, micros: 1_000_000, counterclockwise: false }
     }
 
-    fn run(&self, d: &mut Dispatcher, wp: &mut TriDexelWorkpiece) -> (Vec<String>, bool) {
+    fn segment(&self) -> ToolMotionSegment {
         let at = |p: [f64; 3]| Isometry3 { rotation: DQuat::IDENTITY, translation: DVec3::from_array(p) };
-        let segment = ToolMotionSegment {
+        ToolMotionSegment {
             id: 1,
             t0: SimTime(0),
             t1: SimTime(self.micros),
@@ -92,8 +92,10 @@ impl Move {
             to_machine: at(self.to),
             kind: SegmentKind::Feed,
             tool: Some(ToolId::new(self.tool)),
+            assembly_id: None,
             spindle_rpm: 10_000.0,
             spindle_target_rpm: 10_000.0,
+            spindle_turns: [0.0; 2],
             spindle_command_time: SimTime(0),
             spindle_counterclockwise: self.counterclockwise,
             extruder_rate_mm_s: empty(),
@@ -103,8 +105,11 @@ impl Move {
             hotend_c: empty(),
             bed_c: None,
             max_deviation_mm: 0.0,
-        };
-        let result = d.on_segment(&segment, Some(wp));
+        }
+    }
+
+    fn run(&self, d: &mut Dispatcher, wp: &mut TriDexelWorkpiece) -> (Vec<String>, bool) {
+        let result = d.on_segment(&self.segment(), Some(wp));
         (result.warnings.into_iter().map(|w| w.code).collect(), result.pause)
     }
 }
@@ -133,6 +138,52 @@ fn shank_and_holder_in_material_warn_and_pause_when_asked() {
     // 15 mm deep: the holder starts 3 mm under the surface.
     let (codes, _) = Move::new("em", [20.0, 30.0, 25.0], [20.0, 30.0, 5.0]).run(&mut d, &mut wp);
     assert!(has(&codes, "MILL_HOLDER_COLLISION"), "{codes:?}");
+}
+
+#[test]
+fn each_collision_occurrence_carries_its_tool_body_and_detection_position() {
+    use bench_types::warning::CollisionLocation;
+    let (mut wp, mut d) = (block(), mill(|_| {}));
+    let segment = Move::new("em", [-5.0, 10.0, 12.0], [10.0, 10.0, 12.0]);
+    let run = |d: &mut Dispatcher, wp: &mut TriDexelWorkpiece| d.on_segment(&segment.segment(), Some(wp));
+    let first = run(&mut d, &mut wp);
+    assert_eq!(first.collisions.len(), 1, "{:?}", first.collisions);
+    let evidence = &first.collisions[0];
+    assert_eq!((evidence.tool_id.as_str(), evidence.tool_part.as_str()), ("em", "shank"));
+    assert_eq!(evidence.body, "material");
+    assert_eq!(evidence.segment_id, "1");
+    assert_eq!(evidence.part_position_mm, Some([10.0, 10.0, 12.0]));
+    // Only the tool position is known, so it is never presented as the contact point.
+    assert_eq!(evidence.location, CollisionLocation::ToolTipAtDetection);
+    // A latched (continuing) collision is the same occurrence: no new evidence.
+    assert!(run(&mut d, &mut wp).collisions.is_empty());
+}
+
+#[test]
+fn holder_table_and_fixture_collisions_name_the_body_they_hit() {
+    use bench_types::warning::CollisionLocation;
+    let mut wp = block();
+    let vise = FixtureBox {
+        id: "vise".into(),
+        min: DVec3::new(50.0, 0.0, 0.0),
+        max: DVec3::new(60.0, 40.0, 25.0),
+    };
+    use CollisionLocation::{Contact, ToolTipAtDetection};
+    // The stock answers yes or no, so its marker is the tool tip. The table (Z 0) and the vise box (X 50 to 60)
+    // give a point of their own surface that lies inside the tool.
+    let cases = [
+        ([20.0, 30.0, 25.0], [20.0, 30.0, 5.0], "holder", "material", [20.0, 30.0, 5.0], ToolTipAtDetection),
+        ([-5.0, 10.0, -1.0], [2.0, 10.0, -1.0], "tool", "the table", [2.0, 10.0, 0.0], Contact),
+        ([45.0, 10.0, 22.0], [48.0, 10.0, 22.0], "tool", "vise", [50.0, 10.0, 22.0], Contact),
+    ];
+    for (from, to, part, body, point, location) in cases {
+        let mut d = mill(|p| p.table = body == "the table");
+        d.set_fixtures(std::slice::from_ref(&vise));
+        let found = d.on_segment(&Move::new("em", from, to).segment(), Some(&mut wp)).collisions;
+        let evidence = found.iter().find(|e| e.tool_part == part && e.body == body);
+        let evidence = evidence.unwrap_or_else(|| panic!("{part} against {body}: {found:?}"));
+        assert_eq!((evidence.part_position_mm, evidence.location), (Some(point), location), "{body}");
+    }
 }
 
 #[test]

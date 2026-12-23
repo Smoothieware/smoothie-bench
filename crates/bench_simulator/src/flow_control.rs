@@ -15,6 +15,8 @@ use std::collections::{BTreeMap, VecDeque};
 pub const TICK_MS: u64 = 100;
 /// Shortest Held period, ms.
 pub const MIN_HELD_MS: u64 = 300;
+/// Furthest a probing tool may travel within one grant window near contact, µm (20 mm/s for the default 50 µs).
+const PROBE_TRAVEL_UM: u64 = 1;
 /// Held entries per minute above which `FLOW_HELD_REPEATED` is raised.
 pub const HELD_REPEAT_LIMIT: usize = 10;
 /// Flow periods kept for `GET .../resolution`.
@@ -132,6 +134,8 @@ pub struct LoadSample {
     pub critical_refine_late: bool,
     /// Probe lockstep engaged (Part B).
     pub probe_pending: bool,
+    /// Feed of the pending probing move, µm/s (0 when unknown).
+    pub probe_feed_um_s: u32,
     /// The user paused playback.
     pub user_paused: bool,
     /// A blocking compatibility finding in strict mode.
@@ -471,7 +475,11 @@ impl FlowControl {
         }
         let window_us = match kind {
             FlowStateKind::Held => 0,
-            _ if s.probe_pending => self.cfg.probe_window_us.min(self.window_us.max(1)),
+            _ if s.probe_pending => {
+                // A slow approach may run longer windows and still move under [`PROBE_TRAVEL_UM`] in each.
+                let by_travel = (PROBE_TRAVEL_UM * 1_000_000).checked_div(u64::from(s.probe_feed_um_s)).unwrap_or(0);
+                self.cfg.probe_window_us.max(by_travel).min(self.window_us.max(1))
+            }
             _ => self.window_us.max(1),
         };
         let flow = FlowState {

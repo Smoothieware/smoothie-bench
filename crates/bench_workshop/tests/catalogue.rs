@@ -53,6 +53,8 @@ fn every_entry_is_complete_and_places_somewhere() {
 fn machine_templates_exist() {
     let known = [
         "mill_3axis_300",
+        "lathe_desktop",
+        "lathe_bench",
         "corexy_printer_250",
         "delta_printer_r120",
         "router_1300",
@@ -82,6 +84,12 @@ fn machine_templates_exist() {
         "ultimaker_s5",
         "prusa_core_one",
         "prusa_mk4s",
+        "makera_carvera",
+        "makera_carvera_air",
+        "makera_z1",
+        "makera_z1_pro",
+        "makera_a1s",
+        "makera_a1s_atc",
     ];
     for e in catalogue::entries().iter().filter_map(|e| e.machine.as_ref()) {
         assert!(known.contains(&e.template.as_str()), "unknown template {}", e.template);
@@ -156,24 +164,25 @@ fn support_levels_carry_their_warning() {
     }
 }
 
-/// Lathes and their tooling are shown but never presented as working (plan 24.11).
 #[test]
-fn lathe_entries_are_badged_as_not_simulated() {
+fn lathe_catalogue_has_two_powered_models_and_all_fittings() {
     let lathe: Vec<_> = catalogue::entries().iter().filter(|e| e.category == "lathe").collect();
-    assert!(!lathe.is_empty());
+    assert_eq!(lathe.len(), 30);
+    assert_eq!(lathe.iter().filter(|e| e.machine.is_some()).count(), 2);
+    assert_eq!(lathe.iter().filter(|e| e.sim_tool.is_some()).count(), 14);
     for e in lathe {
-        assert_eq!(e.warning.as_deref(), Some("WKS_NOT_SIMULATED"), "{}", e.id);
-        assert!(e.machine.is_none(), "{} must not be a powered machine", e.id);
+        assert!(matches!(e.support, Support::Rule | Support::Simulated), "{}", e.id);
     }
 }
 
 /// An entry shown as simulated names what the simulator gets from it: a machine, a tool or a material. A printed
-/// part is the one exception: it carries the shape the simulator measured.
+/// part carries the shape the simulator measured, and the tool height sensor becomes a tool setter input of the machine
+/// it is fitted to.
 #[test]
 fn simulated_entries_link_to_the_simulator() {
     let unlinked: Vec<&str> = catalogue::entries()
         .iter()
-        .filter(|e| e.support == Support::Simulated && e.id != "printed_part")
+        .filter(|e| e.support == Support::Simulated && !["printed_part", "tool_height_sensor"].contains(&e.id.as_str()))
         .filter(|e| e.machine.is_none() && e.sim_tool.is_none() && e.material.is_none())
         .map(|e| e.id.as_str())
         .collect();

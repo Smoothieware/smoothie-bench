@@ -751,3 +751,111 @@ class = "standalone"
 shape = "machine"
 color = "#dcdee0"
 accent = "#1a40a0"
+
+[[family]]
+id = "makera_carvera"
+name = "Makera Carvera"
+category = "machines"
+subcategory = "mills"
+blurb = "The Makera Carvera: enclosed desktop CNC with a six-tool changer, wireless probe, laser and 4th axis."
+tags = ["mill", "cnc", "makera", "desktop", "atc", "probe", "laser", "4th axis"]
+kind = "machine"
+size_mm = [646, 460, 347]
+mass_g = 36000
+places = "s"
+support = "simulated"
+template = "makera_carvera"
+class = "desktop"
+shape = "machine"
+color = "#2b2d31"
+accent = "#2f9e8f"
+
+[[family]]
+id = "makera_carvera_air"
+name = "Makera Carvera Air"
+category = "machines"
+subcategory = "mills"
+blurb = "The Makera Carvera Air: compact enclosed desktop CNC with quick manual tool change, probing and laser."
+tags = ["mill", "cnc", "makera", "desktop", "probe", "laser", "4th axis"]
+kind = "machine"
+size_mm = [543, 403, 347]
+mass_g = 24000
+places = "s"
+support = "simulated"
+template = "makera_carvera_air"
+class = "desktop"
+shape = "machine"
+color = "#d8dadd"
+accent = "#2f9e8f"
+
+[[family]]
+id = "makera_z1"
+name = "Makera Z1"
+category = "machines"
+subcategory = "mills"
+blurb = "The Makera Z1: small open-loop enclosed desktop CNC with probing and laser."
+tags = ["mill", "cnc", "makera", "desktop", "probe", "laser"]
+kind = "machine"
+size_mm = [398, 397, 327]
+mass_g = 20000
+places = "s"
+support = "simulated"
+template = "makera_z1"
+class = "desktop"
+shape = "machine"
+color = "#e4e5e7"
+accent = "#f08a24"
+
+[[family]]
+id = "makera_z1_pro"
+name = "Makera Z1 Pro"
+category = "machines"
+subcategory = "mills"
+blurb = "The Makera Z1 Pro: small closed-loop enclosed desktop CNC with probing and laser."
+tags = ["mill", "cnc", "makera", "desktop", "probe", "laser", "closed loop"]
+kind = "machine"
+size_mm = [398, 397, 327]
+mass_g = 21000
+places = "s"
+support = "simulated"
+template = "makera_z1_pro"
+class = "desktop"
+shape = "machine"
+color = "#2b2d31"
+accent = "#f08a24"
+
+[[family]]
+id = "makera_a1s"
+name = "Makera A1S (simulated stand-in)"
+category = "machines"
+subcategory = "mills"
+blurb = "A stand-in for the Makera A1S: no firmware is published for it, so it runs the Carvera Air profile with a 600 W spindle."
+tags = ["mill", "cnc", "makera", "desktop", "stand-in"]
+kind = "machine"
+size_mm = [543, 403, 347]
+mass_g = 40000
+places = "s"
+support = "simulated"
+template = "makera_a1s"
+class = "desktop"
+shape = "machine"
+color = "#3a3d44"
+accent = "#2f9e8f"
+
+[[family]]
+id = "makera_a1s_atc"
+name = "Makera A1S ATC (simulated stand-in)"
+category = "machines"
+subcategory = "mills"
+blurb = "A stand-in for the Makera A1S with tool changer: no firmware is published for it, so it runs the Carvera profile."
+tags = ["mill", "cnc", "makera", "desktop", "stand-in", "atc"]
+kind = "machine"
+size_mm = [543, 328, 347]
+mass_g = 45000
+places = "s"
+support = "simulated"
+template = "makera_a1s_atc"
+class = "desktop"
+shape = "machine"
+color = "#3a3d44"
+accent = "#c8372d"

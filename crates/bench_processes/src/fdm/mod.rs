@@ -510,12 +510,14 @@ impl ExtrusionProcess {
             let token = EditToken {
                 process,
                 segment_id: piece.id,
+                assembly_id: None,
                 tool: piece.tool.clone(),
                 t0: piece.t0,
                 // Applied now: the op log stays in time order.
                 t1: now,
                 path_mm: length,
                 rpm: 0.0,
+                tip_part_mm: None,
             };
             let params = AddParams {
                 material: self.params.material,

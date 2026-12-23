@@ -129,6 +129,9 @@ pub(crate) fn initial_state(
             .collect(),
         parts: crate::pnp::PartsState::new(&def.peripherals),
         selected_tool_number: None,
+        loaded_slot: None,
+        assemblies: Vec::new(),
+        drawbar_fraction: 0.0,
         active_tool: def.tools.first().and_then(|t| t.default_tool.clone()),
         endstops: def
             .endstops

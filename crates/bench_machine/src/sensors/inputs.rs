@@ -114,6 +114,8 @@ impl Machine {
                     InputKind::ServoAlarm { .. } => "servo_alarm".into(),
                     InputKind::DoorClosed => "door_closed".into(),
                     InputKind::Static { .. } => "static".into(),
+                    InputKind::MotorSwitch { .. } => "motor_switch".into(),
+                    InputKind::SlotOccupied { .. } => "slot_occupied".into(),
                 };
                 Some(DrivenInput {
                     board_id: state.board.as_str().into(),

@@ -131,10 +131,21 @@ fn paced_probe_contact(mode: bench_types::api::ProbePacing, feed_um_s: u32) {
     use bench_types::resolution::FlowCause;
     use bench_types::{ActuatorId, PinIndex};
 
-    let mut sim = simulation(mill(), vec![]);
+    let mut def = mill();
+    // The second tip shares the electrical input but is too short to touch
+    // the stock. Exercise both orders of the shared sensors at disarm.
+    if mode == ProbePacing::Lockstep {
+        let mut secondary = def.probes[0].clone();
+        secondary.probe_id = "short_tip".into();
+        secondary.tip = bench_config::definition::ProbeTip::Point;
+        // At 5 mm/s the short tip is outside the 0.5 mm pacing window.
+        def.probes.insert(usize::from(feed_um_s != 5_000), secondary);
+    }
+    let mut sim = simulation(def, vec![]);
     sim.command(&ControlCommand::SetProbePacing(mode), 0).unwrap();
     let lockstep = mode == ProbePacing::Lockstep;
-    let window = if lockstep { 50 } else { GRANT_AHEAD_US };
+    // Lockstep windows move the tool at most 1 µm (`PROBE_TRAVEL_UM`), never shorter than the default 50 µs.
+    let window = if lockstep { 50.max(1_000_000 / u64::from(feed_um_s)) } else { GRANT_AHEAD_US };
     let other_mode = if lockstep { ProbePacing::Lookahead } else { ProbePacing::Lockstep };
     sim.attach("board0", 1);
     let mut sink = Recorder::default();
@@ -211,15 +222,15 @@ fn paced_probe_contact(mode: bench_types::api::ProbePacing, feed_um_s: u32) {
     sim.on_item(PipelineItem::Events(vec![pace_report(0, 1, next)]));
     sim.pace(101_000);
     sim.flush(&mut sink);
-    assert!(sink.0.len() == 2 && is_contact(sink.0[0]) && sink.0[1] == (0, ReturnOp::Grant(next + 50)));
+    assert!(sink.0.len() == 2 && is_contact(sink.0[0]) && sink.0[1] == (0, ReturnOp::Grant(next + window)));
     assert!(!sim.snapshot(Instant::now()).warnings.iter().any(|warning| warning.code == "PROBE_LATE_EDGE"));
 
     sink.0.clear();
-    sim.on_item(PipelineItem::Events(vec![pace_report(0, 1, next + 50), cycle(next + 50, None)]));
+    sim.on_item(PipelineItem::Events(vec![pace_report(0, 1, next + window), cycle(next + window, None)]));
     sim.pace(200_000);
     sim.flush(&mut sink);
     assert_ne!(sim.flow_status().flow.primary, Some(FlowCause::ProbePending));
-    assert!(sink.grants(0)[0] > next + 100, "disarming restores the normal grant window");
+    assert!(sink.grants(0)[0] > next + 2 * window, "disarming restores the normal grant window");
     assert!(!sim.snapshot(Instant::now()).warnings.iter().any(|warning| warning.code == "PROBE_NO_CONTACT"));
 }
 

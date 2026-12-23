@@ -60,17 +60,28 @@ impl Simulation {
         let Some(machine) = self.machine.as_ref().filter(|_| !self.is_replay) else {
             return (false, false, None);
         };
-        let Some(probe) = machine.definition().probes.iter().find(|probe| {
+        // A shared input can close at either sensor. Never grant past a
+        // near contact just because a different sensor was declared first.
+        let mut armed = false;
+        let mut pending = false;
+        let mut forecast = None;
+        for probe in machine.definition().probes.iter().filter(|probe| {
             SensorGeometry::new(probe).is_some()
                 && deployed(probe, &self.boards)
                 && armed_cycle(board, machine, probe).is_some()
-        }) else {
-            return (false, false, None);
-        };
-        let Some(track) = self.probes.get(&probe.probe_id) else { return (true, true, None) };
-        let forecast =
-            track.approach.forecast_us.filter(|&time| track.approach.engaged && time > board.granted_us);
-        (true, track.approach.engaged, forecast)
+        }) {
+            armed = true;
+            let Some(track) = self.probes.get(&probe.probe_id) else { return (true, true, None) };
+            if !track.approach.engaged {
+                continue;
+            }
+            pending = true;
+            let Some(time) = track.approach.forecast_us.filter(|&time| time > board.granted_us) else {
+                return (true, true, None);
+            };
+            forecast = Some(forecast.map_or(time, |old: u64| old.min(time)));
+        }
+        (armed, pending, forecast)
     }
 
     /// Samples every deployed workpiece probe with an active tool or an armed board cycle.
@@ -140,6 +151,20 @@ impl Simulation {
         let obstacle_poses: Vec<_> = obstacles.iter().map(|obstacle| obstacle.shape.pose).collect();
         let mut changes = Vec::new();
         let mut all_warnings = Vec::new();
+        // A setter and a wireless probe can drive the same board input. Capture
+        // completed contacts before set_cycle clears any individual track.
+        let mut contacts = Vec::new();
+        for probe in &machine.definition().probes {
+            let Some(track) = self.probes.get(&probe.probe_id) else { continue };
+            if track.approach.contacted && track.approach.cycle.is_some() {
+                let next = single_board.and_then(|board| {
+                    armed_cycle(board, machine, probe).map(|cycle| (board.generation, cycle.token))
+                });
+                if track.approach.cycle != next {
+                    contacts.push((&probe.input, track.approach.cycle));
+                }
+            }
+        }
         for (probe, state) in machine.definition().probes.iter().zip(&machine.state().probes) {
             let mut warnings = Vec::new();
             let Some(sensor) = SensorGeometry::new(probe) else { continue };
@@ -184,6 +209,7 @@ impl Simulation {
             if missed
                 && is_deployed
                 && old_cycle != track.approach.cycle
+                && !contacts.contains(&(&probe.input, old_cycle))
                 && old_cycle.map(|(generation, _)| generation)
                     == Some(single_board.and_then(|b| b.generation))
             {

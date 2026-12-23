@@ -87,6 +87,7 @@ impl Simulation {
         self.segments.clear();
         self.initial_motion = None;
         self.path.clear();
+        self.part_trace.clear();
         self.warnings.rewind();
         self.timeline = crate::timeline::Timeline::default();
         self.probe_results = super::probes::ProbeLog::default();
@@ -100,6 +101,7 @@ impl Simulation {
     /// (no grants); a valid one builds the machine and makes every board declare again.
     pub fn configure(&mut self, machine_id: &str, generation: u32, definition_json: &str) {
         self.path.clear();
+        self.part_trace.clear();
         self.machine_id = machine_id.into();
         self.generation = generation;
         self.failed = None;
@@ -221,6 +223,7 @@ impl Simulation {
         self.load_collision_meshes();
         self.activate(machine);
         self.path.clear();
+        self.part_trace.clear();
         self.redeclare_all();
         Ok(())
     }

@@ -92,6 +92,7 @@ color = "#d48a2e"
 variants = [
   { v = "Ball end mill 1 mm", sim_tool = "ball_1mm_2f" },
   { v = "Ball end mill 3 mm", sim_tool = "ball_3mm_2f" },
+  { v = "Ball end mill 5 mm", sim_tool = "ball_5mm_2f" },
   { v = "Ball end mill 6 mm", sim_tool = "ball_6mm_2f" },
   { v = "Ball end mill 10 mm", sim_tool = "ball_10mm_2f" },
   { v = "Bull-nose end mill 6 mm", sim_tool = "bullnose_6mm_r1" },

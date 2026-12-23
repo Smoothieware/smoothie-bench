@@ -217,6 +217,20 @@ pub(super) struct Obstacle<'a> {
 
 pub(super) fn obstacles<'a>(machine: &'a Machine, meshes: &'a CollisionMeshes) -> Vec<Obstacle<'a>> {
     let mut shapes = Vec::new();
+    // A tool setter is a solid too: a touch probe in the spindle closes its own switch against it.
+    for probe in &machine.definition().probes {
+        let ProbeTip::Sphere { radius } = probe.tip else { continue };
+        if probe.kind != ProbeKind::ToolSetter {
+            continue;
+        }
+        let Some(placement) = machine.probe_in_part(&probe.probe_id) else { continue };
+        shapes.push(Obstacle {
+            id: &probe.probe_id,
+            link: placement.link,
+            shape: Target::primitive(Primitive::Sphere(radius), placement.pose),
+            conductive: true,
+        });
+    }
     for holder in &machine.definition().workholding {
         let Some(pose) = machine.link_in_part(holder.attached_to.as_str()) else { continue };
         if let Some(shape) = Target::new(&holder.footprint, pose, meshes) {
@@ -468,6 +482,23 @@ impl<'a> Scene<'a, '_> {
                     })
                     .min_by(|a, b| a.0.total_cmp(&b.0))
                     .map(|(_, hit)| hit));
+            }
+        }
+        // A point switch withdrawing from a machined floor still overlaps while
+        // material lies inside its release margin. A ray along the stylus gives
+        // an exact witness even at the boundary between adjacent cutter passes.
+        // A miss cannot exclude a side contact, so retain the full volume query.
+        if matches!(sensor.volume, Volume::Ball(0.0)) && margin > 0.0 {
+            let local = pose.centre - self.stock_origin;
+            if let Some((distance, material)) =
+                stock.first_material_along(local, pose.direction, margin, accepts)?
+            {
+                return Ok(Some(SurfaceHit {
+                    point: pose.centre + pose.direction * distance,
+                    body_id: self.stock_id,
+                    target: None,
+                    material: Some(material),
+                }));
             }
         }
         let origin = SamplePose { centre: pose.centre - self.stock_origin, ..pose };

@@ -32,8 +32,10 @@ fn segment(from: DVec3, to: DVec3) -> ToolMotionSegment {
         to_machine: at(to),
         kind: SegmentKind::Feed,
         tool: Some(ToolId::new("endmill_6mm_2f")),
+        assembly_id: None,
         spindle_rpm: 10_000.0,
         spindle_target_rpm: 10_000.0,
+        spindle_turns: [0.0; 2],
         spindle_command_time: SimTime(0),
         spindle_counterclockwise: false,
         extruder_rate_mm_s: empty(),
@@ -60,7 +62,7 @@ fn a_vise_collision_is_found_in_the_part_frame_with_and_without_a_workpiece_orig
     assert_eq!(boxes.len(), 1);
     assert!((boxes[0].min - DVec3::new(-20.0, -20.0, 80.0)).length() < 1e-9, "{:?}", boxes[0]);
     assert!((boxes[0].max - DVec3::new(20.0, 20.0, 120.0)).length() < 1e-9, "{:?}", boxes[0]);
-    for origin in [None, Some([30.0, -10.0, 0.0])] {
+    for origin in [None, Some([0.0; 3]), Some([30.0, -10.0, 0.0])] {
         let mut host = WorkpieceHost::default();
         host.set_fixtures((boxes.clone(), table));
         if let Some(origin) = origin {

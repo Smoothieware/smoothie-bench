@@ -373,22 +373,22 @@ impl WorkshopEngine {
         let mut working = self.shop.clone();
         let mut changed = Vec::new();
         let result = batch.commands.iter().try_for_each(|c| apply_one(&mut working, c, &mut changed));
-        // Whatever lost its support in this batch falls.
-        crate::gravity::settle(&mut working, &mut changed);
         let reply = result.map(|()| {
+            // Only committed batches can leave items unsupported.
+            crate::gravity::settle(&mut working, &mut changed);
             working.revision = self.shop.revision + 1;
             let before = std::mem::replace(&mut self.shop, working);
-            // A draining battery is not something the user did, so it leaves the undo history alone.
-            if !batch.commands.iter().all(|c| matches!(c, Command::SetBattery { .. })) {
+            // Physical changes invalidate history. Battery updates leave it alone.
+            if batch.commands.iter().any(Command::is_physical) {
+                self.undo.clear();
+                self.redo.clear();
+            } else if !batch.commands.iter().all(|c| matches!(c, Command::SetBattery { .. })) {
                 let action = HistoryAction::accepted(batch, &before);
                 self.undo.push((before.into(), action));
                 if self.undo.len() > JOURNAL_LIMIT {
                     self.undo.remove(0);
                 }
                 self.redo.clear();
-            }
-            if batch.commands.iter().any(Command::is_physical) {
-                self.undo.clear();
             }
             changed.sort();
             changed.dedup();

@@ -26,6 +26,7 @@ pub(super) fn move_item(
     let is_stock = catalogue::entry(&item_mut(shop, item_id)?.catalogue_id)
         .is_some_and(|e| e.kind == catalogue::EntryKind::Stock);
     let lands_on_table = autoglue
+        && !item_mut(shop, item_id)?.catalogue_id.starts_with("lathe_bar_")
         && is_stock
         && matches!(target, Location::OnMachine { mount: crate::model::MachineMount::WorkArea { .. }, .. });
     // Gluing as it lands uses glue like gluing by hand; an empty tube leaves the part resting. A part that

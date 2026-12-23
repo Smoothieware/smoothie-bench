@@ -31,6 +31,7 @@ use std::os::fd::{FromRawFd, RawFd};
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+mod inspection_worker;
 mod part;
 pub(crate) use part::load_libraries;
 pub use part::serve;

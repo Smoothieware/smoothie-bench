@@ -15,6 +15,7 @@ name = "smoothie-bench-sim"
 path = "src/main.rs"
 
 [dependencies]
+base64 = "0.22"
 bench_ingest = { workspace = true }
 bench_machine = { workspace = true }
 bench_processes = { workspace = true }

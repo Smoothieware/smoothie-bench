@@ -5,13 +5,15 @@
 //! and the harder engaged material, air cutting and (optional) tool wear.
 pub mod cutting;
 pub mod holder;
+mod turning;
 
-use crate::process::{EditToken, PendingEdit, Process, ProcessOutput, WorkpieceQuery};
+use crate::process::{EditToken, MillingReading, PendingEdit, Process, ProcessOutput, WorkpieceQuery};
 use crate::spindle::SpindleState;
 use crate::tools::{ToolDefinition, ToolLibrary, ToolShape};
 use crate::warnings::{self, warning};
 use bench_machine::{SegmentKind, ToolMotionSegment};
-use bench_types::{Isometry3, ToolId};
+use bench_types::warning::{CollisionEvidence, CollisionLocation};
+use bench_types::{Isometry3, SimTime, ToolId};
 use bench_workpiece::materials::MaterialTable;
 use bench_workpiece::ops::{EditOp, EditReport, StampSweep, SweepPath};
 use bench_workpiece::stamp::StampBody;
@@ -85,23 +87,44 @@ pub struct MillStats {
     pub max_engagement: f64,
 }
 
+/// Keep legacy tool-only checkpoint keys. Valid library ids never contain a
+/// colon, so an arbitrary assembly id (even one containing colons) is unambiguous.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, serde::Deserialize)]
+#[serde(transparent)]
+struct CutterKey(String);
+
+impl CutterKey {
+    fn new(tool: &ToolId, assembly: Option<&str>) -> Self {
+        Self(match assembly {
+            Some(id) => format!("{}:{id}", tool.as_str()),
+            None => tool.as_str().to_owned(),
+        })
+    }
+
+    fn library_id(&self) -> ToolId {
+        ToolId::new(self.0.split_once(':').map_or(self.0.as_str(), |(tool, _)| tool))
+    }
+}
+
 /// The milling process.
 #[derive(Debug)]
 pub struct MillProcess {
+    origin: DVec3,
     library: ToolLibrary,
     params: MillParams,
     spindle: SpindleState,
-    bodies: BTreeMap<ToolId, (StampBody, f64)>,
+    bodies: BTreeMap<CutterKey, (StampBody, f64)>,
     /// Whole [`WEAR_STEP_MM`] steps each tool's radius has lost.
-    wear_steps: BTreeMap<ToolId, f64>,
+    wear_steps: BTreeMap<CutterKey, f64>,
     raised: BTreeSet<&'static str>,
     air_us: u64,
     stats: MillStats,
+    last_cut: (SimTime, Option<[f64; 3]>),
     materials: MaterialTable,
     /// Materials under the tool for the edits not yet reported, by segment id.
     engaged: BTreeMap<u64, CutMaterials>,
     /// Wear-weighted volume removed per tool, mm^3.
-    worn: BTreeMap<ToolId, f64>,
+    worn: BTreeMap<CutterKey, f64>,
 }
 
 impl MillProcess {
@@ -110,6 +133,7 @@ impl MillProcess {
     pub fn new(library: ToolLibrary, params: MillParams) -> Self {
         let spindle = SpindleState::new(params.spindle_spin_up_s);
         Self {
+            origin: DVec3::ZERO,
             library,
             params,
             spindle,
@@ -118,6 +142,7 @@ impl MillProcess {
             raised: BTreeSet::new(),
             air_us: 0,
             stats: MillStats::default(),
+            last_cut: (SimTime(0), None),
             materials: MaterialTable::builtin(),
             engaged: BTreeMap::new(),
             worn: BTreeMap::new(),
@@ -144,12 +169,38 @@ impl MillProcess {
         condition: bool,
         message: impl FnOnce() -> String,
         out: &mut ProcessOutput,
-    ) {
+    ) -> bool {
         if !condition {
             self.raised.remove(code);
         } else if self.raised.insert(code) {
             out.warnings.push(warning(code, &self.params.subject, message()));
+            return true;
         }
+        false
+    }
+
+    /// Evidence for a collision: the involved bodies and the `contact` the test found. Without one (the shank and
+    /// holder tests against material answer yes or no) it is the tool tip at the end of the segment, labelled so.
+    fn collision(
+        segment: &ToolMotionSegment,
+        end: &Pose,
+        hit: (&str, &str, &str),
+        contact: Option<DVec3>,
+        out: &mut ProcessOutput,
+    ) {
+        let (tool_id, tool_part, body) = hit;
+        out.collisions.push(CollisionEvidence {
+            body: body.to_owned(),
+            tool_id: tool_id.to_owned(),
+            tool_part: tool_part.to_owned(),
+            segment_id: segment.id.to_string(),
+            part_position_mm: Some(contact.unwrap_or(end.position).to_array()),
+            location: if contact.is_some() {
+                CollisionLocation::Contact
+            } else {
+                CollisionLocation::ToolTipAtDetection
+            },
+        });
     }
 
     /// Tip pose of a tool-frame isometry in the part frame: the tip and the body axis (tip to shank).
@@ -194,60 +245,63 @@ impl MillProcess {
             );
         }
         let shank = holder::shank_hits(workpiece, tool, poses);
-        self.latch(
+        if self.latch(
             warnings::MILL_SHANK_COLLISION,
             shank,
             || format!("the shank of {id} touched material"),
             out,
-        );
+        ) {
+            Self::collision(segment, &end, (id, "shank", "material"), None, out);
+        }
         let holder_hit = holder::holder_hits(workpiece, tool, poses);
-        self.latch(
+        if self.latch(
             warnings::MILL_HOLDER_COLLISION,
             holder_hit,
             || format!("the holder of {id} touched material"),
             out,
-        );
-        let body = holder::fixture_hit(workpiece, tool, poses, &self.params.fixtures, self.params.table);
-        let table = body.is_some();
-        self.latch(
-            warnings::MILL_TABLE_COLLISION,
-            table,
-            || format!("{id} hit {}", body.unwrap_or_default()),
-            out,
-        );
+        ) {
+            Self::collision(segment, &end, (id, "holder", "material"), None, out);
+        }
+        let hit = holder::fixture_hit(workpiece, tool, poses, &self.params.fixtures, self.params.table);
+        let table = hit.is_some();
+        let body = hit.as_ref().map_or("", |hit| hit.body.as_str());
+        let is_new = self.latch(warnings::MILL_TABLE_COLLISION, table, || format!("{id} hit {body}"), out);
+        if let (true, Some(hit)) = (is_new, &hit) {
+            Self::collision(segment, &end, (id, hit.tool_part, &hit.body), hit.contact, out);
+        }
         if (shank || holder_hit || table) && self.params.pause_on_crash {
             out.pause = true;
         }
     }
 
     /// Adds a report's volume to the tool's wear.
-    fn wear(&mut self, tool: &ToolDefinition, removed_mm3: f64, factor: f64, out: &mut ProcessOutput) {
+    fn wear(&mut self, tool: &ToolDefinition, key: &CutterKey, removed_mm3: f64, factor: f64, out: &mut ProcessOutput) {
         // Every cutter's use is counted; only one with a declared life gets thinner and is ever spent.
         // Look up first: the id is only cloned the first time a tool is seen, not on every report.
-        if !self.worn.contains_key(&tool.id) {
-            self.worn.insert(tool.id.clone(), tool.used_mm3);
+        if !self.worn.contains_key(key) {
+            self.worn.insert(key.clone(), tool.used_mm3);
         }
-        let worn = self.worn.get_mut(&tool.id).expect("wear entry was just ensured");
+        let worn = self.worn.get_mut(key).expect("wear entry was just ensured");
         *worn += removed_mm3 * factor;
         let Some(life) = tool.life_mm3.or(self.params.tool_life_mm3).filter(|l| *l > 0.0) else { return };
         let left = (1.0 - *worn / life).max(0.0);
         // A worn cutter is thinner: its body is rebuilt each time the radius loses another step.
         let steps = ((1.0 - left) * tool.worn_radius_loss_mm / WEAR_STEP_MM).floor();
-        let seen = self.wear_steps.get(&tool.id).copied().unwrap_or(0.0);
+        let seen = self.wear_steps.get(key).copied().unwrap_or(0.0);
         if steps > seen {
-            self.wear_steps.insert(tool.id.clone(), steps);
-            self.bodies.remove(&tool.id);
+            self.wear_steps.insert(key.clone(), steps);
+            self.bodies.remove(key);
         }
         self.latch(
             warnings::MILL_TOOL_WORN,
             left < 0.1,
-            || format!("{} has {:.0}% of its life left", tool.id.as_str(), left * 100.0),
+            || format!("{} has {:.0}% of its life left", key.0, left * 100.0),
             out,
         );
     }
 
-    fn body(&mut self, tool: &ToolDefinition, pitch: f64) -> Option<(StampBody, f64)> {
-        if let Some(found) = self.bodies.get(&tool.id) {
+    fn body(&mut self, tool: &ToolDefinition, key: &CutterKey, pitch: f64) -> Option<(StampBody, f64)> {
+        if let Some(found) = self.bodies.get(key) {
             return Some(found.clone());
         }
         let mut worn = tool.clone();
@@ -256,12 +310,12 @@ impl MillProcess {
         let carried = life.map_or(0.0, |life| {
             ((tool.used_mm3 / life).min(1.0) * tool.worn_radius_loss_mm / WEAR_STEP_MM).floor()
         });
-        let steps = self.wear_steps.get(&tool.id).copied().unwrap_or(0.0).max(carried);
+        let steps = self.wear_steps.get(key).copied().unwrap_or(0.0).max(carried);
         worn.diameter_mm -= 2.0 * WEAR_STEP_MM * steps;
         let profile = worn.profile(default_chord_error(pitch))?;
         let substep = default_max_substep(pitch, profile.feature_radius_mm);
         let entry = (StampBody::revolved(profile), substep);
-        self.bodies.insert(tool.id.clone(), entry.clone());
+        self.bodies.insert(key.clone(), entry.clone());
         Some(entry)
     }
 }
@@ -289,12 +343,12 @@ impl Process for MillProcess {
     fn load_state(&mut self, bytes: &[u8]) -> bool {
         type Saved = (
             SpindleState,
-            BTreeMap<ToolId, f64>,
+            BTreeMap<CutterKey, f64>,
             Vec<String>,
             u64,
             MillStats,
             BTreeMap<u64, CutMaterials>,
-            BTreeMap<ToolId, f64>,
+            BTreeMap<CutterKey, f64>,
         );
         let Ok((spindle, wear_steps, raised, air_us, stats, engaged, worn)) =
             postcard::from_bytes::<Saved>(bytes)
@@ -308,6 +362,7 @@ impl Process for MillProcess {
         self.raised = raised;
         self.air_us = air_us;
         self.stats = stats;
+        self.last_cut = (SimTime(0), None);
         self.engaged = engaged;
         self.worn = worn;
         true
@@ -317,10 +372,10 @@ impl Process for MillProcess {
         self.worn
             .iter()
             .map(|(tool, used)| bench_types::consumable::ConsumableView {
-                id: tool.as_str().to_owned(),
+                id: tool.0.clone(),
                 kind: "cutter".to_owned(),
                 used: *used,
-                limit: self.library.get(tool).and_then(|t| t.life_mm3).or(self.params.tool_life_mm3),
+                limit: self.library.get(&tool.library_id()).and_then(|t| t.life_mm3).or(self.params.tool_life_mm3),
                 unit: "mm3".to_owned(),
             })
             .collect()
@@ -361,7 +416,12 @@ impl Process for MillProcess {
             return;
         };
         self.latch(warnings::MILL_NO_TOOL, false, String::new, out);
-        let Some((body, substep)) = self.body(&tool, workpiece.pitch_mm()) else { return };
+        if tool.kind == bench_config::definition::ToolKind::Turning {
+            self.turn(process, segment, &tool, workpiece, out);
+            return;
+        }
+        let key = CutterKey::new(&tool.id, segment.assembly_id.as_deref());
+        let Some((body, substep)) = self.body(&tool, &key, workpiece.pitch_mm()) else { return };
         let (start, end) = (self.pose(&segment.from), self.pose(&segment.to));
         let path_mm = start.position.distance(end.position);
         self.crash_checks(&tool, segment, (start, end), workpiece, out);
@@ -416,15 +476,22 @@ impl Process for MillProcess {
             );
         }
         self.stats.edits += 1;
-        self.engaged.insert(segment.id, cutting::sample(workpiece, &tool, end.position));
+        let material = cutting::sample(workpiece, &tool, end.position);
+        self.engaged.insert(segment.id, material);
+        // A radial or shallow cut can remove material with the centre of the tip in air.
+        // Preserve the tip of the matching sweep before the edit changes the stock.
+        let touched_stock = workpiece.material_at(end.position).is_some_and(|material| material != 0)
+            || workpiece.sweep_overlaps(&sweep, true);
         let token = EditToken {
             process,
             segment_id: segment.id,
+            assembly_id: segment.assembly_id.clone(),
             tool: Some(tool.id.clone()),
             t0: segment.t0,
             t1: segment.t1,
             path_mm,
             rpm: self.spindle.effective(segment.t1),
+            tip_part_mm: touched_stock.then(|| end.position.to_array()),
         };
         out.edits.push(PendingEdit { token, op: EditOp::Subtract { sweep } });
     }
@@ -444,6 +511,9 @@ impl Process for MillProcess {
         self.stats.distance_cut_mm += token.path_mm;
         self.stats.removed_mm3 += report.removed_volume_mm3;
         let removed = report.removed_volume_mm3 > 0.0;
+        if removed {
+            self.last_cut = (token.t1, token.tip_part_mm);
+        }
         self.air_us = if removed { 0 } else { self.air_us + dt };
         #[allow(clippy::cast_precision_loss)]
         let air_s = self.air_us as f64 * 1e-6;
@@ -455,10 +525,11 @@ impl Process for MillProcess {
             out,
         );
         let Some(tool) = token.tool.as_ref().and_then(|id| self.library.get(id)).cloned() else { return };
-        if !removed || report.partial {
+        if !removed || report.partial || tool.kind == bench_config::definition::ToolKind::Turning {
             return;
         }
-        self.wear(&tool, report.removed_volume_mm3, engaged.wear_factor(&self.materials), out);
+        let key = CutterKey::new(&tool.id, token.assembly_id.as_deref());
+        self.wear(&tool, &key, report.removed_volume_mm3, engaged.wear_factor(&self.materials), out);
         self.latch(
             warnings::MILL_MIXED_MATERIAL,
             engaged.mixed(),
@@ -521,8 +592,20 @@ impl Process for MillProcess {
         self.air_us = 0;
     }
 
+    fn set_part_origin(&mut self, origin: DVec3) {
+        self.origin = origin;
+    }
+
     fn set_fixtures(&mut self, fixtures: &[FixtureBox]) {
         self.params.fixtures = fixtures.to_vec();
+    }
+
+    fn milling_reading(&self) -> Option<MillingReading> {
+        Some(MillingReading {
+            removed_mm3: self.stats.removed_mm3,
+            time: self.last_cut.0,
+            tip_part_mm: self.last_cut.1,
+        })
     }
 
     fn stats_json(&self) -> serde_json::Value {

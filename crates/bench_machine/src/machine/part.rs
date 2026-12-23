@@ -96,7 +96,7 @@ impl Machine {
             segmenter: Segmenter::new(options.segmentation.clone()),
             sensors: SensorTracker::new(def.endstops.len(), def.axes.len()),
             input_history: crate::sensors::inputs::InputHistory::default(),
-            atc: crate::tool_changer::ToolChangerRun::new(&def.peripherals, state.active_tool.as_ref()),
+            atc: crate::tool_changer::ToolChangerRun::new(&def.peripherals),
             declarations: vec![Declarations::default(); board_ids.len()],
             last_mismatch_warning: vec![None; board_ids.len()],
             inputs_buf: vec![0.0; description.layout.inputs.len()],
@@ -121,6 +121,7 @@ impl Machine {
             pending,
         };
         machine.power_on_pose();
+        machine.publish_loaded_slot();
         machine.state.rest_tool_in_part = machine.state.tool_in_part;
         Ok(machine)
     }
@@ -135,6 +136,18 @@ impl Machine {
     #[must_use]
     pub fn definition(&self) -> &MachineDefinition {
         &self.def
+    }
+
+    /// Signed turns of a workholding spindle. Cutting spindles do not drive the workpiece.
+    #[must_use]
+    pub fn work_turns(&self, time: SimTime) -> Option<f64> {
+        self.def.peripherals.iter().zip(&self.models).find_map(|(def, model)| {
+            match def {
+                PeripheralDefinition::Spindle(s) if s.tool_mount == "turning" =>
+                    model.spindle_curve().map(|curve| curve.turns_at(time)),
+                _ => None,
+            }
+        })
     }
 
     /// The kinematic tree.
@@ -187,6 +200,7 @@ impl Machine {
             // The pose as of the last step, sampled at that step's time.
             self.refresh_pose();
         }
+        self.advance_changer(event.time);
         self.state.time = event.time;
         if self.state.boards[b].generation != Some(event.generation) {
             self.begin_generation(b, event.generation, event.time);
@@ -271,14 +285,15 @@ impl Machine {
         } else {
             self.advance_motion(event.time);
         }
+        self.follow_motors(event.time);
         &self.out
     }
 
-    /// Back to the power-on state; the next event of each board starts a new generation.
+    /// Restart the control state. A physical fork exchange survives a controller reset.
     pub fn reset(&mut self, reason: ResetReason) {
         let boards: Vec<BoardId> = self.state.boards.iter().map(|b| b.board.clone()).collect();
         let epoch = Epoch(self.state.epoch.0.wrapping_add(1));
-        self.state = initial_state(
+        let fresh = initial_state(
             &self.def,
             &boards,
             &self.default_board,
@@ -286,15 +301,23 @@ impl Machine {
             self.outputs_buf.len(),
             &self.firmware_origin,
         );
+        let previous = std::mem::replace(&mut self.state, fresh);
+        // Stock placement is relative to the original rest pose even when the
+        // controller restarts with a holder between the jaws.
+        self.state.rest_tool_in_part = previous.rest_tool_in_part;
         self.state.epoch = epoch;
         self.declarations = vec![Declarations::default(); boards.len()];
         self.rebind();
         self.models = self.def.peripherals.iter().map(model_for).collect();
         self.sensors = SensorTracker::new(self.def.endstops.len(), self.def.axes.len());
-        self.atc =
-            crate::tool_changer::ToolChangerRun::new(&self.def.peripherals, self.state.active_tool.as_ref());
+        if reason != ResetReason::DefinitionReloaded && self.has_physical_forks() {
+            self.restore_fork_after_reset(previous);
+        } else {
+            self.atc = crate::tool_changer::ToolChangerRun::new(&self.def.peripherals);
+        }
         self.segmenter.restart();
         self.power_on_pose();
+        self.publish_loaded_slot();
         self.record_input_state();
         self.logger.log(LogEvent::Decision {
             topic: "machine.reset".into(),
@@ -306,15 +329,21 @@ impl Machine {
     /// Recomputes the pose and everything that follows it at the current time: peripheral dynamics, virtual
     /// endstops (with their `InputOverride`s), homing tracking, travel checks and the motion segmenter.
     pub fn refresh_pose(&mut self) {
+        self.refresh_pose_with_feed(&[]);
+    }
+
+    pub(super) fn refresh_pose_with_feed(&mut self, feeding: &[usize]) {
+        let previous = self.fork_position();
         if self.recompute_pose() {
             let time = self.state.time;
             self.advance_peripherals(time);
             self.update_endstops(time);
             self.track_homing_motion();
             self.check_travel();
+            self.follow_fork(previous);
             self.check_open_spindle();
             self.check_held_collisions();
-            self.push_motion_sample();
+            self.push_motion_sample_with_feed(feeding);
         }
     }
 
@@ -331,6 +360,7 @@ impl Machine {
         }
         let time = self.state.time;
         self.advance_peripherals(time);
+        self.follow_motors(time);
         self.update_tool_state(time);
         self.push_motion_sample();
     }

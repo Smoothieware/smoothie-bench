@@ -72,7 +72,7 @@ pub enum PinKey {
 /// Parses a pin name to its key and `!` modifier; `None` for `nc` and invalid names.
 #[must_use]
 pub fn pin_key(text: &str) -> Option<(PinKey, bool)> {
-    let pin = SmoothiePin::parse(text).ok()?;
+    let pin = SmoothiePin::parse_any(text).ok()?;
     let key = match pin.signal {
         PinSignal::Gpio { port, number } => {
             PinKey::Gpio(PinIndex((u8::try_from(port).ok()? - b'A') * 16 + number))
@@ -114,7 +114,18 @@ impl PinBindingTable {
                 let use_ =
                     PinUse { peripheral: index, role: role_of(peripheral, path), active_low: bang != extra };
                 match key {
-                    PinKey::Gpio(pin_index) => table.levels.entry((slot, pin_index)).or_default().push(use_),
+                    PinKey::Gpio(pin_index) => {
+                        table.levels.entry((slot, pin_index)).or_default().push(use_);
+                        // Boards that name pins by port (Makera) declare their PWM channels by the pin itself.
+                        let name = pin.pin.trim_start_matches('!').trim_end_matches(['!', '^', 'v', '-', 'o']);
+                        let declared = declarations
+                            .iter()
+                            .find(|(s, _)| *s == slot)
+                            .and_then(|(_, d)| d.pwm_channel(name));
+                        if let Some(channel) = declared {
+                            table.duties.entry((slot, channel)).or_default().push(use_);
+                        }
+                    }
                     PinKey::Pwm(timer, channel) => {
                         let declared = declarations
                             .iter()
