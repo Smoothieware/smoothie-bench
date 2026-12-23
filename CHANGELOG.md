@@ -3,11 +3,40 @@
 ## [Unreleased]
 
 ### Added
+- Camera renders show the workshop height setter on the moving table. The six-fork mill’s shop picture now shows the open jaws.
+- Camera renders show identified six-fork holders in their pockets, on the spindle or at the recorded release point.
+- Identical cutters in separate assemblies now accumulate wear independently. The simulation shows each assembly’s aluminium-equivalent cutting volume.
+- A tool fitted in a workshop pocket keeps its purchase identity in the simulator as it moves between the pocket and spindle.
+- Tool changers can assign controller numbers to named pockets and reserve a separate unload value. The workshop shows the assigned number when fitting a tool.
+- Desktop and bench lathes accept round, hexagonal and square stock. Fit a turning tool, close the chuck and run the board to face, taper, groove, bore, thread or part off the bar. The SmoothieV2 lathe module receives encoder counts and spindle index pulses.
+- Offline OBJ imports accept material libraries and local diffuse textures. Generated assembly displays preserve opacity and material names across detail changes and cache repairs.
+- Offline recipes can combine a pinned single-solid STEP source with generated parts. The assembly keeps the original file under `models/`.
+- Offline STEP conversion writes three display detail levels. Offline machine ZIPs carry referenced uploaded GLB meshes with their redistribution records.
+- The workshop operator panel has a Work light switch. It uses the same saved preference as the machine card and sends no firmware command.
+- The offline CAD worker builds STEP assemblies with an occurrence map and display mesh from machine poses or parametric recipes. Recipes can reuse pinned designer schematics.
+- Offline tools preview and roll back machine directory conversion and exchange board settings or whole SD cards with a fresh installation.
+- The machine library reads and edits split package directories and reports a conflict when the same machine also has a single-file definition.
+- Machine ZIP exports separate visual and collision geometry. Import checks the files against the manifest and still accepts older definition archives.
+- Machine View and the workshop load uploaded binary glTF parts on their moving links.
+- The offline command line tool can split a machine definition into mechanics, visual geometry and collision files, then check their integrity with `package check`.
+- Makera controllers keep running their own firmware when you switch Smoothieboards to Fast mode.
+- Fast board consoles now run the native file editor with `ed infile outfile`. Save with `%c` or cancel with Control-C.
+- Fast board consoles support `le` for line editing and command history. Control-D returns to normal input.
+- Starting-stock inspection groups dense surface samples by display cell and hatches areas where one material replaced another.
+- Workshop mills can leave decorative chips on the bed after a confirmed cut. The brush clears them locally, and settled chips return when you reload the workshop.
+- The workshop machine card has a work-light switch. The light stays on the moving bed and respects the machine's power state. The browser remembers the setting separately for each machine, and switching it off clears the light and its queued refinement.
+- Machine definition check: a tool changer whose `drawbar_motor` names an actuator the machine does not have is reported as an unknown reference.
+- Makera machines: Carvera, Carvera Air, Z1 and Z1 Pro run the real Makera community firmware 2.3.1c (one process per board, compiled for x86-64 with a virtual chip), with the automatic tool change, manual tool change with the front button, wireless probe and tool setter, laser, rotary axis, spindle speed feedback, cover switches, native packets and a browser console on `/command`. They are in the shop, with two clearly marked A1S stand-ins that reuse the Carvera Air and Carvera firmware. [Makera machines](documentation/makera.md)
+- Workshop tool-changer mills: drop a cutter on a slot of the tool rack in the machine view to load it (`M6 T<n>` then picks it), and put a tool height sensor down on the bed; both are written into the machine definition and applied at the next power-on. New in the shop: a wireless Z probe, a tool height sensor and a 5 mm ball end mill. A touch probe and the sensor may share the board's one probe input.
+- Machining inspection in the machine close-up, read-only and on the tool rail: a section gauge slides an exact simulator-computed section through the part on any axis (pockets, voids, overhangs and materials as they are, on moving tables); holding B or the starting-stock block shows the stock as it arrived and tints the section copper for removed, blue for added and violet for replaced material; the motion trace draws executed tool moves in part coordinates by motion type or speed, with time, travel and removed/added/current volume, and marks expired or unrecorded history instead of joining it; collision rings name tool, body, time and whether the point is a verified contact or the tool position at detection; calipers snap to edges, extrema and section boundaries, follow the part, show sample spacing and mark a jaw stale when its surface is cut away. New routes `GET .../workpieces/{piece}/inspection/section`, `.../baseline`, `.../trace` and `POST .../classification`; `WorkpieceSummary.added_mm3`; collision warnings carry `context.collision`. Checkpoints keep the trace; older checkpoints restore without it. [Inspect a machined or printed part](documentation/workshop.md#inspect-a-machined-or-printed-part)
+- Machine view auto camera, on by default: it shows the whole machine while the setup still needs your hands, then zooms in on the workpiece (or the mounted blank) with the tool, keeps it as large as possible in the part of the window left free by the control screen, pendant and toolbar, and follows it as the bed moves or a print grows. Rotating keeps it on; panning, zooming or inspecting a part pauses it. Its toolbar button turns it off or back on, and the choice is remembered.
+- Following the endmill or nozzle (F) now keeps it in the middle of the free part of the window, also beside the pendant, and moves closer when started from the auto camera.
 - Fast board emulation. Settings → Board emulation switches every board between Exact (the real SmoothieV2 firmware, as before) and Fast (`smoothie-bench-fastboard`, a Rust re-implementation that parses and plans the G-code itself, answers on the same HTTP and WebSocket ports with the firmware's texts and sends whole moves instead of single steps). Switching restarts the running boards without restarting smoothie-bench; `boards.emulation` in the settings API and `SMOOTHIE_BENCH__BOARDS__EMULATION` set it too, and board status reports each board's mode. Commands the fast board does not emulate report `fastboard.unsupported_command`. [Fast board emulation](documentation/fast-mode.md)
+- The fast board also covers the Z-probe levelling and calibration strategies (three point, cartesian grid, delta grid, delta calibration: `G29`/`G31`/`G32`, `M370`/`M374`/`M375`, grid files and compensation), `M303` PID autotune, `M425` backlash compensation, `M665` arm options, SCARA homing, `get fk`/`get ik`, `net -n`, `-h` help on shell commands, `max31855` sensors (read as on the host firmware, where no chip is simulated) and the firmware's timing of `M600`/`suspend`; `ls` order and free space and HTTP URL resolution match the host firmware, and `M6 T<n>` is ignored as on the firmware (only a bare `T<n>` selects an extruder or heater). Measured on the FDM cube benchmark, its PID heat-up reaches 205 °C within 0.2 s of the firmware's.
 - Recordings carry the fast board's Move records; `smoothie-bench-cli replay` and `record-log` count and print them.
 - An idle fast board no longer exchanges about 25,000 time grants per second with its simulator: after catching up with its grant it waits up to 10 ms for the grant to grow, except during homing and probing (about 170 packets per second now).
 - The golden scenario runner gives each scenario its own settings folder, so a scenario that changes a setting never writes the user's settings file; golden scenario 114 switches a running board from Exact to Fast and back from the Settings page.
-- Parcels look and open like real ones. Cartons are textured corrugated board with a shipping label, packing-list pouch, handling marks, stickers, marker scribbles, stains, scuffs, crushed corners and odd bits of extra tape, different for every parcel. A 3D snap-off utility knife follows the pointer: slit the tape along the seam from either end, then lift the top: all four flaps swing open together (long ones first) and you look at the packing inside. Machines arrive in a heavy carton with two plastic straps to cut first; sheet stock in a screwed plywood crate (back out every screw with a 3D screwdriver, then lift the lid); pallets lose their straps and their carton is lifted off; padded mailers open by pulling the red tear strip; tubes by pulling off an end cap (grip it, or the tube just next to it, and draw it out). Once the top is open there is about a second to look inside before the contents come out. Enter and the skip-unboxing setting still open at once.
+- Parcels look and open like real ones. Cartons are textured corrugated board with a shipping label, packing-list pouch, handling marks, stickers, marker scribbles, stains, scuffs, crushed corners and odd bits of extra tape, different for every parcel. A 3D snap-off utility knife follows the pointer: slit the tape along the seam from either end. Machines arrive in a heavy carton with two plastic straps to cut first; sheet stock in a screwed plywood crate (back out every screw with a 3D screwdriver); pallets have straps to cut; padded mailers open by pulling the red tear strip; tubes by pulling off an end cap (grip it, or the tube just next to it, and draw it out). The hands only cut, unscrew, tear and pull: after the last cut the parcel opens by itself (a carton's long flaps swing out and the side flaps follow, a crate's lid or a pallet's carton lifts off), the contents rise straight out of the box (a machine waits in the box until its model is ready, so it never flies as a see-through placeholder) and float to their places in 1 to 2 seconds (the camera moves to another table when a big machine lands there), and once they are clear the empty box folds flat and floats out of view. Enter and the skip-unboxing setting still open at once.
 - Machine View has white and dark studio backgrounds, sound and settings shortcuts, and a compact touchscreen linked to the machine. Scroll over the marked pendant wheel to jog. Fresh cuts in wood show lighter fibres.
 - On machines with built-in screens, the override controls sit on a bracket beside the buttons. The glue footprint stays under the mounted stock.
 - Sound volumes have their own sliders for motors, spindles and other tools, fans, and frame knocks, plus one for everything. They are in the workshop's Settings panel and on the Settings page, go up to 200 %, and play a sample when released. A volume saved earlier for running machines carries over.
@@ -17,7 +46,8 @@
 - Machine monitor on the laptop: the state, job and data age of every machine in the workshop, from data the page already has.
 - Machine control lists recent programs and machines, and says which part of the connection is broken and when it tries again.
 - `DELETE /boards/{id}/sd/files/{path}` accepts `If-Match`, as `PUT` does, and answers `stale_file` when the file changed.
-- Machine operation (improve-4, in progress): every machine now has one shared reading of its state, fresh or stale, from the simulator snapshot and the firmware status. Signal tower lamps follow it (steady, pulsing for caution, reduced-motion safe). A rotating spindle shows its actual speed and keeps turning while it coasts down. Every operator panel has a feed-override dial: drag up or down (Shift for fine steps) to send one `M220 S<percent>`; the dial shows the board's confirmed value until the board reports the new one, says so after 2 seconds if it does not, and the emergency stop cancels an edit first. Hovering a part of a machine will show commanded and actual values in a later change.
+- Machine View shows physical and firmware positions on the selected axis, including the signed difference at a travel stop. Drag a pendant by its casing or use Alt and the arrow keys to position it on the tray.
+- The signal tower and machine monitor use the same session readings. The feed dial waits for board confirmation and cancels unsent edits on emergency stop. The read-only spindle dial shows actual speed separately from its target.
 - New orders bring the sealed parcel into view. Drag a machine or its table to orbit in the workshop. Select an empty machine table by its top or frame to delete it.
 - Move and rotate a group on one bench, then undo or redo the group in one step. Hover over the history arrows to see the next action.
 - Workshop placement outlines show alignment and blocked drops. A stale undo leaves another player's move intact.
@@ -27,6 +57,27 @@
 - A chosen machine in the workshop gets a turn gizmo on the bench round it: drag the ring or its white handle to turn the machine (5 degree steps, Shift for 45, with a live angle readout and wedge), or an amber arrow to pick it up and move it. Escape puts it back.
 
 ### Changed
+- Parcel placement computes the distance to each possible delivery spot once per search.
+- The shop reuses its catalogue response. Retrying an accepted workshop order no longer replaces the save file.
+- Collision checks reuse the clipped height of an upright cylindrical cutter across each block of vertical rays.
+- The type exporter checks bindings in memory, skips unchanged files and reports the number it actually wrote.
+- Machine definitions omit absent material names so the six-slot mill fits in a single control message. Existing files with explicit null values still load.
+- Firmware staging avoids duplicate copies of the source and simulator trees when using the bundled tools.
+- Repeat requests for the machine catalogue and API description reuse the encoded responses.
+- The board log reuses its incoming line buffer and skips rebuilding the sequence map when lines arrive in order.
+- The simulator borrows motion segments when the workpiece and machine origins coincide. Collision checks store temporary cut intervals more compactly.
+- Workpiece surface generation reuses the vertex lookup order and sorts crossing candidates in place.
+- When workpiece memory runs low, the resolution planner stops checking adjacent cells as soon as one prevents coarsening.
+- The offline machine importer streams file checks and copies to reduce peak memory for large models.
+- Restoring a machine archive reuses verified file hashes to avoid rereading each dependency.
+- The workshop reuses the draw positions of settled chips while fresh chips fly. Moving machine lights update their shadows at most once every 120 ms.
+- Fast can group up to 250 ms of straight milling once the spindle settles. This reduces repeated work and can delay visible cuts by up to 150 ms more simulated time.
+- Carried objects cast a soft shadow on the bench, drawer or machine bed beneath them. The placement outline still shows alignment and blocked drops.
+- Workshop machine sound follows the camera. Nearby machines sound louder, and turning changes their stereo position. The room retires old telemetry voices after two seconds, even if the simulator stops replying.
+- The workshop remembers bench focus, open drawers and articulated lamp poses per workshop.
+- Workshop laptop and enclosure lids reverse from their displayed pose and make their contact sound at the stop. The laptop screen takes input after the lid reaches its open stop.
+- Accepted placements have different contacts for metal, wood and cardboard. The brief rebound or squash is visual and leaves the placement and picking positions fixed. Rejected moves give the existing refusal cue.
+- The workshop appears almost at once on a return visit. A picture of the room as you last saw it opening is on screen within about 0.1 to 0.2 s, and the live 3D room fades in under it once every machine is drawn in full (the picture is only reused at the same window size and near the same time of day, because the light follows the clock). Machines first appear as light rough models built from their own design and are swapped for the full models in idle time a moment later, without rebuilding the room. Stored machine designs, the room and each machine's design from the server are now requested as the page starts, so the room is usually built once instead of up to four times (twice on a first visit, when the designs come from the server). In a warm browser on a busy computer, machines were drawn after 2.6 to 2.8 s instead of 3.4 to 4.4 s; the picture itself appears within about 0.2 s. The generated 3D models of shop items and where each machine's signal tower and operator box go are now kept in the browser (IndexedDB) after the first visit, so a return visit restores them instead of generating them: nine stored shop models came back in 7 to 14 ms, and swapping in a machine's full model took 220 to 330 ms instead of 380 to 580 ms because the tower search is skipped. The work is moved, not removed: about 4 s after loading, and never during a drag, each stored model is built again and compared byte for byte, and when the model code changed it is replaced and the room rebuilt once. The calipers, which carry a live reading, are still built each time.
 - The workshop opens and reacts faster. Measured back to back on a busy computer, machines appear after a median 4.2 s instead of 7.1 s, and main-thread stalls during loading fall from 4.7 to 11.4 s to 1.7 to 2.6 s. Going from another page to the workshop takes about 1.3 s instead of about 4 s, because the workshop code now loads in idle time on other pages. Machine definitions load in parallel and are kept in the browser, so on later visits machines no longer wait for the server's answer. Repeated shop items reuse one built model. Desk-lamp lighting is traced coarsely first and refined in idle time. Shaders compile in parallel. Shadows are redrawn only when something changes. Repeated small parts such as keys and scale marks are drawn together, which brings a frame down to 540 draw calls instead of about 1190. The picture's resolution drops briefly while the view moves if frames are slow. An idle workshop draws about 4 frames a second instead of every frame.
 - Moving axes sound like steppers on Trinamic drivers. Each motor has its own voice, pitched by its step rate, with tones modelled on recordings. It winds up and down with the move, and a short pendant step is a brief tick.
 - Saving, replacing and deleting a card program apply only to the version you opened. A file changed elsewhere is kept, and so is your draft.
@@ -51,6 +102,79 @@
 - The name tag and buttons over a chosen machine now sit above the machine's whole outline (or under it when there is no room above), never over it.
 
 ### Fixed
+- The six-fork mill blocks cutting with the wrong holder, even when two pockets contain identical cutters.
+- Machine View holds the camera still during gaps in spindle updates and resumes following the same rack spindle when fresh positions arrive.
+- A drawbar cannot pick up a carousel tool at a legacy row coordinate. The simulator reports a missing index instead. Legacy logical changes still work.
+- Tool pocket markers in the machine preview now move with the rack, including on a moving table.
+- Machine View can follow a single rack spindle while it is empty and keep following through pickup and return.
+- The six-fork mill reports holder presence and drawbar closure on separate inputs. A stuck holder sensor now times out even when no further pin changes occur.
+- Machine View carries work-area items with the table and puts adhesive beneath the blank. A fitted marker writes from its nib on a solid sheet. Printers with a built-in reel route one moving guide to the print head.
+- Machine View loads the surface before cutting, keeps the complete stock visible during tile replacement and requests live cuts and deposits as their revisions arrive.
+- On the six-fork mill, a sideways approach through a stored holder blocks pickup. Stop the spindle and retrace the approach before trying again.
+- The six-fork drawbar takes 50 ms of simulated time to open or close. Reversing it mid-stroke preserves the holder and the travel already made.
+- The holder groove clears the fork jaws at both ends of the permitted height range.
+- The API description now includes the motor type referenced by tool changers with a powered drawbar.
+- Machine View keeps requesting detail while the camera stands still, so parking the nozzle away from a thin print no longer lets the camera request expire.
+- The workshop shows deposited filament on a printer’s own build plate even when no loose stock is mounted.
+- Printer templates now have a matching 0.4 mm nozzle in the tool library. Homing with that nozzle no longer triggers an unknown tool length warning.
+- The shop shows the wireless probe, 5 mm ball mill and height sensor using their workshop models.
+- Uncut rectangular stock stays visible during probing while the simulator refines the contact region.
+- Machine View aligns feeder trays with the pickup point, shows released components at their measured positions and leaves a single nozzle on the moving head. Feeder labels start at lane 1.
+- Machine View shows laser darkening on cardboard and places replacement beds beneath the sheet. The shop includes a rendered Signstech 1060 thumbnail.
+- Switching off a workshop machine clears startup notices, including the empty holder warning after fitting a pen.
+- Fitted filament reels sit on an axle and stand beside the printer instead of floating above the bench.
+- Carvera homing has 3 mm of simulated travel beyond the switches. Clock updates no longer close a motor-driven drawbar during a tool change.
+- A stationary probe inside a milled pocket now sees the cut surface. The simulator checks whether contact persists through a lift that ends exactly at the release distance.
+- Fast now checks hard limits every 10 ms, including switches already held when motion starts. It follows the active motor direction and debounces both the stop and release.
+- Fitting a plotter pen now leaves one pen on the moving carriage. The loose marker used to float below the paper.
+- A delayed tool load now checks the actual spindle before reporting a failure. Plotter paper stays intact across grid settings and camera moves.
+- New workshop stock and printer beds use the saved workpiece pitch. They used to request 0.1 mm regardless of Settings.
+- Machine View draws the plotter's ink on the moving sheet as the program runs. Previously the exported image could contain a complete drawing while the sheet looked blank.
+- Resetting the six-fork mill during an exchange preserves the axis positions, occupied pockets and clamped holder.
+- Moving a cutter from a rack pocket to the spindle clears the saved pocket. Undo and redo keep the workshop and saved rack in sync.
+- Workshop stock now starts centred on the tilting table. A parked cutter outside the platter could send the block swinging past the frame during rotation.
+- The default pendant spindle keys no longer send an extrusion or laser override. A past simulator hold no longer leaves the signal tower amber after playback resumes.
+- Fast now records the first time a board module reads a simulated input. Applying a probe signal or displaying pin levels no longer creates a false read.
+- Configuration previews now keep constant joint translations when you jog a different axis. This puts the Carvera table inside its enclosure.
+- The six-fork mill has a hollow spindle seat. A holder lifted through the jaws or a socket dragged across the pull stud now triggers `ATC_INTERFERENCE` and prevents cutting until the spindle stops and returns to the seat.
+- The generic six-fork mill starts empty and checks the drawbar against the moving table. Selecting a tool no longer loads it without a clamp.
+- The workshop follows the gap between the moving fork jaws when you point at a pocket. The height setter now triggers at the displayed pad surface.
+- Starting a mill with a cutter in the spindle leaves identical cutters in their occupied pockets.
+- A probe and height setter sharing one input now both limit motion near contact. A successful touch no longer triggers a missed-contact warning from the idle sensor.
+- Drawbar transfers reject a spindle above or below the slot tolerance and report the axial error in millimetres.
+- Moving a desk lamp off the worktop now hides its spotlight as well as the projected pool. The fine shadow waits for 120 ms of quiet and cancels if the lamp moves again.
+- The six-slot mill now seats the wireless probe and cutters in forked tool holders. The probe tracks the centre of its 2 mm ruby ball. The bed setter shows its 16 mm contact pad.
+- A machine work light can switch on immediately after an unpowered frame.
+- Fast now pairs secondary TMC motors with their primary axis, mirrors its steps and supports independent switch seeking and positive trim with `G28.7`.
+- Fast printing keeps the bead continuous across rounded zero-step extrusion intervals. This reduces excess material along straight walls without changing filament counts.
+- Fast reports the native console errors for network downloads, invalid editor filenames and transfer attempts while printing or heating.
+- Hand-fitting or removing a tool updates the next motion segment immediately. A plotter could draw with its default pen after a felt marker was mounted.
+- Fast board emulation now samples the kill input every 200 ms. A button already held at power-on could previously go unnoticed until the input changed, allowing a move that the native firmware refused.
+- Creating stock and restoring a saved part now allow up to a minute for the simulator to prepare the material. The three-second command limit could report a failed operation while the simulator was still processing it.
+- Boards that finish starting after a timeout release their firmware process and ports so the workshop can retry power-on.
+- Workshop pick-and-place feeders use pickup points inside the machine's travel. Existing fitted feeders update the next time the machine is switched on.
+- Front and fit shows the entire machine, including its controls, and pauses Auto camera for the current Machine View.
+- Fast board fan and switch outputs now reproduce partial sigma-delta duty cycles. Commands such as `M106 S128` previously held the output fully on.
+- When the same cutter is on two benches, the machine tray shows the cutter on the machine's own bench.
+- Fast board moves now account for acceleration when spacing machine pose samples. A move accelerating from rest could previously travel nearly twice the configured distance between samples.
+- Workshop item tags keep a readable size when the camera moves close to a part.
+- The workshop renders again after opening a machine or parcel. The frame loop now reads the clock before updating animated lids.
+- Workshop inspection samples change colours on the starting-stock and live surfaces. Stock queries run on a bounded worker and abandoned requests cancel. Alt-clicking a collision marker centres it, and Shift-click dismisses it.
+- Workshop inspection ignores late responses from a gauge, starting-stock comparison or motion trace after you put the tool away or reopen it.
+- The motion trace keeps its place when a page ends before the live tip. Alt-click or press Alt+Left Arrow with the coil in hand to see an earlier page.
+- The section gauge displays its part-relative coordinate on the instrument body as well as on the plane.
+- A program uploaded to a board's card while the card was still being read was silently dropped; it now waits its turn.
+- Workshop: the camera keys (J, L, I, K, + and −) now work in a machine close-up while a tool is held, so a part can be turned from the keyboard during an inspection.
+- Stepping the section gauge with the arrow keys no longer stutters: the stock is no longer rebuilt at each step, only when the cut turns on or off.
+- A section the simulator was too busy to answer after you release the gauge is now asked again, so the plane no longer stays on "reading" on a loaded computer.
+- The hidden pages that draw each machine's panel screen no longer keep keyboard focus: focus returns to the workshop at once. Before, a panel page loading at the wrong moment ended a held B comparison and made the arrow keys stop stepping the section gauge.
+- Holding B now still shows the starting stock when the simulator was briefly too slow to send it, and the section image is built faster, so a settled section no longer freezes the view for a moment.
+- Things unpacked from a parcel no longer stay hanging half a metre above the bench until the next change to the workshop.
+- A saved part opened on another machine (a print moved to the mill) is now its own starting stock: comparing with the starting stock shows what was cut since it arrived, not the empty build plate it was printed on.
+- Printed lines show as extruding along their whole length in the motion trace and the tool path; between two extruder steps they were labelled as rapid moves.
+- Leaving a machine view now stops the motion trace and releases the close-up stock at once; the trace kept asking the simulator for new records after you left.
+- Freshly machined stock in a machine view can be touched again: tiles rebuilt after a cut were not pickable, so instruments found no surface on them.
+- The section gauge, starting-stock comparison, motion trace and calipers touch a vised block even where the vise base lies flush in front of its face.
 - Moving stock off the mill releases its old bed preview immediately. Workshop notices appear below the touchscreen so the buttons stay in place.
 - The touch screen covers the printer demo while the mill interface loads. Long card directories scroll inside the file list.
 - Stock labels and hold-downs follow the simulated workpiece when the table moves.
@@ -80,135 +204,7 @@
 - A computer or pendant that is not pinned to a machine now controls the nearest machine along the bench row, whether or not it is switched on; before, it jumped to a farther machine that happened to be powered.
 - Shop machines no longer show the wrong design: thumbnails of every machine are rendered from the machine's own template model, and in the workshop a machine shows only a faint size box until its real model has loaded, instead of a stylised stand-in that was replaced a moment later.
 
-### Added
+- Probing moves no longer crawl near contact: the simulator's grant window now grows for slow probing feeds while keeping the same 1 µm travel bound.
+- On a tool-changer mill the tool loaded by `M6` is drawn in the spindle and named by the laptop, whose tool button now sends a real tool change.
 
-- Every emulated board now has a read-only `/demo` volume next to `/sd`: ready-made G-code at `/demo/gcode/<tool-diameter 1, 3, 5 or 10>/<center or corner>/<operation>/<stock>.nc` for 15 operations (contour, surface, holes, waves, complex, pocket, spiral, hatch and more) and every size and material the shop sells. Files are generated on first use and cached; see `documentation/demo-gcode.md`.
-- In machine view the camera now turns around the end of the tool (the middle of the tool tips when there are several) instead of the middle of the machine.
-- The shop marks each machine with an icon and label: "Desk machine" (sits on a bench) or "Standalone machine" (own table), on cards and product pages.
-- Live panel screen: the touch screen on a powered machine's 3D panel now shows the running smoothie-control interface for that machine's board, refreshed about twice a second from a hidden page (at most four machines at once); before the board runs it shows a static picture. smoothie-control gained a `snapshot=1` embed mode that posts bitmaps of itself to the workshop.
-- Machine travel stops with sparks, a motor buzz and a shake on impact. Steppers lose position. Servo drives raise a fault input on the simulated Smoothieboard.
-- The turn buttons on a machine (and any loose item) now turn 5 degrees per click, Shift+click turns an eighth of a turn (45 degrees), and a new compass button turns it back to face the front.
-- Pick up the height gauge to see the sampling map and active probe windows on the workpiece.
-- On live stock, click two points with the calipers to see an approximate span and its axis components. New simulated probe contacts leave short-lived marks.
-- Copy the board’s own connection addresses from Machine control. The program drawing shows travel distances, centre-offset arcs in all three planes and a shortcut to the first skipped line.
-- In a machine close-up, pick up its linked pendant from the tray, watch stock change through the simulator’s adaptive tile feed and point to a cut to read the local coordinates, sample pitch and probe coverage.
-- Download unsaved programs from the laptop after a machine powers off or its board disconnects.
-- On the laptop, choose a machine, tile two windows, create a program, keep drafts per board while the page stays open, download or save a copy, and inspect moves from above, in front or from the side. Click a segment to find its source line.
-- Drag the control screen bezel to resize it. The browser remembers the width per machine and the open workshop screen.
-- On mills and routers the control box and the spindle drive now hang on a backer board on the wall behind the machine, beside it at eye level, with a conduit between them, instead of standing on the floor (Tormach PCNC 1100, Shapeoko 5 Pro, ShopBot PRSalpha, Onefinity Journeyman and the generic mills, routers and trunnion mill).
-- Hovering a machine in the workshop outlines where a click goes: a dashed green rounded outline with a "Use machine" label around the work area and the tool (spindle, extruder, head), which step up to the machine, and a dashed amber one with a "Select machine" label around the frame, axes and control panel, which only select it. A click follows the same split. The zone under the pointer is tinted. The zones are sampled with the same rules a click uses, so they match what a click does; the floating name tag no longer takes clicks.
-- Setup wizard: the side nozzle camera now becomes a camera aimed at the tool tip, instead of a drawn-only shape.
-- Setup wizard: the spindle-inserted touch probe now becomes a working switch probe (placed as its own head tool).
-- Setup wizard: dockable (klicky) and nozzle-contact probes now become working switch probes; the dock motion is not simulated.
-- Setup wizard: a capacitive proximity probe now becomes a working probe that senses any material within its standoff.
-- Setup wizard: asking for a trimmed head plate now cuts a rectangular plate around its tools, keeping a band along the machine-side edge; other plate shapes still show the full plate.
-- A machine's front panel now shows a lit picture of the smoothie-control home screen on its touch screen (dark glass when the machine is off), and the shop no longer mounts its generic operator box over it on machines that have their own panel.
-
-
-- Bench name plates are shop items (`name_plate`, Furniture, Signs). Every new workbench comes with one free, hung at the top middle of its pegboard (workshops saved before this get one per bench, once, named after the bench). A plate moves, goes to the trash and comes back like any wall item, can be bought in the shop (it arrives in a parcel and hangs on the first free pegboard place), and leaves with its bench when the bench is removed. Its text is the item's name and its look is stored on the item, so it is saved with the workshop (new command `set_plate_look`). Double clicking a plate in any room view opens a 3D workbench: a wooden desk seen in perspective where you type the name, take a 3D marker pen from the mug, press a stencil from the loose heap, or pull a blank panel from the overlapping pile; a look nobody has used yet joins the pile as a saved style (kept in the browser) so any other plate can take it with one click. Click the dark beyond the desk or press Enter to hang the plate back, Esc puts it back unchanged. The navigation bar lets clicks through between its buttons.
-- Panel buttons act on the board (fan, bed and the pause hold/resume) or say they have no function; C closes or reopens the control dock and each machine reopens on its last screen size.
-- Control screens run smoothie-control. Clicking the touch screen on a machine's front panel (in the workshop room or on the simulation page) opens the real smoothie-control web app in a dock on the right while the camera keeps the machine centred in the free space. The app connects to the machine's own simulated board through its WebSocket port, picks the interface set from what the machine does (printer, laser, plotter, cnc or universal) and the display from the screen size (5.0 inch, 3.49 inch bar, 2.41 inch), so jogging, homing, jobs and outputs on that screen move the machine. The panel's POWER button switches the machine on or off, Esc closes the dock, and a pop-out link opens the screen in its own tab. The bench serves the staged build under `/control/` (`tools/stage_control.sh` builds it through ni-build; `BENCH_CONTROL_DIR` overrides the folder). Panel screens and buttons are tagged `screen:control:<size>` and `button:<label>` in the machine models.
-- A front control panel on all sixteen generic machines (printers, mills, routers, lasers, plotters, pick and place): a black sheet with a labelled POWER button on the left, labelled function buttons (vacuum, coolant, light, bed, air and so on) in the middle and a touch screen on the right. Each machine has the panel in its natural spot and the largest screen that fits, from a 2.41 inch display up to 10.1 inch. Built by `tools/machine_models/panel.py`.
-- Thirteen real machines in the shop, each with a detailed working 3D model and a ready Smoothie configuration: Prusa MK4S, Prusa Core One and Ultimaker S5 printers; Glowforge Pro, Epilog Zing 24, Universal VLS6.60 Trotec Speedy 400 and Signstech 1060 (the class of laser the Robotseed RS-1060L is based on) laser cutters; Haas VF-2, Haas Mini Mill and Tormach PCNC 1100 mills; Shapeoko 5 Pro, Onefinity Journeyman and ShopBot PRSalpha 96-48 routers. The vertical mills move the table in X and Y under a head that only moves in Z.
-- Shop pictures of the thirteen named machines are now studio renders of their detailed models (`tools/shop_thumbs/render_template.py`), not stand-in shapes.
-
-### Changed
-- A machine's power rocker is now dark when the machine is off and glows green when it is on, with a green power light above it that lights only while the machine is on.
-- Laptops and tablets no longer have a power switch or an on/off state in the room: they are always on and can only be open or shut.
-- Performance pass over the server, simulator, workpiece engine, wire decoder and web interface: 70 small CPU and memory improvements (fewer allocations and copies in per-record, per-sample and per-ray paths, cheaper declaration lookups, a decode thread that no longer spins) and a few bug fixes. No behaviour change intended.
-- Zoom toward the pointer, pan with the middle button, and double click the machine body to restore the front view. Hold Shift to position stock more finely. The room shares board lookups across devices and uses lower-detail surface exports in overview.
-- Each workshop machine updates independently. The laptop, pendant and dock share its readings. Motor sound follows changes in axis position.
-- Simulation hold notices explain the cause and suggest what to do. The control dock tracks the selected machine, simulator session and board connection together.
-- Machine view looks at the machine more from the front (about 26° down instead of 42°), and holding and dragging on it turns the camera around it in 3D. The other machines turn mostly see-through while one is in view (lamps and desk things stay as they are), and the surroundings now blur and darken progressively with their distance from the machine's outline, in every direction, much more strongly than before.
-- Workshop machine view: the camera now fills the window with the machine as closely as it can without cutting any of it off, and centres it (it used the catalogue size; it now fits the drawn machine's real box), and the room around the machine is blurred and darkened while you are in the view, so the machine is what you look at. The effect eases in and clears when leaving the machine view.
-- The generic router and the 5-axis trunnion mill (and so the hybrid mill with extruder) lose some control-panel button labels so their definitions fit the 170 kB limit for handing a machine to the simulator.
-- The sixteen machines that were already supported now carry "Generic" in their names (the ids did not change), to tell them from machines of a real make and model.
-- Every shop product (all 780, including distinct Haas, Tormach, Prusa and laser-cutter brand machines) now has its own detailed 3D model instead of one of 12 generic shapes: pendants, keyboards and laptops, end mills and holders, vises and clamps, filament spools, hand tools, measuring tools, machines, lathes, stock material and more. The shop thumbnails are re-rendered from those models with an auto-framing camera.
-- Many models move: vise screws drive their jaws, calipers slide, hammers and saws hinge, spools and chucks spin, pendant keys press and selectors click between positions, machine axes slide.
-
-### Fixed
-- Machine visits start centred on the machine’s front, even after a previous pan or a tray move. Home restores the front view. The camera follows dock resizing and arcs back from rear views.
-- Temporary machine transparency and blur are confined to close-up drawing. Background machines no longer catch clicks or interfere with tray drops. The tray and tool rail follow the machine’s rotation.
-- Play checks for changes to a listed or previewed card file and cancels if the controller closes or disconnects during the check.
-- Replays no longer send panel presses to the workshop. The simulation page matches the live board as well as the machine definition.
-- Fixed duplicate workpiece offsets, hidden blanks intercepting clicks, faded machine materials persisting after close-up, and front-panel presses lost to camera orbit.
-- Cancel delayed jogs when the handwheel or link changes. Prevent late connection callbacks, card reads and simulator responses from changing another device. Check for external file changes and refuse lossy text edits. Separate closing a laptop lid from stepping back from its screen.
-- Clicking the screen of a computer whose display hangs on a swinging arm (the tablet on an arm) goes into the screen instead of swinging the arm around.
-
-- Workshop: clicking the work area of a machine goes into the machine view again, whichever drawn part (gantry, column, table) is under the pointer (only a part named "bed" counted, and the drawn machines name their parts otherwise), and clicking a thing lying on a machine goes in at every zoom level, not only the bench overview.
-- Workshop: the three-colour signal tower, the start and stop buttons, the power switch and the emergency stop of every machine were placed from the machine's bounding box and floated in the air. They are now an industrial signal tower and an operator panel (START, STOP, power rocker, mushroom e-stop on a yellow plate) mounted on real geometry found from the model's triangles: the tower on the highest suitable top surface, on the moving bridge of gantry machines so it travels with it, and the panel flush on the front or side of the frame, on a standoff block when the frame is only a thin post. The operator panel is now larger (270 × 115 mm, scaled up to 1.5× on big machines), its START, STOP, rocker and e-stop plate are spaced from their measured widths so nothing overlaps, and a console on a flat table is tilted 45°, and when only the back of a machine has room (the delivered SCARA pick and place) it stands on a short ground pedestal in front of the machine instead of sitting at the back. The SCARA pick-and-place template's tape reels no longer intersect their feeders.
-- Listing boards (`GET /boards`) reads a board again once when a file problem hits it while another request writes or moves a board, instead of answering 500.
-- `GET /sessions/{id}/state` waits up to 8 s for the first snapshot of a session that is still starting, instead of answering 503, which browsers log as a console error even when the caller retries.
-- Several machine models were wrong when looked at from the side: the 5-axis tilting table was not under the tool, beds dropped out of the frame at full Z travel, a loose rod and a tank floated in the air, and an old wireframe enclosure box cut through the mills; all are corrected, and the plotters, diode laser and CoreXY printer frames are now deep enough for their Z travel.
-- A saved workshop no longer refuses to open when a machine model became a few millimetres bigger and overhangs its bench: the machine is pulled back onto the bench (or moved to a free place) when the workshop loads.
-- Workshop: workbenches are closed cabinets (solid sides, full-width drawer fronts with handles, thin ones high and taller ones low) instead of a top with open sides. Drawers start shut and slide out when clicked, pushed from the toolbar button, or when something is put in them; clicking the open front, pressing its button again or Escape pushes it back. Items can be dragged into and out of an open drawer like on the pegboard, and the camera looks down into the open drawer. Drawers accept things of any height. New workbenches are 30% wider, 20% deeper and have five full-width drawers, and benches stand 50% closer together.
-
-### Changed
-- Workshop: workbenches are 50% wider and 50% deeper (2250 x 1050 mm by default) and stand twice as close to each other (62.5 mm gap).
-
-- The item card no longer has a "Put in the trash" button: carry the thing to the bin by hand (or press Delete).
-- Workshop: the side card of a machine no longer has Undo, Redo, Stop all machines, remove-print, check-height, measure-stock or measure-temperature buttons; instruments are taken from the rail of the machine view, and Ctrl+X or the e-stop stops machines.
-- Workshop: the laptop's desktop is a pixel-art computer ("BenchOS"): hand-drawn pixel icons, a dithered dusk wallpaper of a workbench with a mill and a printer, bevelled windows you drag, resize, maximise and minimise, a start menu, a taskbar with tray and clock, and pixel mouse pointers. Reading text uses Chakra Petch, a squared, smooth and legible face; the pixel font (Pixelify Sans) is kept for title bars, the start button and the laptop's chin. App contents are drawn 12.5% larger, and the laptop fills the view but for a thin margin. The apps and pages opened on it take the same look.
-- Workshop: the laptop shop is simpler: no browser bar, banner, help page, wishlist, sort or fit filters, and a product card grid with a studio picture on every product (thumbnails rendered in advance with Blender, see tools/shop_thumbs).
-
-### Added
-- Setup wizard: the BLTouch probe can now be placed on a head; the wizard allocates its trigger input and a deploy output pin (the board deploys it from G-code, as SmoothieV2 has no deploy setting).
-- Setup wizard: the inductive proximity probe can now be placed on a head and is written into the machine as an inductive probe (conductive stock only) triggering within its nominal standoff.
-- Setup wizard: grippers, pick-and-place nozzles and the multi-spindle drill block can now be added to a head as drawn-only tools; the wizard warns that the bench does not simulate picking or releasing.
-- Setup wizard: the torque an axis needs for its known moving mass is now compared with the holding torque of the reference NEMA 17, NEMA 23 or NEMA 34 motor (Oriental Motor PKP series); a motor that could not even hold the load raises the warning "motor torque low" on the Travel step.
-- Setup wizard: each axis with parts of known weight now has a "moving mass by part" chart (one point per part, labelled in the chart title with the part names and a count of parts whose mass is still unknown).
-- Workshop: switching on a laser warns when no key switch is owned (WKS_NO_KEY) and when an enclosure has no lid interlock switch (WKS_NO_INTERLOCK).
-- Workshop: a spindle refuses a cutter made for a different collet size (the desktop mill takes ER11) with a sentence naming both sizes.
-- Setup wizard: the guide carriage blocks of an axis now count in its "known moving mass" and appear in Show the math. The MGN miniature rail presets carry the HIWIN block weights (MGN7 0.010, MGN9 0.020, MGN12 0.030, MGN15 0.060 kg); the HGR heavy profile rail presets carry the HIWIN HGH15CA to HGH30CA block weights (0.18, 0.30, 0.51, 0.88 kg), so the router's default guides now count in the moving mass. Other guide types still have no sourced mass.
-- Tests: `golden62` carries a thing by hand to the bin and checks it ends in the trash.
-- Tests: `golden60` uses the hybrid mill with an extruder by pointer only (stock and cutter set on it by hand, power at the rocker).
-- Tests: `golden59` uses a SCARA pick and place by pointer only (feeder, board and nozzle set on by hand, power at the rocker, one part placed); the golden helper kit gains `mount_by_pointer` and `rocker_click`.
-- Tests: `golden58` uses a pen plotter by pointer only (drag the paper and marker on, switch on at the rocker, draw two lines).
-- Tests: `golden57` walks a mill by pointer only (unpack, drag, clamp with the vise handle, tighten with the wrench, zero, cut) and checks for console errors; test hooks `where` and `under` report on-screen positions of parts in development builds.
-- Workshop: four desk lamps in the shop (swing-arm, gooseneck, magnifier and counterbalance), as many as you like on any bench. Drag a lamp's arms or head to bend it, hold Shift to tilt the shade toward the pointer. Click a lamp to show glowing handles that turn one joint each: a ring on the desk around the base swings the whole lamp, a ring on each arm joint raises the lower arm or bends the elbow, and a knob on the back of the shade tilts it. Each lamp lights the desk by ray tracing, so things on the bench throw soft shadows; its pose is remembered.
-- Shop search: a word typed in the search box now lists whole-word matches first ("lamp" shows the lamps before "clamp" and other names that only contain it).
-- A vise refuses stock wider than its jaws, with a sentence saying how wide the stock and the opening are.
-- Stock held by clamps or a vise starts loose: the wrench tightens the knob or screw, and a switched-on machine warns (WKS_LOOSE_WORK) while it is loose.
-- Crash recovery keeps the previous simulation checkpoint and uses it when the newest one is damaged.
-
-- Workshop: every machine has its own red emergency stop; pressing it (X in the machine view) halts that machine alone.
-- Workshop: the laser cutter has a see-through lid you lift and shut. No door interlock is simulated, and the lid says so.
-- Workshop: chips fly when the block changes under the tool, running spindles, fans and motors are heard in the room, and the simulator refines the part where you are looking.
-- Workshop: the machine view's tools work from the keyboard (U to take one, Enter to use it); tape you have not bought lies there as a ghost.
-
-- The settings file accepts `api.serve_ui`, `api.ui_dir` and `boards.autostart`.
-- Switching on the tool-changer mill with no compressor in the workshop warns that its drawbar has no air.
-
-- Machine wizard: a downward camera on the head becomes a camera of the generated machine.
-- Machine wizard: tools the bench cannot simulate (torches, dispensers, knives and others) can be put on the head; they are drawn and marked as not simulated.
-- Detailed machine models: every built-in machine is built from its real parts (extrusions, rails, screws, belts, motors, spindle or hot end, electronics) and moves like the machine it is, in the simulation view and in the workshop room; the delta printer is a real delta.
-- Four new machines in the shop: a bed-slinger filament printer, a 600 x 400 mm CO2 laser, a 300 mm mill with a tool rack and power drawbar, and a gantry pick and place.
-- Machine wizard: the Purpose step asks which materials you work and whether the machine is enclosed, and new warnings use the answers (laser without enclosure, diode laser on clear acrylic, metal on the light frame, laser beside a printing head, missing support accessory).
-- Machine wizard Travel step: a chart of how fast each ball or lead screw may turn before it whirls, over screw length, and a warning when the axis top speed asks for more.
-
-### Fixed
-- A busy simulator that answers a camera view hint late is now a console warning, not an error.
-- The workshop's settings and trash panels no longer cover the toolbar button that closes them.
-- The shop can be ordered from again.
-- The standard workbench is 1800 x 800 mm so the larger machines fit (workshops saved earlier keep their benches).
-- The interface served by the development server no longer crashes the first time a page that needs a not yet bundled library is opened.
-
-- A relay load with no usual G-code (dust collector, lights, solid-state relay) got a config the firmware rejected at boot; each now answers its own M42/M43 number.
-- Machine wizard: fans and relay loads are now wired to a board output instead of blocking the design; other accessories are drawn and marked as visual only.
-
-### Changed
-- Workshop: benches no longer come with a fixed task lamp; the shop's desk lamps replace it. The old "Task lamp" box is no longer sold, and a task lamp already in a saved workshop now shows up as the swing-arm lamp. The soldering gear's "Magnifier lamp" box is gone too (the desk magnifier lamp replaces it, and one already in a saved workshop is drawn as that lamp).
-- The mill starter kit now includes the 100 mm vise, because its 100 mm aluminium block does not fit between the jaws of a 75 mm vise.
-
-- Workshop: how a block is held and whether the collet is tight are now done with the tools in the machine view; the "Held by" list and the tighten button are gone from the side card.
-- The Simulation page and its links appear only with developer mode on; the application opens on the workshop.
-- The server refuses to shift a part farther than the middle-to-edge distance of its machine.
-
-- Workshop: dragging now moves the thing itself, with a light outline of its shape where it will come to rest. It lies on whatever is under it (things stack), slides beside what it cannot rest on, stays on the table, drawer or pegboard it is over, and takes what lies on it along. The outline turns red where it cannot go; Esc or a right click puts it back; a switched-on machine or computer stays put and says why.
-
-- Workshop: a thing's side card opens when you click it a second time (a machine on its frame), use its info button, or walk to it with N and P, no longer on the first click.
-- Workshop: the room fills the window; the application bars and the workshop menu appear when the pointer or keyboard goes to the screen edge. The first-steps list is closed until you click the note.
-- The browser tab and the top bar show a pixel-art workbench with a vise and a hammer instead of a plain square and a cube.
-
-
-More unreleased entries in [1](CHANGELOG.1.md), [2](CHANGELOG.2.md), [3](CHANGELOG.3.md).
+More unreleased entries in [1](CHANGELOG.1.md), [2](CHANGELOG.2.md), [3](CHANGELOG.3.md), [4](CHANGELOG.4.md), [5](CHANGELOG.5.md).

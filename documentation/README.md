@@ -16,6 +16,7 @@ Pages:
 - [Printing](printing.md)
 - [Laser and pen plotter](laser-and-plotter.md)
 - [Tool changes](tool-changes.md)
+- [Makera machines](makera.md)
 - [Pick and place](pick-and-place.md)
 - [Adaptive resolution](adaptive-resolution.md)
 - [Camera API and previews](cameras.md)
